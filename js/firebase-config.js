@@ -16,10 +16,21 @@ const firebaseConfig = {
   measurementId: "G-01W60LD97Z"
 };
 
+/* (٧٠٢) App Check — يجعل Firestore والمصادقةَ لا تقبلان إلّا الطلباتِ القادمةَ من هذا الموقع
+   (لا من برنامجٍ آليٍّ يستعمل مفتاح المشروع). يعمل حين يُكتب هنا «مفتاحُ الموقع» من reCAPTCHA v3
+   (مفتاحٌ علنيٌّ بطبيعته — السرّيُّ يُوضع في Firebase Console وحدَها). فارغاً: لا شيء يتغيّر.
+   ولا يُفرض الرفضُ إلّا من Console ← App Check ← Enforce، بعد أن تظهر الطلباتُ موثَّقةً هناك. */
+const APPCHECK_SITE_KEY = "";
+
 window.__db = null;
 try {
   if (typeof firebase !== "undefined") {
     firebase.initializeApp(firebaseConfig);
+    try {
+      if (APPCHECK_SITE_KEY && firebase.appCheck) {
+        firebase.appCheck().activate(new firebase.appCheck.ReCaptchaV3Provider(APPCHECK_SITE_KEY), true);
+      }
+    } catch (e) { console.warn("App Check:", e && e.message); }
     /* المصادقةُ تُنشأ قبل Firestore — لا بعده.
        عميلُ Firestore يلتقط مزوّدَ البطاقة عند إنشائه، فإن لم تكن المصادقةُ
        قائمةً بعدُ خرج أوّلُ طلبٍ بلا رمز، وقواعدُ الخادم تشترط request.auth،
