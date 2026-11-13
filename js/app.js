@@ -30261,13 +30261,6 @@ window.trmForm = function (id) {
 function trmMigBox() {
   const others = trmRows().filter(t => t && trmOwn(t) && t.archived !== true);
   if (!others.length) return "";
-  const mode = (id, lbl) => `<div class="mig-row">
-      <label for="${id}">${esc(lbl)}</label>
-      <select id="${id}">
-        <option value="all" selected>ترحيل الجميع</option>
-        <option value="custom">تخصيص الاختيار</option>
-        <option value="none">لا ترحيل</option>
-      </select></div>`;
   return `<div class="field full">
     <label>نقل البيانات من فترة أخرى؟ <span class="req">*</span></label>
     <div class="trm-kind">
@@ -30284,10 +30277,8 @@ function trmMigBox() {
         <select id="tmMigFrom">${others.map(t =>
           `<option value="${esc(t.id)}">${esc(t.name || "—")} · ${
             esc(TRM_STATE_AR[trmState(t)] || "")}</option>`).join("")}</select></div>
-      ${mode("tmMigT", "المعلّمون")}
-      ${mode("tmMigS", "المشرفون")}
-      ${mode("tmMigU", "الطلاب")}
-      <small class="muted">ولا يُنقل أحدٌ لأنّ غيرَه نُقل: لكلّ فئةٍ قرارُها.</small>
+      <small class="muted">(٧٠٤) بعد الحفظ يُفتح معالجُ الترحيل: قائمةُ المعلّمين والمشرفين أوّلاً
+        تختار منها، ثمّ قائمةُ الطلاب تختار منها، ثمّ هل ينتقلون بخططهم — ولا يُنفَّذ شيءٌ إلّا بعد الملخَّص والتأكيد.</small>
     </div>
   </div>`;
 }
@@ -30365,11 +30356,8 @@ window.trmSave = function () {
   const migEl = document.querySelector('input[name="tmMig"]:checked');
   const migYes = !!(migEl && migEl.value === "yes");
   const migFrom = String(val("#tmMigFrom") || "");
-  const migModes = {
-    teachers: String(val("#tmMigT") || "all"),
-    sups:     String(val("#tmMigS") || "all"),
-    students: String(val("#tmMigU") || "all")
-  };
+  /* (٧٠٤) لا قرارَ جماعيّاً في النموذج: القوائمُ تُعرض في المعالج ويُختار منها */
+  const migModes = { teachers: "custom", sups: "custom", students: "custom" };
 
   /* =======================================================================
      تعارضُ الفترة المستقلّة — والاختيارُ لصاحبه لا للنظام
@@ -30454,7 +30442,12 @@ window.trmSave = function () {
      تُفعَّل الآن بمجرّد حفظ إعداداتها: الأساسيةُ تُصبح النشطةَ وتُؤرشف
      السابقة، والموازيةُ تُفتح للعمل بجوارها.
      ======================================================================= */
-  try { window.trmActivateDo(r.id, true); } catch (e) { mount(); }
+  /* (٧٠٤) التفعيلُ ينتظر الخادمَ ثمّ يُغلق النوافذ ويعيد الرسم — فكان يُغلق معالجَ
+     الترحيل الذي فُتح بعده مباشرةً، فلا يرى صاحبُه قائمةً يختار منها. فالمعالجُ
+     وسؤالُ الترحيل يُفتحان بعد انتهاء التفعيل لا قبله */
+  let _actP = null;
+  try { _actP = window.trmActivateDo(r.id, true); } catch (e) { mount(); }
+  return Promise.resolve(_actP).catch(() => {}).then(() => {
 
   /* المواصفات: «عند إنشاء دورة جديدة يتيح النظام خيار استيراد البيانات من
      دورة سابقة». الموازيةُ لا تُرحَّل إليها — تعمل بجوار النشطة. */
@@ -30464,12 +30457,12 @@ window.trmSave = function () {
     try {
       window.trmMigrate(r.id);
       MIG.from = String(migFrom);
-      window.trmMigMode("teachers", migModes.teachers);
-      window.trmMigMode("sups", migModes.sups);
-      window.trmMigMode("students", migModes.students);
-      if (migModes.teachers === "custom" || migModes.sups === "custom" ||
-          migModes.students === "custom") trmMigrateRender();
-      else window.trmMigSummary();
+      /* الاختيارُ الابتدائيّ من طلاب الفترة المصدر نفسها */
+      MIG.pick = {};
+      migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
+      MIG.mode = { teachers: migModes.teachers, sups: migModes.sups, students: migModes.students };
+      MIG.step = 1;
+      trmMigrateRender();
     } catch (e) { console.warn("trmMig inline:", e); mount(); }
     return;
   }
@@ -30494,6 +30487,7 @@ window.trmSave = function () {
        <button class="btn btn-ghost" data-action="close-modal">لا، ابدأ فارغة</button>`);
   }
   return true;
+  });
   });
 };
 /* =========================================================================
@@ -31120,7 +31114,8 @@ window.trmMigrate = function (toId) {
   MIG.pickT = {};
   MIG.pickS = {};
   MIG.run = false;
-  MIG.mode = { teachers: "all", sups: "all", students: "custom" };
+  /* (٧٠٤) القوائمُ تُعرض مباشرةً ليُختار منها — و«الجميع»/«لا ترحيل» يبقيان خيارين */
+  MIG.mode = { teachers: "custom", sups: "custom", students: "custom" };
   /* (٧٠٣) معالجٌ بخطوات: ١ المعلّمون والمشرفون · ٢ الطلاب · ٣ الخطة · ثمّ المراجعة */
   MIG.step = 1;
   MIG.withPlan = true;
