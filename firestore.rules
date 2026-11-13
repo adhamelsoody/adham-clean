@@ -807,8 +807,8 @@ service cloud.firestore {
                     && (unscoped()
                         || (resource.data.get('mosqueId', '') == ''
                             && resource.data.get('complexId', '') == '')
-                        || inScope(resource.data))
-                    && resource.data.archived == true;
+                        || inScope(resource.data));
+      /* (٧٠٥) الحذفُ لغير المؤرشفة وحدَها، والمؤرشفةُ لا تُحذف ولا تُعدَّل */
     }
 
 

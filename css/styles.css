@@ -14479,3 +14479,13 @@ html[data-theme="dark"] .pr-pro .pr-note { background: var(--surface-2); border-
 .mig-step.off{opacity:.45}
 .mig-find{flex:1 1 220px;min-width:0;padding:8px 10px;border:1px solid var(--border,#d6dbd9);border-radius:10px;font:inherit;font-size:16px}
 .mig-plan .manu-same{align-items:flex-start;margin:8px 0}
+
+/* (٧٠٥/٧٠٦) بطاقةُ الفترة التي دخلها المستخدم — في رأس القائمة الجانبية تحت الشعار */
+.sb-term{margin:4px 14px 12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.94);font-size:12.5px;line-height:1.45;flex:0 0 auto}
+.sb-term-h{display:flex;align-items:center;gap:6px;font-weight:700;min-width:0}
+.sb-term-name{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px}
+.sb-term-h small{font-weight:500;opacity:.75;white-space:nowrap}
+.sb-term-n{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
+.sb-term-n div{background:rgba(255,255,255,.06);border-radius:10px;padding:5px 2px}
+.sb-term-n strong{display:block;font-size:16px;color:#fff}
+.sb-term-n span{font-size:11px;opacity:.8}

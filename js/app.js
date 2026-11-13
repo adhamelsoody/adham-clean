@@ -30234,13 +30234,13 @@ window.trmForm = function (id) {
                 onclick="window.trmEnd('${jsAttr(r.id)}')"
                 title="تُصبح للقراءة فقط، ولا يُحذف منها شيء"
                 >${ic("lock", 15)} أرشفة</button>`}
-         ${(r.archived === true && trmCanDelete())
+         ${(r.archived !== true && trmCanDelete())
            ? `<button type="button" class="btn btn-danger" data-action="trm-del"
-                data-id="${esc(r.id)}" title="حذفٌ لا يُستردّ"
-                >${ic("trash", 15)} حذف نهائيّ</button>`
+                data-id="${esc(r.id)}" title="حذفٌ لا يُستردّ — بعد التأكيد"
+                >${ic("trash", 15)} حذف الفترة</button>`
            : `<button type="button" class="btn btn-danger" disabled
-                title="لا تُحذف فترةٌ إلّا بعد أرشفتها"
-                >${ic("trash", 15)} حذف نهائيّ</button>`}
+                title="${r.archived === true ? "الفترةُ المؤرشفة لا تُحذف" : "حذفُ الفترات لمدير النظام ومدير المنشأة"}"
+                >${ic("trash", 15)} حذف الفترة</button>`}
        </div>` : ""}
      </div>`);
 };
@@ -30516,6 +30516,12 @@ function trmDelBlockers(id) {
   };
 }
 
+/* (٧٠٥) من تحلّ محلَّ فترة العمل إذا حُذفت: أحدثُ أساسيةٍ غيرِ مؤرشفة */
+function trmDelNext(id) {
+  return (DB.terms || []).filter(t => t && String(t.id) !== String(id) && t.archived !== true && !t.parallel)
+    .sort((a, b) => (Number(b.activatedAt) || 0) - (Number(a.activatedAt) || 0) ||
+                    String(b.from || "").localeCompare(String(a.from || "")))[0] || null;
+}
 window.trmDelete = function (id) {
   /* من داخل نموذج الفترة: نافذةُ التأكيد تحلّ محلّه فتضيع تعديلاته (٤٢٩) */
   if (modalDirty()) { modalDirtyWarn(); return; }
@@ -30523,13 +30529,9 @@ window.trmDelete = function (id) {
   if (!r) return;
   if (!trmOwn(r)) { showToast("فترات الجهات الأعلى للعرض فقط", "warn"); return; }
   if (!trmCanDelete()) { showToast("حذفُ الفترات لمدير النظام ومدير المنشأة", "warn"); return; }
-  if (r.archived !== true) {
-    showToast("لا تُحذف فترةٌ " + (TRM_STATE_AR[trmState(r)] || "") + " — أرشِفها أوّلاً", "warn");
-    return;
-  }
-  /* (٧٠٣) والمؤرشفةُ لا تُمسّ نهائياً — ولا بالحذف */
-  showToast("الفترةُ مؤرشفة — لا تُحذف ولا تُعدَّل", "warn");
-  return;
+  /* (٧٠٥) انقلب الشرط بطلبٍ صريح: «زرّ حذف الفترة ثمّ تأكيد الحذف» — وقد طُلب قبله
+     أنّ المؤرشفةَ لا تُمسّ نهائياً. فالحذفُ لغير المؤرشفة وحدَها، والمؤرشفةُ تبقى */
+  if (r.archived === true) { showToast("الفترةُ مؤرشفة — لا تُحذف ولا تُعدَّل", "warn"); return; }
 
   const b = trmDelBlockers(id);
   const num = x => toArabicDigits(x);
@@ -30550,16 +30552,20 @@ window.trmDelete = function (id) {
                 ["خطط", b.plans], ["سجلّات حضور", b.att], ["جلسات تسميع", b.rec],
                 ["واجبات", b.asg]].filter(x => x[1] > 0);
 
-  openModal("حذف الفترة المؤرشفة نهائياً", r.name || "",
+  const _isAct = String(activeTermId() || "") === String(r.id) && !r.parallel;
+  const _next = _isAct ? trmDelNext(r.id) : null;
+  openModal("حذف الفترة نهائياً", r.name || "",
     noteCard(`<p><strong>الحذفُ لا يُستردّ.</strong> يُمحى سجلُّ الفترة
       <strong>${esc(r.name || "")}</strong> وحدَه.</p>
       ${rows.length ? `<p style="margin-top:8px">والموسومُ بها يبقى كما هو ولا يُحذف منه شيء،
         غير أنّه يصير بلا فترةٍ يُنسب إليها:</p>
         <ul style="margin:6px 18px 0">${rows.map(x =>
           `<li>${num(x[1])} ${esc(x[0])}</li>`).join("")}</ul>
-        <p style="margin-top:8px">فإن أردتَ الإبقاء على نسبتها فاترك الفترةَ مؤرشفةً
-          ولا تحذفها — الأرشفةُ تكفي لإخراجها من فلتر الشريط.</p>`
+        <p style="margin-top:8px">فإن أردتَ الإبقاء على نسبتها فأرشِفها بدل حذفها.</p>`
         : `<p style="margin-top:8px">ولا سجلَّ موسومٌ بها، فلا يتأثّر شيء.</p>`}
+      ${_isAct ? `<p style="margin-top:8px"><strong>وهي فترةُ العمل الآن.</strong> ${_next
+        ? "بعد حذفها تعود «" + esc(_next.name || "") + "» فترةَ العمل."
+        : "ولا فترةَ غيرُ مؤرشفةٍ تحلّ محلَّها — فيبقى النظامُ بلا فترةٍ فعّالةٍ حتى تُنشئ واحدة."}</p>` : ""}
       <p style="margin-top:8px">ولا تتأثّر فترةٌ أخرى، فعّالةً كانت أو متزامنةً أو مؤرشفة.</p>`),
     `<button class="btn btn-danger" onclick="window.trmDeleteDo('${jsAttr(id)}')">نعم، احذفها نهائياً</button>
      <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
@@ -30569,8 +30575,8 @@ window.trmDeleteDo = function (id) {
   const r = trmRows().find(x => String(x.id) === String(id));
   if (!r) return;
   /* الحرّاسُ يُعادون هنا: الدالّةُ تُستدعى مباشرةً كما تُستدعى أختُها */
-  if (!trmOwn(r) || !trmCanDelete() || r.archived !== true) {
-    showToast("لا تُحذف فترةٌ إلّا بعد أرشفتها وبصلاحيةِ صاحبها", "warn"); return;
+  if (!trmOwn(r) || !trmCanDelete() || r.archived === true) {
+    showToast("المؤرشفةُ لا تُحذف، والحذفُ بصلاحيةِ صاحبها", "warn"); return;
   }
   if (trmDelBlockers(id).kids.length) {
     showToast("فكَّ تزامنَ الفترات المرتبطة أوّلاً", "warn"); return;
@@ -30578,11 +30584,16 @@ window.trmDeleteDo = function (id) {
   if (!needDelOk("الفترة «" + (r.name || "") + "»",
                  function () { window.trmDeleteDo(id); })) return;
 
+  const _wasAct = String(activeTermId() || "") === String(id) && !r.parallel;
+  const _next = _wasAct ? trmDelNext(id) : null;
   const i = (DB.terms || []).findIndex(x => String(x.id) === String(id));
   if (i > -1) { DB.terms.splice(i, 1); persistDelete("terms", id); }
   if (viewTermPicked() === String(id)) window.trmViewSet("", true);
   closeModal();
-  showToast("حُذفت الفترة", "success"); mount();
+  showToast("حُذفت الفترة", "success");
+  /* (٧٠٥) حُذفت فترةُ العمل: تعود السابقةُ غيرُ المؤرشفة فترةَ العمل */
+  if (_next) { try { window.trmActivateDo(_next.id, true); } catch (e) { mount(); } return; }
+  mount();
 };
 
 /* =========================================================================
@@ -32059,10 +32070,11 @@ function setPanelTerms() {
           /* حذفُ الفترة المؤرشفة من صفّها: طلبته الإدارة ليتخلّص مديرُ
              المسجد من فتراتٍ انتهت. والمؤرشفةُ وحدَها — فالعاملةُ لا
              تُحذف بزرٍّ في جدول. والتأكيدُ في trmDelete لا هنا. */
-          (own && r.archived === true && trmCanDelete())
+          /* (٧٠٥) الزرُّ لغير المؤرشفة — والمؤرشفةُ لا تُمسّ */
+          (own && r.archived !== true && trmCanDelete())
             ? ` <button type="button" class="row-btn rb-del"
                  onclick="window.trmDelete('${jsAttr(r.id)}')"
-                 title="حذف الفترة المؤرشفة">${ic("trash", 14)}</button>`
+                 title="حذف الفترة (بعد التأكيد)">${ic("trash", 14)}</button>`
             : ""}</td>
         </tr>`;
       }).join("")
@@ -50721,7 +50733,33 @@ window.mountChrome = mountChrome;
 
 /* (٦٥٣) آخرُ شاشةٍ رُسمت — لإبقاء موضع التمرير عند إعادة رسمها هي */
 let MOUNT_LAST_KEY = "";
+/* (٧٠٥/٧٠٦) بطاقةُ الفترة في رأس القائمة الجانبية تحت الشعار: الفترةُ التي دخلتَها
+   وعددُ طلابها ومعلّميها وحلقاتها. العددُ من cur() نفسِها فيطابق ما تعرضه الشاشات
+   لهذه الفترة، ويتحدّث مع كلّ رسمٍ وعند تبديل الفترة */
+function sbTermCard() {
+  const sb = document.getElementById("sidebar");
+  if (!sb) return;
+  let el = document.getElementById("sbTerm");
+  const staff = ["admin", "adm", "edu", "teacher"].indexOf(String(STATE.iface || "")) > -1;
+  const tid = staff && typeof viewTermId === "function" ? viewTermId() : "";
+  const t = tid ? (DB.terms || []).find(x => String(x.id) === String(tid)) : null;
+  if (!t) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div"); el.id = "sbTerm"; el.className = "sb-term";
+    const brand = sb.querySelector(".brand");
+    if (brand && brand.nextSibling) sb.insertBefore(el, brand.nextSibling); else sb.insertBefore(el, sb.firstChild);
+  }
+  const nS = (cur("students") || []).filter(s => s && s.status !== "متوقف").length;
+  const nT = (cur("teachers") || []).filter(x => x && x.active !== false).length;
+  const nC = (cur("circles") || []).length;
+  const st = (typeof TRM_STATE_AR !== "undefined" && typeof trmState === "function") ? (TRM_STATE_AR[trmState(t)] || "") : "";
+  const n = (k, l) => `<div><strong>${toArabicDigits(k)}</strong><span>${l}</span></div>`;
+  el.innerHTML = `<div class="sb-term-h">${ic("calendar", 15)}<span class="sb-term-name">${esc(t.name || "—")}</span>${
+      st ? `<small>${esc(st)}${viewReadOnly() ? " · للقراءة" : ""}</small>` : ""}</div>
+    <div class="sb-term-n">${n(nS, "طالب")}${n(nT, "معلّم")}${n(nC, "حلقة")}</div>`;
+}
 function mount() {
+  try { sbTermCard(); } catch (e) {}
   /* (٦٧٧) مستوى الطالب في كلّ الشاشات من خطته — في الذاكرة وحدها */
   try { if (typeof stuLevelAlign === "function") stuLevelAlign(); } catch (e) {}
   /* مغادرةُ المصحف تُغلق مستمعَه اللحظيّ */
