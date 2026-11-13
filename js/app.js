@@ -30325,6 +30325,8 @@ window.trmSave = function () {
   if (!name) { showToast("اسم الفترة مطلوب", "warn"); return; }
 
   const id = val("#tmId");
+  /* (٧٠٣) «الفترات المؤرشفة لا تُمسّ نهائياً ولا يُعدَّل شيءٌ من بياناتها» */
+  if (id && (trmById(id) || {}).archived === true) { showToast("الفترةُ مؤرشفة — لا تُعدَّل", "warn"); return; }
   const me = complexName(STATE.complexId) || "";
   const kEl = document.querySelector('input[name="tmKind"]:checked');
   const kind = kEl ? String(kEl.value) : "";
@@ -30531,6 +30533,9 @@ window.trmDelete = function (id) {
     showToast("لا تُحذف فترةٌ " + (TRM_STATE_AR[trmState(r)] || "") + " — أرشِفها أوّلاً", "warn");
     return;
   }
+  /* (٧٠٣) والمؤرشفةُ لا تُمسّ نهائياً — ولا بالحذف */
+  showToast("الفترةُ مؤرشفة — لا تُحذف ولا تُعدَّل", "warn");
+  return;
 
   const b = trmDelBlockers(id);
   const num = x => toArabicDigits(x);
@@ -30920,6 +30925,7 @@ window.trmEndDo = function (id) {
   const t = (DB.terms || []).find(x => String(x.id) === String(id));
   if (!t) return;
   if (!trmOwn(t) || !trmCanManage()) { showToast("الأرشفةُ لمن يملكها", "warn"); return; }
+  if (t.archived === true) { showToast("الفترةُ مؤرشفة بالفعل", "warn"); closeModal(); return; }
   t.active = false; t.archived = true; t.paused = false; t.archivedAt = Date.now();
   Promise.resolve(persistSet("terms", t)).then(ok => {
     if (viewTermPicked() === String(id)) window.trmViewSet("", true);
@@ -31052,11 +31058,12 @@ function migInSrc(fn) {
   try { return fn(); }
   finally { MIG_SRC = prev; if (CUR_MEMO) CUR_MEMO = {}; }
 }
+/* (٧٠٣) «يكون كلُّ الطلاب وكلُّ المعلّمين والمشرفين» — غيرُ النشطين في القائمة كذلك */
 function migSups() {
-  return migInSrc(() => (cur("users") || []).filter(u => u && isMgrRole(u.role) && u.active !== false));
+  return migInSrc(() => (cur("users") || []).filter(u => u && isMgrRole(u.role)));
 }
 function migTeachers() {
-  return migInSrc(() => (cur("teachers") || []).filter(t => t && t.active !== false));
+  return migInSrc(() => (cur("teachers") || []).filter(t => t));
 }
 /* اسمُ الدور بالعربية — من قائمة الأدوار القائمة لا من جدولٍ ثانٍ */
 function migRoleAr(r) {
@@ -31067,7 +31074,9 @@ function migRoleAr(r) {
 
 window.trmMigrate = function (toId) {
   if (!trmCanManage()) { showToast("الترحيلُ لمدير النظام ومدير المنشأة", "warn"); return; }
-  const terms = (cur("terms") || []).filter(t => t);
+  /* (٧٠٣) المؤرشفةُ لا تُمسّ: لا يُرحَّل منها ولا إليها */
+  const terms = (cur("terms") || []).filter(t => t && t.archived !== true);
+  if (toId && (trmById(toId) || {}).archived === true) { showToast("الفترةُ مؤرشفة — لا يُرحَّل إليها", "warn"); return; }
   if (terms.length < 2) {
     showToast("يلزم فترتان على الأقل: التي تُغلق والتي تُفتح", "warn");
     return;
@@ -31112,16 +31121,34 @@ window.trmMigrate = function (toId) {
   MIG.pickS = {};
   MIG.run = false;
   MIG.mode = { teachers: "all", sups: "all", students: "custom" };
+  /* (٧٠٣) معالجٌ بخطوات: ١ المعلّمون والمشرفون · ٢ الطلاب · ٣ الخطة · ثمّ المراجعة */
+  MIG.step = 1;
+  MIG.withPlan = true;
+  MIG.q = { staff: "", stu: "" };
 
-  /* الجميع مُختارون ابتداءً: الأغلب استمرارٌ لا انقطاع */
+  /* الجميع مُختارون ابتداءً: الأغلب استمرارٌ لا انقطاع — والقائمةُ تعرض الكلَّ
+     (الموقوفون وغيرُ النشطين ظاهرون غيرُ مُختارين) */
   migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
-  migTeachers().forEach(t => { MIG.pickT[String(t.id)] = true; });
-  migSups().forEach(u => { MIG.pickS[String(u.id)] = true; });
+  migTeachers().forEach(t => { if (t.active !== false) MIG.pickT[String(t.id)] = true; });
+  migSups().forEach(u => { if (u.active !== false) MIG.pickS[String(u.id)] = true; });
 
   trmMigrateRender();
 };
 
-window.trmMigSet = function (which, v) { MIG[which] = String(v || ""); trmMigrateRender(); };
+window.trmMigSet = function (which, v) {
+  if ((trmById(v) || {}).archived === true) { showToast("الفترةُ مؤرشفة — لا تُمسّ", "warn"); trmMigrateRender(); return; }
+  MIG[which] = String(v || ""); trmMigrateRender();
+};
+window.trmMigStep = function (n) { MIG.step = n; trmMigrateRender(); };
+window.trmMigPlan = function (on) { MIG.withPlan = !!on; trmMigrateRender(); };
+/* البحث: يُخفي الصفوفَ في مكانها بلا إعادة رسم — فلا يفلت حقلُ البحث */
+window.trmMigFind = function (inp, box) {
+  const q = String((inp && inp.value) || "").trim().toLowerCase();
+  MIG.q[box] = q;
+  document.querySelectorAll('[data-migbox="' + box + '"] tr[data-q]').forEach(tr => {
+    tr.style.display = !q || tr.getAttribute("data-q").indexOf(q) > -1 ? "" : "none";
+  });
+};
 window.trmMigPick = function (id, on) { MIG.pick[String(id)] = !!on; };
 window.trmMigPickT = function (id, on) { MIG.pickT[String(id)] = !!on; };
 window.trmMigPickS = function (id, on) { MIG.pickS[String(id)] = !!on; };
@@ -31133,8 +31160,9 @@ window.trmMigMode = function (cat, v) {
     const on = m === "all";
     if (cat === "students") migInSrc(() => (cur("students") || []).forEach(s => {
       if (s.status !== "متوقف") MIG.pick[String(s.id)] = on; }));
-    if (cat === "teachers") migTeachers().forEach(t => { MIG.pickT[String(t.id)] = on; });
-    if (cat === "sups")     migSups().forEach(u => { MIG.pickS[String(u.id)] = on; });
+    /* «الجميع» = النشطون؛ وغيرُ النشطين يُختارون بأسمائهم في «تخصيص» (٧٠٣) */
+    if (cat === "teachers") migTeachers().forEach(t => { MIG.pickT[String(t.id)] = on && t.active !== false; });
+    if (cat === "sups")     migSups().forEach(u => { MIG.pickS[String(u.id)] = on && u.active !== false; });
   }
   if (cat === "teachers") MIG.staff = m !== "none";   /* الحقلُ القديم يبقى صحيحاً */
   trmMigrateRender();
@@ -31159,7 +31187,7 @@ function migChosenS() {
 }
 function migChosenStu() {
   return MIG.mode.students === "none" ? []
-    : migInSrc(() => (cur("students") || []).filter(s => s.status !== "متوقف" && MIG.pick[String(s.id)]));
+    : migInSrc(() => (cur("students") || []).filter(s => MIG.pick[String(s.id)]));
 }
 
 /* المواصفات: «ترحيل مخصص: اختيار طلاب محددين — مثلاً نقل طلاب حلقة (أ)
@@ -31211,16 +31239,20 @@ function trmMigCircleMoves(c, studs) {
 
 function trmMigrateRender() { return migInSrc(trmMigrateRenderIn); }
 function trmMigrateRenderIn() {
-  const terms = cur("terms") || [];
-  const studs = (cur("students") || []).filter(s => s.status !== "متوقف");
-  const picked = studs.filter(s => MIG.pick[String(s.id)]).length;
+  /* (٧٠٣) القائمةُ لا تُدرج المؤرشفة: لا يُرحَّل منها ولا إليها */
+  const terms = (cur("terms") || []).filter(t => t && (t.archived !== true));
+  const allStuds = cur("students") || [];
+  const studs = allStuds.filter(s => s.status !== "متوقف");
+  const picked = allStuds.filter(s => MIG.pick[String(s.id)]).length;
   const circles = (cur("circles") || []).filter(c =>
     !MIG.from || !c.termId || String(c.termId) === String(MIG.from));
   const movingC = circles.filter(c => trmMigCircleMoves(c, studs)).length;
+  const step = MIG.step || 1;
+  const nStu = migChosenStu().length;
 
   const opt = (sel) => terms.map(t =>
     `<option value="${esc(t.id)}"${String(sel) === String(t.id) ? " selected" : ""}>${esc(t.name)}${
-      t.active ? " (نشطة)" : t.archived ? " (مؤرشفة)" : ""}</option>`).join("");
+      t.active ? " (نشطة)" : ""}</option>`).join("");
 
   /* شريطُ الحلقات: كم مُختاراً من كلٍّ، وزرٌّ يقلب الحلقة كلَّها */
   const circleBar = circles.map(c => {
@@ -31232,60 +31264,58 @@ function trmMigrateRenderIn() {
       ${esc(c.name || "—")} · ${toArabicDigits(on)}/${toArabicDigits(mine.length)}</button>`;
   }).join("");
 
-  const rows = studs.map(s => `<tr>
+  const qS = (MIG.q && MIG.q.stu) || "";
+  const rows = allStuds.map(s => {
+    const _q = [s.name, s.circle, s.phone, s.idNo, s.level].map(x => String(x || "")).join(" ").toLowerCase();
+    return `<tr data-q="${esc(_q)}"${qS && _q.indexOf(qS) === -1 ? ' style="display:none"' : ""}>
       <td class="pt-check"><label class="switch"><input type="checkbox"
         ${MIG.pick[String(s.id)] ? "checked" : ""}
         onchange="window.trmMigPick('${jsAttr(s.id)}',this.checked)">
         <span class="slider"></span></label></td>
-      <td><strong>${esc(s.name || "—")}</strong></td>
+      <td><strong>${esc(s.name || "—")}</strong>${s.status === "متوقف" ? ' <span class="chip">متوقف</span>' : ""}</td>
       <td class="muted">${esc(s.circle || "—")}</td>
       <td class="muted">${esc(s.level || "—")}</td>
-    </tr>`).join("");
+    </tr>`; }).join("");
 
-  openModal("ترحيل إلى فترة جديدة", "الطلاب المستمرّون يبقَون، والمنقطعون يُعلَّمون غير نشطين",
-    `<div class="form-grid">
+  const stepsBar = `<div class="mig-steps">${[["1", "المعلّمون والمشرفون"], ["2", "الطلاب"], ["3", "الخطة"]].map(o =>
+    `<span class="mig-step${String(step) === o[0] ? " on" : ""}${o[0] === "3" && !nStu ? " off" : ""}">${toArabicDigits(o[0])} · ${o[1]}</span>`).join("")}</div>`;
+
+  let body = "", foot = "";
+  const back = n => `<button class="btn btn-ghost" onclick="window.trmMigStep(${n})">رجوع</button>`;
+  const cancel = `<button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`;
+
+  if (step === 1) {
+    body = `<div class="form-grid">
        <div class="field"><label>من فترة</label>
          <select onchange="window.trmMigSet('from',this.value)">${opt(MIG.from)}</select></div>
        <div class="field"><label>إلى فترة</label>
          <select onchange="window.trmMigSet('to',this.value)">${opt(MIG.to)}</select></div>
      </div>
-
-     ${MIG.from === MIG.to
-       ? noteCard("اختر فترتين مختلفتين.")
-       : noteCard(`سيُنقل <strong>${toArabicDigits(movingC)}</strong> حلقة و
-          <strong>${toArabicDigits(picked)}</strong> من <strong>${toArabicDigits(studs.length)}</strong> طالباً.
-          <br>الخطط والمصاحف تبقى كما هي — الطالب يواصل من حيث وقف.
-          <br>سجلات الحضور والتسميع لا تُحذف: تبقى موسومة بفترتها فتُفرَز بها.
-          <br>والواجبات المعلَّقة من الفترة المنتهية تُطوى فلا تُطالَب في الجديدة.
-          <br>وفي «تخصيص الاختيار» يبقى غيرُ المحدَّد في الفترة القديمة موقوفاً، وفي «لا ترحيل»
-            لا يُمَسُّ أحدٌ ألبتّة.
-          <br>والحلقةُ التي لا يُرحَّل منها أحدٌ تبقى في فترتها.
-          <br>وصلاحياتُ الحسابات لا ترتبط بفترة: المشرفُ المرحَّلُ تُسجَّل عضويتُه في الفترة
-            ولا يُمَسُّ حسابُه ولا دورُه ولا نطاقُه.`)}
-
+     ${MIG.from === MIG.to ? noteCard("اختر فترتين مختلفتين.") :
+       noteCard("اختر هل يُرحَّل المعلّمون والمشرفون إلى الفترة الجديدة، أو تخطَّ الخطوة بـ«لا ترحيل». " +
+         "وفي «تخصيص الاختيار» تظهر القائمةُ كلُّها مع البحث. والفتراتُ المؤرشفة لا تظهر هنا: لا تُمَسّ.")}
      ${migCatBox("teachers", "المعلّمون", migTeachers(), MIG.pickT, "trmMigPickT", "trmMigAllT",
                  t => [t.name || "—", t.mosque || t.circle || "—", t.phone || ""])}
-
      ${migCatBox("sups", "المشرفون", migSups(), MIG.pickS, "trmMigPickS", "trmMigAllS",
-                 u => [u.name || "—", migRoleAr(u.role), u.phone || ""])}
-
-     <div class="mig-cat">
+                 u => [u.name || "—", migRoleAr(u.role), u.phone || ""])}`;
+    foot = (MIG.from !== MIG.to ? `<button class="btn btn-primary" onclick="window.trmMigStep(2)">التالي: الطلاب</button>` : "") + cancel;
+  } else if (step === 2) {
+    body = `<div class="mig-cat">
        <div class="mig-cat-h"><strong>الطلاب</strong>
-         <span class="muted">${toArabicDigits(migChosenStu().length)} /
-           ${toArabicDigits(studs.length)}</span></div>
+         <span class="muted">${toArabicDigits(nStu)} / ${toArabicDigits(allStuds.length)}</span></div>
        <div class="trm-kind">
-         ${[["all", "ترحيل الجميع"], ["custom", "تخصيص الاختيار"], ["none", "لا ترحيل"]].map(o =>
+         ${[["all", "ترحيل الجميع"], ["custom", "تخصيص الاختيار"], ["none", "لا ترحيل (تخطٍّ)"]].map(o =>
            `<label class="manu-same"><input type="radio" name="migStu" value="${o[0]}"
              ${MIG.mode.students === o[0] ? "checked" : ""}
              onchange="window.trmMigMode('students','${o[0]}')"><span>${o[1]}</span></label>`).join("")}
        </div>
-
      ${MIG.mode.students !== "custom" ? "" : `
        ${circleBar ? `<div class="muted" style="font-size:11.5px;margin:12px 0 6px">
          اضغط الحلقة لتحديد طلابها كلِّهم أو إلغائهم</div>
          <div class="amount-preview">${circleBar}</div>` : ""}
-
        <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:center">
+         <input type="search" class="mig-find" placeholder="بحث بالاسم أو الحلقة أو رقم الهوية…" value="${esc(qS)}"
+           oninput="window.trmMigFind(this,'stu')">
          <button class="btn btn-ghost btn-sm" onclick="window.trmMigAll(true)">تحديد الكل</button>
          <button class="btn btn-ghost btn-sm" onclick="window.trmMigAll(false)">إلغاء الكل</button>
          <select class="mig-dest" onchange="window.trmMigDestAll(this.value)"
@@ -31294,16 +31324,27 @@ function trmMigrateRenderIn() {
            ${circles.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
          </select>
        </div>
-
-       <div class="pt-wrap" style="max-height:300px;overflow:auto">
+       <div class="pt-wrap" style="max-height:320px;overflow:auto" data-migbox="stu">
          <table class="ptable"><thead><tr><th></th><th>الطالب</th><th>الحلقة</th><th>المستوى</th></tr></thead>
          <tbody>${rows || '<tr><td colspan="4" class="muted" style="text-align:center;padding:20px">لا طلاب</td></tr>'}</tbody>
          </table></div>`}
-     </div>`,
+     </div>`;
+    foot = (nStu ? `<button class="btn btn-primary" onclick="window.trmMigStep(3)">التالي: الخطة</button>`
+                 : `<button class="btn btn-primary" onclick="window.trmMigSummary()">مراجعة ثمّ تنفيذ</button>`) + back(1) + cancel;
+  } else {
+    body = `${noteCard(`سيُرحَّل <strong>${toArabicDigits(nStu)}</strong> طالباً. هل ينتقلون بخططهم؟`)}
+     <div class="trm-kind mig-plan">
+       <label class="manu-same"><input type="radio" name="migPlan" ${MIG.withPlan ? "checked" : ""}
+         onchange="window.trmMigPlan(true)"><span><strong>بخطّته</strong> — يواصل من حيث وقف: برنامجُه ومستواه وموضعُ حفظه ومراجعته</span></label>
+       <label class="manu-same"><input type="radio" name="migPlan" ${!MIG.withPlan ? "checked" : ""}
+         onchange="window.trmMigPlan(false)"><span><strong>بدون خطة</strong> — يبدأ الفترةَ بلا خطة حتى تُسنَد له خطةٌ جديدة
+         (خطتُه القديمة تبقى في سجلّه ولا تُحذف)</span></label>
+     </div>`;
+    foot = `<button class="btn btn-primary" onclick="window.trmMigSummary()">مراجعة ثمّ تنفيذ</button>` + back(2) + cancel;
+  }
 
-    `${MIG.from !== MIG.to
-      ? `<button class="btn btn-primary" onclick="window.trmMigSummary()">مراجعة ثمّ تنفيذ</button>` : ""}
-     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+  openModal("ترحيل إلى فترة جديدة", (trmById(MIG.from) || {}).name ? ((trmById(MIG.from) || {}).name + " ← " + ((trmById(MIG.to) || {}).name || "")) : "",
+    stepsBar + body, foot);
 }
 
 /* =========================================================================
@@ -31326,19 +31367,23 @@ function migCatBox(cat, title, list, picks, pickFn, allFn, cells) {
           onchange="window.trmMigMode('${cat}','${o[0]}')"><span>${o[1]}</span></label>`).join("")}
     </div>
     ${mode !== "custom" ? "" : `
-      <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center">
+        <input type="search" class="mig-find" placeholder="بحث بالاسم أو الجوال…" value="${esc((MIG.q && MIG.q[cat]) || "")}"
+          oninput="window.trmMigFind(this,'${cat}')">
         <button class="btn btn-ghost btn-sm" onclick="window.${allFn}(true)">تحديد الكل</button>
         <button class="btn btn-ghost btn-sm" onclick="window.${allFn}(false)">إلغاء الكل</button>
       </div>
-      <div class="pt-wrap" style="max-height:220px;overflow:auto">
+      <div class="pt-wrap" style="max-height:260px;overflow:auto" data-migbox="${cat}">
         <table class="ptable"><tbody>${list.length ? list.map(x => {
           const c = cells(x);
-          return `<tr>
+          const _q = String(c.join(" ")).toLowerCase();
+          const _hid = MIG.q && MIG.q[cat] && _q.indexOf(MIG.q[cat]) === -1;
+          return `<tr data-q="${esc(_q)}"${_hid ? ' style="display:none"' : ""}>
             <td class="pt-check"><label class="switch"><input type="checkbox"
               ${picks[String(x.id)] ? "checked" : ""}
               onchange="window.${pickFn}('${jsAttr(x.id)}',this.checked)">
               <span class="slider"></span></label></td>
-            <td><strong>${esc(c[0])}</strong></td>
+            <td><strong>${esc(c[0])}</strong>${x.active === false ? ' <span class="chip">غير نشط</span>' : ""}</td>
             <td class="muted">${esc(c[1])}</td>
             <td class="muted" dir="ltr">${esc(c[2] || "")}</td></tr>`;
         }).join("") : '<tr><td class="muted" style="text-align:center;padding:16px">لا أحد</td></tr>'}
@@ -31365,7 +31410,9 @@ window.trmMigSummary = function () {
       <ul style="margin:6px 18px 0">
         <li><strong>${n(T.length)}</strong> معلّماً — ${migModeAr(MIG.mode.teachers)}</li>
         <li><strong>${n(S.length)}</strong> مشرفاً — ${migModeAr(MIG.mode.sups)}</li>
-        <li><strong>${n(U.length)}</strong> طالباً — ${migModeAr(MIG.mode.students)}</li>
+        <li><strong>${n(U.length)}</strong> طالباً — ${migModeAr(MIG.mode.students)}${
+          U.length ? " · " + (MIG.withPlan === false ? "<strong>بدون خطة</strong>" : "<strong>بخططهم</strong>") : ""}${
+          U.filter(x => x.status === "متوقف").length ? " (منهم " + n(U.filter(x => x.status === "متوقف").length) + " متوقّفٌ يعود نشطاً)" : ""}</li>
       </ul>
       <p style="margin-top:8px">ولا يُمَسُّ من لم يُحدَّد: يبقى في فترته بارتباطاته كما هي.
         ولا تتغيّر صلاحياتُ أحدٍ بسبب الترحيل.</p>
@@ -31447,8 +31494,13 @@ function trmMigrateDoIn() {
      «نقل طلاب حلقة (أ) إلى حلقة (ب) لأن مستواهم تقدّم». */
   let moved = 0, plansN = 0;
 
+  let reAct = 0;
   (DB.students || []).forEach(s => {
-    if (s.status === "متوقف") return;
+    /* (٧٠٣) المتوقّفُ لا يُمسّ إلّا إن اختاره صاحبُ الترحيل بعينه: فيعود نشطاً في الفترة الجديدة */
+    if (s.status === "متوقف") {
+      if (MIG.mode.students !== "custom" || !MIG.pick[String(s.id)]) return;
+      s.status = "نشط"; delete s.stoppedAt; delete s.stoppedReason; reAct++;
+    }
 
     /* عضويةُ الطالب في الفترات: المُرحَّل في الاثنتين، وغيرُه في القديمة وحدها */
     const tids = (Array.isArray(s.termIds) ? s.termIds : []).map(String);
@@ -31488,7 +31540,14 @@ function trmMigrateDoIn() {
        نصفه. يُلتقط هنا آخرُ موضعٍ لكلّ ركنٍ ويُثبَّت في الخطة.
        ================================================================= */
     const myPlan = (cur("plans") || []).find(x => String(x.studentId) === String(s.id));
-    if (myPlan) {
+    if (myPlan && MIG.withPlan === false) {
+      /* (٧٠٣) «بدون خطة»: الخطةُ القديمة تبقى في فترتها وسجلّه ولا تُحذف،
+         وتُعلَّم مُستبدَلةً فلا يُولَّد منها واجبٌ حتى تُسنَد له خطةٌ جديدة */
+      myPlan.superseded = true;
+      myPlan.supersededReason = "ترحيل بدون خطة";
+      myPlan.supersededAt = Date.now();
+      _migSet("plans", myPlan);
+    } else if (myPlan) {
       myPlan.termId = MIG.to;
 
       const dirP = typeof dirOf === "function" ? dirOf(myPlan.direction) : "forward";
@@ -31612,8 +31671,10 @@ function trmMigrateDoIn() {
     closedA++;
   });
 
-  /* تفعيل الفترة الجديدة وأرشفة السابقة */
+  /* تفعيل الفترة الجديدة وأرشفة السابقة — (٧٠٣) لا يُكتب إلّا في الفترتين:
+     المؤرشفةُ الأخرى لا تُمسّ، والخادمُ يردّ كلَّ كتابةٍ فيها */
   (DB.terms || []).forEach(t => {
+    if (String(t.id) !== String(MIG.from) && String(t.id) !== String(MIG.to)) return;
     const isNew = String(t.id) === String(MIG.to);
     if (String(t.id) === String(MIG.from)) { t.active = false; t.archived = true; t.paused = false; }
     if (isNew) {
@@ -31933,7 +31994,7 @@ function setPanelTerms() {
         title="فرز الفترات">${ic("filter", 15)} فلتر</button>
       ${/* فتحُ الدورات المؤرشفة مؤقّتاً (archiveOverride) كان مبنيّاً بلا زرّ يفتحه.
            للإدارة العليا وحدها، ومتى وُجدت فترةٌ مؤرشفة (٤٢٨) */ ""}${
-        isTopAdmin() && rows.some(r => trmState(r) === "archived")
+        false && isTopAdmin() && rows.some(r => trmState(r) === "archived")   /* (٧٠٣) أُلغي */
           ? (DB.__archiveOverride === true
               ? `<button type="button" class="lv-add" onclick="window.archiveOverride(false)"
                   title="إعادة الدورات المؤرشفة للقراءة فقط">${ic("lock", 15)} إغلاق الفتح المؤقّت</button>`
@@ -61694,6 +61755,10 @@ function guardArchived(coll, obj, silent) {
 
 /* فتحٌ مؤقّت للمالك — لجلسةٍ واحدة لا دائماً */
 window.archiveOverride = function (on) {
+  /* (٧٠٣) أُلغي الفتحُ المؤقّت: «الفترات المؤرشفة لا تُمسّ نهائياً» — ولا لمدير النظام */
+  DB.__archiveOverride = false;
+  if (on) showToast("الفترات المؤرشفة للقراءة فقط — لا تُفتح للتعديل", "warn");
+  return;
   if (!isTopAdmin()) { showToast("فتح الدورات المؤرشفة للإدارة العليا", "warn"); return; }
 
   if (on) {
@@ -61709,6 +61774,7 @@ window.archiveOverride = function (on) {
 };
 
 window.archiveOverrideDo = function (on) {
+  if (on) return;   /* (٧٠٣) */
   if (!isTopAdmin()) return;
   DB.__archiveOverride = !!on;
 

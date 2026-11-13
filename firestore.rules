@@ -795,12 +795,15 @@ service cloud.firestore {
     match /terms/{docId} {
       allow read:   if canRead();
       allow create: if canWrite() && scopeOk();
-      allow update: if canWrite() && scopeOk() && oldScopeOk();
+      /* (٧٠٣) الفترةُ المؤرشفة لا تُعدَّل ولا تُحذف — ولا لمدير النظام */
+      allow update: if canWrite() && scopeOk() && oldScopeOk()
+                    && resource.data.get('archived', false) != true;
       /* الحصرُ هنا كما في الإنشاء والتعديل سواءً بسواء (scopeOk): سجلُّ
          الفترة بلا مسجدٍ ولا مجمّع، فلو اشتُرط inScope وحدَه لما حذف
          مديرُ منشأةٍ فترةً قطّ — ويُقبل طلبُه في الواجهة ويردّه الخادمُ
          صامتاً. ولا توسعةَ في ذلك: canWrite هو هو. */
       allow delete: if canWrite()
+                    && resource.data.get('archived', false) != true
                     && (unscoped()
                         || (resource.data.get('mosqueId', '') == ''
                             && resource.data.get('complexId', '') == '')
