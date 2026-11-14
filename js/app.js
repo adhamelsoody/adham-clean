@@ -30238,12 +30238,12 @@ window.trmForm = function (id) {
                 onclick="window.trmEnd('${jsAttr(r.id)}')"
                 title="تُصبح للقراءة فقط، ولا يُحذف منها شيء"
                 >${ic("lock", 15)} أرشفة</button>`}
-         ${(r.archived !== true && trmCanDelete())
+         ${(trmCanDelete())
            ? `<button type="button" class="btn btn-danger" data-action="trm-del"
                 data-id="${esc(r.id)}" title="حذفٌ لا يُستردّ — بعد التأكيد"
                 >${ic("trash", 15)} حذف الفترة</button>`
            : `<button type="button" class="btn btn-danger" disabled
-                title="${r.archived === true ? "الفترةُ المؤرشفة لا تُحذف" : "حذفُ الفترات لمدير النظام ومدير المنشأة"}"
+                title="حذفُ الفترات لمدير النظام ومدير المنشأة"
                 >${ic("trash", 15)} حذف الفترة</button>`}
        </div>` : ""}
      </div>`);
@@ -30535,7 +30535,8 @@ window.trmDelete = function (id) {
   if (!trmCanDelete()) { showToast("حذفُ الفترات لمدير النظام ومدير المنشأة", "warn"); return; }
   /* (٧٠٥) انقلب الشرط بطلبٍ صريح: «زرّ حذف الفترة ثمّ تأكيد الحذف» — وقد طُلب قبله
      أنّ المؤرشفةَ لا تُمسّ نهائياً. فالحذفُ لغير المؤرشفة وحدَها، والمؤرشفةُ تبقى */
-  if (r.archived === true) { showToast("الفترةُ مؤرشفة — لا تُحذف ولا تُعدَّل", "warn"); return; }
+  /* (٧٠٩) وطُلب بعده صراحةً: «زرّ حذف على كلّ الفترات» — فالمؤرشفةُ تُحذف كذلك بالتأكيدين،
+     ويبقى تعديلُها ممنوعاً. والحذفُ لسجلّ الفترة وحدَه: سجلّاتُها كلُّها تبقى */
 
   const b = trmDelBlockers(id);
   const num = x => toArabicDigits(x);
@@ -30579,8 +30580,8 @@ window.trmDeleteDo = function (id) {
   const r = trmRows().find(x => String(x.id) === String(id));
   if (!r) return;
   /* الحرّاسُ يُعادون هنا: الدالّةُ تُستدعى مباشرةً كما تُستدعى أختُها */
-  if (!trmOwn(r) || !trmCanDelete() || r.archived === true) {
-    showToast("المؤرشفةُ لا تُحذف، والحذفُ بصلاحيةِ صاحبها", "warn"); return;
+  if (!trmOwn(r) || !trmCanDelete()) {
+    showToast("الحذفُ بصلاحيةِ صاحبها", "warn"); return;
   }
   if (trmDelBlockers(id).kids.length) {
     showToast("فكَّ تزامنَ الفترات المرتبطة أوّلاً", "warn"); return;
@@ -32082,7 +32083,7 @@ function setPanelTerms() {
              المسجد من فتراتٍ انتهت. والمؤرشفةُ وحدَها — فالعاملةُ لا
              تُحذف بزرٍّ في جدول. والتأكيدُ في trmDelete لا هنا. */
           /* (٧٠٥) الزرُّ لغير المؤرشفة — والمؤرشفةُ لا تُمسّ */
-          (own && r.archived !== true && trmCanDelete())
+          (own && trmCanDelete())
             ? ` <button type="button" class="row-btn rb-del"
                  onclick="window.trmDelete('${jsAttr(r.id)}')"
                  title="حذف الفترة (بعد التأكيد)">${ic("trash", 14)}</button>`
