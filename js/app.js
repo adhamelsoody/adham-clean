@@ -31372,7 +31372,23 @@ function migTeachers() {
    للنقل، فيُنقل المرحَّلُ إلى حلقةٍ قائمةٍ في الفصل لا إلى حلقة مصدره وحدَها.
    ========================================================================= */
 function migCircles() {
-  return migInSrc(() => (cur("circles") || []).filter(c => c));
+  /* (٧١٣) حلقاتُ المصدر: الموسومةُ به، ومعها كلُّ حلقةٍ فيها طالبٌ من طلابه. كانت الموسومةُ
+     وحدَها تُعرض، والحلقةُ التي أُنشئت قبل الفترة أو في غيرها لا وسمَ لها بها وطلابُها فيها —
+     فيظهر «صفر» ولا تُرحَّل حلقةٌ قط. وحلقةُ الطالب من حاله في المصدر (لقطتُه إن وُجدت) */
+  return migInSrc(() => {
+    const tagged = (cur("circles") || []).filter(c => c);
+    const ids = {};
+    tagged.forEach(c => { ids[String(c.id)] = 1; });
+    (cur("students") || []).forEach(st => {
+      if (!st) return;
+      [st.circleId].concat(Array.isArray(st.circleIds) ? st.circleIds : [])
+        .forEach(x => { if (x != null && x !== "") ids[String(x)] = 1; });
+    });
+    const all = typeof curAll === "function" ? (curAll("circles") || []) : (DB.circles || []);
+    const out = tagged.slice();
+    all.forEach(c => { if (c && ids[String(c.id)] && !out.some(o => String(o.id) === String(c.id))) out.push(c); });
+    return out;
+  });
 }
 function migCirclesPickAll(on) {
   if (!MIG.pickC) MIG.pickC = {};
@@ -31861,6 +31877,8 @@ function trmMigrateDoIn() {
 
   let movedC = 0, kept = 0, stopped = 0, frozenC = 0, dupN = 0;
   const _src = trmById(MIG.from);
+  const _srcC = {};
+  migCircles().forEach(c => { _srcC[String(c.id)] = 1; });
   /* لقطةُ المصدر قبل أن يُمسّ أحدٌ منه: إن لم تكن له لقطةٌ بعدُ فسجلُّه الحيُّ هو حالُه فيه */
   const _snapSrc = (coll, rec) => { const p = enrollSnap(MIG.from, coll, rec, true); if (p) _migRes.push(p); };
   const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
@@ -31868,9 +31886,8 @@ function trmMigrateDoIn() {
   /* الحلقات: تنتقل التي يستمرّ فيها أحد، وتبقى غيرُها في الفترة القديمة */
   const activeStuds = (DB.students || []).filter(s2 => s2 && s2.status !== "متوقف");
   (DB.circles || []).forEach(c => {
-    /* (٧١١) حلقاتُ المصدر وحدَها: الموسومةُ به إن كان يبدأ خالياً، وإلّا غيرُ الموسومة بغيره */
-    if (termIsFresh(_src) ? !recInTerm(c, MIG.from)
-                          : (MIG.from && c.termId && String(c.termId) !== String(MIG.from))) return;
+    /* (٧١٣) حلقاتُ المصدر كما يعرضها المعالج (migCircles) — الموسومةُ به وحلقاتُ طلابه */
+    if (!_srcC[String(c.id)]) return;
     /* (٧١١) الحلقةُ تنتقل باختيارها، أو إن نُقل إليها مرحَّلٌ بعينه */
     const moves = (MIG.mode.circles !== "none" && !!(MIG.pickC && MIG.pickC[String(c.id)])) ||
       Object.keys(MIG.dest).some(k => MIG.pick[k] && String(MIG.dest[k]) === String(c.id));
