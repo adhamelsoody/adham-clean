@@ -30765,6 +30765,12 @@ window.trmViewSet = function (id, silent) {
     if (STATE.viewTerm) localStorage.setItem(TERM_VIEW_KEY, STATE.viewTerm);
     else localStorage.removeItem(TERM_VIEW_KEY);
   } catch (e) {}
+  /* (٧١٠) أرقامُ القائمة الجانبية (الطلاب · الحلقات · المعلّمون) تُحسب عند رسمها،
+     وmount() لا يعيد رسمَها — فكانت تبقى على أرقام الفترة السابقة حتى يُضغط زرٌّ
+     فيها. فتُعاد مع كلّ تبديلٍ للفترة، ومعها بطاقةُ الفترة */
+  try { if (CUR_MEMO) CUR_MEMO = {}; } catch (e) {}
+  try { renderNav(); } catch (e) {}
+  try { sbTermCard(); } catch (e) {}
   if (silent) return;
   const t = (DB.terms || []).find(x => String(x.id) === STATE.viewTerm);
   showToast(!t ? "تعرض الآن الفترة النشطة"
