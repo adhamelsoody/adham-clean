@@ -30813,7 +30813,9 @@ window.trmViewOptions = function () {
    حضورُ الموظفين (staffId) لا يُفرز: المسيّر يُحسب بالتاريخ وقد يعبر الشهرُ
    حدَّ فترتين. والسجلُّ القديم الذي لا وسم له ولا يقع في نطاق أي فترة يبقى
    ظاهراً — إخفاؤه يُفقِد بياناتٍ لا تُنسب إلى شيء. */
-const TERM_VIEW_COLLS = ["attendance", "recitations"];
+/* (٧١١) والواجباتُ كذلك: «التقاريرُ والإحصائياتُ مرتبطةٌ بالفترة المحدّدة، بحيث لا تختلط نتائجُ
+   الفترات». كانت التقاريرُ تعدّ واجباتِ الفترات كلِّها، ومحرّكُ الخطة وحده يفرزها (asgTermList) */
+const TERM_VIEW_COLLS = ["attendance", "recitations", "assignments"];
 /* =========================================================================
    الفترةُ التي تبدأ خالية
    -------------------------------------------------------------------------
@@ -30866,12 +30868,16 @@ function termViewFilter(coll, list) {
   if (!tid) return list;
 
   const ranges = (DB.terms || []).filter(t => t && t.from && t.to);
+  /* (٧١١) الفتراتُ تتداخل: السجلُّ القديمُ بلا وسمٍ يُنسب إلى الفترة المعروضة إن وقع تاريخُه
+     في مداها، قبل أيّ فترةٍ أخرى تشمله — كان يُنسب إلى أوّلها ترتيباً فيختفي من المعروضة */
+  const _vt = ranges.find(t => String(t.id) === String(tid));
   const byDate = {};
   const termOf = d => {
     const k = String(d || "");
     if (!k) return "";
     if (byDate[k] === undefined) {
-      const hit = ranges.find(t => String(t.from) <= k && k <= String(t.to));
+      const hit = (_vt && String(_vt.from) <= k && k <= String(_vt.to)) ? _vt
+        : ranges.find(t => String(t.from) <= k && k <= String(t.to));
       byDate[k] = hit ? String(hit.id) : "";
     }
     return byDate[k];
@@ -30916,7 +30922,9 @@ function curAll(coll) {
 const ENROLL_FIELDS = {
   students: ["circleId", "circleIds", "circle", "teacher", "teacherId", "mosqueId", "mosque",
              "level", "levelId", "program", "programId", "status", "stoppedAt", "stoppedReason",
-             "attOnly", "attType", "days", "sardEndSurah", "sardEndAyah", "sardFinishedAt"],
+             "attOnly", "attType", "days", "sardEndSurah", "sardEndAyah", "sardFinishedAt",
+             /* الشاراتُ الممنوحةُ يدوياً لكلّ فترة (خامساً: «الشارات والإنجازات المرتبطة بالفترة») */
+             "badgeAwards"],
   teachers: ["circleId", "circleIds", "circle", "circles", "mosqueId", "mosque", "active", "status"],
   circles:  ["teacher", "teacherId", "teacherIds", "level", "levelId", "status", "days"]
 };
@@ -31009,6 +31017,69 @@ function trmAuditOp(label, t, detail) {
   const db = typeof FDB === "function" ? FDB() : null;
   if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
 }
+/* =========================================================================
+   (٧١١) النقاطُ التحفيزية لكلّ فترة
+   -------------------------------------------------------------------------
+   «النقاطُ التحفيزية» من البيانات الدراسية المستقلّة. والرصيدُ (points) محفظةٌ
+   يُصرف منها في المتجر، فلا يُصفَّر ولا يُفصل — وفصلُه يُضيع ما لم يُصرف.
+   فالمكتسبُ يُحسب لكلّ فترةٍ من سجلّ النقاط الموسوم بها (pointsLog.termId):
+   لوحةُ الشرف وتقاريرُ الفترة تعرض ما اكتُسب فيها وحدَها.
+   ========================================================================= */
+function ptsTermEarned(st, tid) {
+  if (!st) return 0;
+  const t = tid || (typeof viewTermId === "function" ? viewTermId() : "");
+  const logs = (Array.isArray(DB.pointsLog) ? DB.pointsLog : []).filter(r => r &&
+    String(r.studentId) === String(st.id) && !r.orderId && Number(r.n) > 0);
+  const mine = t ? logs.filter(r => { const rt = r.termId || (typeof termOfDate === "function" ? termOfDate(r.date) : "");
+    return !rt || String(rt) === String(t); }) : logs;
+  return mine.reduce((a, r) => a + (Number(r.n) || 0), 0);
+}
+window.ptsTermEarned = ptsTermEarned;
+/* =========================================================================
+   (٧١١) الفتراتُ التي خرجت من العمل قبل هذا الإصدار بلا لقطة
+   -------------------------------------------------------------------------
+   اللقطةُ تُحفظ حين تخرج الفترةُ من العمل. والفتراتُ الموقوفةُ والمؤرشفة قبل
+   هذا الإصدار لا لقطةَ لها، فتُعرض ببيانات الطلاب الحاليّة وتتغيّر بتغيّرها.
+   «تثبيتُ سجلّ الفترات السابقة» يحفظ حالَها كما هي اليوم — ولا سبيلَ إلى ما
+   كانت عليه قبل اليوم: لم يُحفظ يومئذٍ. ولا يمسّ لقطةً قائمة.
+   ========================================================================= */
+function trmNoSnapTerms() {
+  const has = {};
+  (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).forEach(e => { if (e && e.termId) has[String(e.termId)] = 1; });
+  const act = workTermId();
+  return (cur("terms") || []).filter(t => t && trmOwn(t) && String(t.id) !== String(act) &&
+    trmState(t) !== "draft" && !trmLive(t) && !has[String(t.id)] &&
+    ["students", "teachers", "circles"].some(c => trmMembers(t, c).length));
+}
+window.trmPinOld = function () {
+  if (!trmCanManage()) { showToast("لمدير النظام ومدير المنشأة", "warn"); return; }
+  const list = trmNoSnapTerms();
+  if (!list.length) { showToast("كلُّ الفترات السابقة لها سجلٌّ محفوظ", "info"); return; }
+  openModal("تثبيت سجلّ الفترات السابقة", "",
+    noteCard(`<p>هذه الفتراتُ خرجت من العمل قبل أن يُحفظ سجلُّها الدراسيّ:</p>
+      <ul style="margin:6px 18px 0">${list.map(t => `<li>«${esc(t.name || "")}» · ${esc(TRM_STATE_AR[trmState(t)] || "")}</li>`).join("")}</ul>
+      <p style="margin-top:8px">يُحفظ حالُ طلابها ومعلّميها وحلقاتها <strong>كما هو اليوم</strong>، فلا يتغيّر عند
+        مراجعتها بعد ذلك مهما تغيّر في الفترة النشطة. ولا يمكن استرجاعُ ما كانت عليه قبل اليوم.</p>
+      <p style="margin-top:8px">لا يُحذف شيءٌ ولا يتغيّر أيُّ سجلّ — يُضاف سجلٌّ محفوظٌ لكلّ فترة.</p>`),
+    `<button class="btn btn-primary" onclick="window.trmPinOldDo()">تثبيت</button>
+     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+};
+window.trmPinOldDo = function () {
+  if (!trmCanManage()) return;
+  window.trmViewSet("", true);
+  const list = trmNoSnapTerms();
+  const ps = [];
+  list.forEach(t => { ps.push.apply(ps, trmSnapOut(t)); });
+  return Promise.all(ps).then(rs => {
+    const bad = rs.filter(x => x === false).length;
+    closeModal();
+    try { list.forEach(t => trmAuditOp("تثبيت سجلّ الفترة", t, "حُفظ حالُها كما هو اليوم")); } catch (e) {}
+    showToast(bad ? "رفض الخادمُ " + toArabicDigits(bad) + " من " + toArabicDigits(rs.length) + " سجلّاً"
+                  : "ثُبّت سجلُّ " + toArabicDigits(list.length) + " فترة", bad ? "warn" : "success");
+    mount();
+    return !bad;
+  });
+};
 /* فترةُ العمل الحقيقية — لا مصدرُ معالج الترحيل */
 function workTermId() {
   const prev = MIG_SRC;
@@ -31186,7 +31257,8 @@ function trmActOpenMig(toId, opts) {
     MIG.from = String(opts.migFrom);
     MIG.pick = {};
     migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
-    MIG.mode = Object.assign({ teachers: "custom", sups: "custom", students: "custom" }, opts.migModes || {});
+    MIG.mode = Object.assign({ teachers: "custom", sups: "custom", students: "custom", circles: "custom" }, opts.migModes || {});
+    MIG.pickC = {}; migCirclesPickAll(true);
     MIG.step = 1;
     trmMigrateRender();
   } catch (e) { console.warn("trmMig after activate:", e); mount(); }
@@ -31260,7 +31332,7 @@ window.trmActivateDo = function (id, fate, opts) {
    ========================================================================= */
 const MIG = { from: "", to: "", pick: {}, dest: {}, staff: true,
               mode: { teachers: "all", sups: "all", students: "custom" },
-              pickT: {}, pickS: {}, run: false };
+              pickT: {}, pickS: {}, pickC: {}, run: false };
 
 /* مشرفو النظام: مستخدمون أدوارُهم إداريّة — لا يُنشأ لهم سجلٌّ آخر */
 /* =========================================================================
@@ -31291,6 +31363,32 @@ function migSups() {
 }
 function migTeachers() {
   return migInSrc(() => (cur("teachers") || []).filter(t => t));
+}
+/* =========================================================================
+   (٧١١) الحلقاتُ فئةٌ رابعةٌ في الترحيل (سابعاً ٢) — لها قرارُها كسائر الفئات
+   -------------------------------------------------------------------------
+   كانت الحلقةُ تنتقل تبعاً لطلابها بلا اختيار. والملفُّ يعدّها فئةً يختار
+   المشرفُ منها كاملةً أو بعضَها أو لا شيء. وحلقاتُ الفترة النشطة تُعرض وجهةً
+   للنقل، فيُنقل المرحَّلُ إلى حلقةٍ قائمةٍ في الفصل لا إلى حلقة مصدره وحدَها.
+   ========================================================================= */
+function migCircles() {
+  return migInSrc(() => (cur("circles") || []).filter(c => c));
+}
+function migCirclesPickAll(on) {
+  if (!MIG.pickC) MIG.pickC = {};
+  migCircles().forEach(c => { MIG.pickC[String(c.id)] = !!on; });
+}
+/* حلقاتُ الفترة الوجهة القائمة فيها الآن */
+function migTargetCircles() {
+  const t = trmById(MIG.to);
+  if (!t) return [];
+  const all = (Array.isArray(DB.circles) ? DB.circles : []).filter(Boolean);
+  if (termIsFresh(t)) return all.filter(c => recInTerm(c, t.id));
+  const ids = {}; (curAll("circles") || []).forEach(c => { if (c) ids[String(c.id)] = 1; });
+  return all.filter(c => ids[String(c.id)]);
+}
+function migChosenC() {
+  return MIG.mode.circles === "none" ? [] : migCircles().filter(c => MIG.pickC && MIG.pickC[String(c.id)]);
 }
 /* اسمُ الدور بالعربية — من قائمة الأدوار القائمة لا من جدولٍ ثانٍ */
 function migRoleAr(r) {
@@ -31356,9 +31454,10 @@ window.trmMigrate = function (toId) {
   MIG.dest = {};
   MIG.pickT = {};
   MIG.pickS = {};
+  MIG.pickC = {};
   MIG.run = false;
   /* (٧٠٤) القوائمُ تُعرض مباشرةً ليُختار منها — و«الجميع»/«لا ترحيل» يبقيان خيارين */
-  MIG.mode = { teachers: "custom", sups: "custom", students: "custom" };
+  MIG.mode = { teachers: "custom", sups: "custom", students: "custom", circles: "custom" };
   /* (٧٠٣) معالجٌ بخطوات: ١ المعلّمون والمشرفون · ٢ الطلاب · ٣ الخطة · ثمّ المراجعة */
   MIG.step = 1;
   MIG.withPlan = true;
@@ -31369,6 +31468,7 @@ window.trmMigrate = function (toId) {
   migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
   migTeachers().forEach(t => { if (t.active !== false) MIG.pickT[String(t.id)] = true; });
   migSups().forEach(u => { if (u.active !== false) MIG.pickS[String(u.id)] = true; });
+  migCirclesPickAll(true);
 
   trmMigrateRender();
 };
@@ -31378,7 +31478,10 @@ window.trmMigSet = function (which, v) {
   const _t = trmById(v) || {};
   if (which === "to" && !trmLive(_t)) { showToast("الترحيلُ إلى فترةٍ نشطةٍ وحدَها", "warn"); trmMigrateRender(); return; }
   if (which === "from" && trmState(_t) === "draft") { showToast("المسودةُ لا بياناتَ فيها", "warn"); trmMigrateRender(); return; }
-  MIG[which] = String(v || ""); trmMigrateRender();
+  MIG[which] = String(v || "");
+  /* (٧١١) حلقاتُ المصدر الجديد مختارةٌ ابتداءً */
+  if (which === "from") { MIG.pickC = {}; migCirclesPickAll(true); }
+  trmMigrateRender();
 };
 window.trmMigStep = function (n) { MIG.step = n; trmMigrateRender(); };
 window.trmMigPlan = function (on) { MIG.withPlan = !!on; trmMigrateRender(); };
@@ -31393,6 +31496,8 @@ window.trmMigFind = function (inp, box) {
 window.trmMigPick = function (id, on) { MIG.pick[String(id)] = !!on; };
 window.trmMigPickT = function (id, on) { MIG.pickT[String(id)] = !!on; };
 window.trmMigPickS = function (id, on) { MIG.pickS[String(id)] = !!on; };
+window.trmMigPickC = function (id, on) { if (!MIG.pickC) MIG.pickC = {}; MIG.pickC[String(id)] = !!on; };
+window.trmMigAllC = function (on) { migCirclesPickAll(on); trmMigrateRender(); };
 window.trmMigMode = function (cat, v) {
   const m = String(v || "all");
   MIG.mode[cat] = m;
@@ -31404,6 +31509,7 @@ window.trmMigMode = function (cat, v) {
     /* «الجميع» = النشطون؛ وغيرُ النشطين يُختارون بأسمائهم في «تخصيص» (٧٠٣) */
     if (cat === "teachers") migTeachers().forEach(t => { MIG.pickT[String(t.id)] = on && t.active !== false; });
     if (cat === "sups")     migSups().forEach(u => { MIG.pickS[String(u.id)] = on && u.active !== false; });
+    if (cat === "circles")  migCirclesPickAll(on);
   }
   if (cat === "teachers") MIG.staff = m !== "none";   /* الحقلُ القديم يبقى صحيحاً */
   trmMigrateRender();
@@ -31542,7 +31648,9 @@ function trmMigrateRenderIn() {
      ${migCatBox("teachers", "المعلّمون", migTeachers(), MIG.pickT, "trmMigPickT", "trmMigAllT",
                  t => [t.name || "—", t.mosque || t.circle || "—", t.phone || ""])}
      ${migCatBox("sups", "المشرفون", migSups(), MIG.pickS, "trmMigPickS", "trmMigAllS",
-                 u => [u.name || "—", migRoleAr(u.role), u.phone || ""])}`;
+                 u => [u.name || "—", migRoleAr(u.role), u.phone || ""])}
+     ${migCatBox("circles", "الحلقات", migCircles(), MIG.pickC || {}, "trmMigPickC", "trmMigAllC",
+                 c => [c.name || "—", c.teacher || "", c.mosque || ""])}`;
     foot = (MIG.from !== MIG.to ? `<button class="btn btn-primary" onclick="window.trmMigStep(2)">التالي: الطلاب</button>` : "") + cancel;
   } else if (step === 2) {
     body = `<div class="mig-cat">
@@ -31566,7 +31674,16 @@ function trmMigrateRenderIn() {
          <select class="mig-dest" onchange="window.trmMigDestAll(this.value)"
            style="margin-inline-start:auto">
            <option value="">نقل المحدَّدين إلى…</option>
-           ${circles.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
+           ${(function () {
+             /* (٧١١) الوجهة: حلقاتُ الفترة النشطة القائمة، ثمّ حلقاتُ المصدر المختارةُ للترحيل */
+             const tg = migTargetCircles();
+             const tgIds = {}; tg.forEach(c => { tgIds[String(c.id)] = 1; });
+             const src = migChosenC().filter(c => !tgIds[String(c.id)]);
+             return (tg.length ? `<optgroup label="حلقات «${esc((trmById(MIG.to) || {}).name || "")}»">${
+                 tg.map(c => `<option value="${esc(c.id)}">${esc(c.name || "—")}</option>`).join("")}</optgroup>` : "") +
+               (src.length ? `<optgroup label="حلقاتٌ تُرحَّل معهم">${
+                 src.map(c => `<option value="${esc(c.id)}">${esc(c.name || "—")}</option>`).join("")}</optgroup>` : "");
+           })()}
          </select>
        </div>
        <div class="pt-wrap" style="max-height:320px;overflow:auto" data-migbox="stu">
@@ -31655,10 +31772,19 @@ window.trmMigSummary = function () {
       <ul style="margin:6px 18px 0">
         <li><strong>${n(T.length)}</strong> معلّماً — ${migModeAr(MIG.mode.teachers)}</li>
         <li><strong>${n(S.length)}</strong> مشرفاً — ${migModeAr(MIG.mode.sups)}</li>
+        <li><strong>${n(migChosenC().length)}</strong> حلقة — ${migModeAr(MIG.mode.circles || "custom")}</li>
         <li><strong>${n(U.length)}</strong> طالباً — ${migModeAr(MIG.mode.students)}${
           U.length ? " · " + (MIG.withPlan === false ? "<strong>بدون خطة</strong>" : "<strong>بخططهم</strong>") : ""}${
           U.filter(x => x.status === "متوقف").length ? " (منهم " + n(U.filter(x => x.status === "متوقف").length) + " متوقّفٌ يعود نشطاً)" : ""}</li>
       </ul>
+      ${(function () {
+        /* (٧١١) طالبٌ حلقتُه لا تُرحَّل ولم تُحدَّد له حلقةٌ في الوجهة: يُنبَّه عليه قبل التنفيذ */
+        const cc = {}; migChosenC().forEach(c => { cc[String(c.id)] = 1; });
+        const tg = {}; migTargetCircles().forEach(c => { tg[String(c.id)] = 1; });
+        const lost = U.filter(x => !MIG.dest[String(x.id)] && x.circleId && !cc[String(x.circleId)] && !tg[String(x.circleId)]).length;
+        return lost ? `<p style="margin-top:8px" class="warn-text">⚠ ${n(lost)} طالباً حلقاتُهم لا تُرحَّل ولم تُحدَّد لهم حلقةٌ في الفترة النشطة —
+          يُرحَّلون بلا حلقةٍ ظاهرةٍ فيها حتى تنقلهم. ارجع إلى «الطلاب» واختر «نقل المحدَّدين إلى…» إن شئت.</p>` : "";
+      })()}
       <p style="margin-top:8px">ولا يُمَسُّ من لم يُحدَّد: يبقى في فترته بارتباطاته كما هي.
         ولا تتغيّر صلاحياتُ أحدٍ بسبب الترحيل.</p>
       <p style="margin-top:8px">وسجلّاتُ الفترة المصدر تبقى فيها: الحضورُ والتسميعُ
@@ -31685,7 +31811,7 @@ function migSignature() {
   const ids = (a) => a.map(x => String(x.id)).sort().join(",");
   return [String(MIG.from), String(MIG.to),
           "t:" + ids(migChosenT()), "s:" + ids(migChosenS()),
-          "u:" + ids(migChosenStu())].join("|");
+          "u:" + ids(migChosenStu()), "c:" + ids(migChosenC())].join("|");
 }
 function migAlreadyDone(sig) {
   const t = trmById(MIG.to);
@@ -31745,7 +31871,9 @@ function trmMigrateDoIn() {
     /* (٧١١) حلقاتُ المصدر وحدَها: الموسومةُ به إن كان يبدأ خالياً، وإلّا غيرُ الموسومة بغيره */
     if (termIsFresh(_src) ? !recInTerm(c, MIG.from)
                           : (MIG.from && c.termId && String(c.termId) !== String(MIG.from))) return;
-    const moves = trmMigCircleMoves(c, activeStuds);
+    /* (٧١١) الحلقةُ تنتقل باختيارها، أو إن نُقل إليها مرحَّلٌ بعينه */
+    const moves = (MIG.mode.circles !== "none" && !!(MIG.pickC && MIG.pickC[String(c.id)])) ||
+      Object.keys(MIG.dest).some(k => MIG.pick[k] && String(MIG.dest[k]) === String(c.id));
     /* والحلقةُ التي لا ينتقل منها أحدٌ تبقى في فترتها كما هي — لا تُمسّ */
     if (!moves) { frozenC++; return; }
     _snapSrc("circles", c);
@@ -31772,6 +31900,8 @@ function trmMigrateDoIn() {
         String(s.termId || "") === String(MIG.to)) { dupN++; return; }
     _snapSrc("students", s);
     _keep("students", s);
+    /* (٧١١) الشاراتُ الممنوحةُ يدوياً من بيانات فترتها — تبقى في لقطة المصدر ولا تنتقل */
+    if (s.badgeAwards && Object.keys(s.badgeAwards).length) delete s.badgeAwards;
     /* (٧٠٣) المتوقّفُ المختارُ بعينه يعود نشطاً في الفترة الجديدة — وحالُه في المصدر في لقطته */
     if (s.status === "متوقف") {
       if (MIG.mode.students !== "custom") return;
@@ -31852,8 +31982,9 @@ function trmMigrateDoIn() {
     }
 
     const destId = MIG.dest[String(s.id)];
+    /* (٧١١) الوجهةُ قد تكون حلقةً في الفترة النشطة — لا تمرّ بقراءة المصدر */
     const c = destId && String(destId) !== String(s.circleId)
-      ? (cur("circles") || []).find(x => String(x.id) === String(destId)) : null;
+      ? (DB.circles || []).find(x => x && String(x.id) === String(destId)) : null;
     if (!c) { _migSet("students", s); return; }
 
     const from = s.circle || "";
@@ -31999,6 +32130,9 @@ function trmActivePanel() {
           يُوسَم بها كل حضور وتسميع جديد، وتُفرَز بها التقارير</div></div>
       <button class="btn btn-ghost btn-sm" onclick="window.trmMigrate()"
         style="margin-inline-start:auto">معالج الترحيل</button>
+      ${(trmCanManage() && trmNoSnapTerms().length) ? `<button class="btn btn-ghost btn-sm"
+        onclick="window.trmPinOld()" title="حفظُ حال طلاب الفترات السابقة كما هو اليوم">${ic("lock", 14)} تثبيت سجلّ الفترات السابقة · ${
+        toArabicDigits(trmNoSnapTerms().length)}</button>` : ""}
     </div>
 
     ${act
@@ -48582,6 +48716,14 @@ function badgeDays(st, ym) {
   const asgs = (cur("assignments") || []).filter(a => a &&
     String(a.studentId) === String(st && st.id) && inM(a.date));
 
+  /* (٧١١) الشاراتُ «مرتبطةٌ بالفترة»: تُحسب من سجلّات الفترة المعروضة وحدَها — فلا يحمل
+     الطالبُ شارةَ الفصل الأوّل إلى الدورة الرمضانية، ولا تُحسب سلسلتُه عبر فترتين.
+     والسجلُّ بلا فترةٍ معروفة يبقى محسوباً كما في termViewFilter */
+  const _tv = typeof viewTermId === "function" ? viewTermId() : "";
+  if (_tv) {
+    const inT = r => { const t = typeof recordTerm === "function" ? recordTerm(r) : ""; return !t || String(t) === String(_tv); };
+    for (const arr of [att, recs, asgs]) { for (let i = arr.length - 1; i >= 0; i--) if (!inT(arr[i])) arr.splice(i, 1); }
+  }
   const byDate = {};
   att.forEach(r => {
     const d = String(r.date);
@@ -52753,7 +52895,8 @@ function honorRows() {
 
     return {
       st: s, faces, quality, attend, score,
-      points: Number(s.balance) || Number(s.points) || 0,
+      /* (٧١١) نقاطُ الفترة المعروضة: ما اكتسبه فيها — والرصيدُ في محفظته يبقى للمتجر */
+      points: typeof ptsTermEarned === "function" ? ptsTermEarned(s) : (Number(s.balance) || Number(s.points) || 0),
       sessions: recs.length
     };
   }).filter(r => r.faces || r.sessions || r.points);
