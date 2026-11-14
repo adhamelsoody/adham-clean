@@ -360,7 +360,12 @@ service cloud.firestore {
         'mushafMarks',
         'attendance', 'exams', 'rewards', 'examPaths', 'rewardRules',
         'questions', 'questionGroups', 'examSupervisors', 'examCommittees',
-        'examRouting', 'certTemplates', 'moveLog', 'userRequests'
+        'examRouting', 'certTemplates', 'moveLog', 'userRequests',
+        /* (٧١١) termEnroll: لقطةُ البيانات الدراسية لكلّ طالبٍ ومعلّمٍ وحلقةٍ في كلّ فترة
+           (الحلقة · المعلّم · المستوى · الحالة). تُكتب عند خروج الفترة من العمل وعند الترحيل،
+           وتُقرأ عند مراجعة فترةٍ سابقة. تحمل mosqueId/complexId صاحبِها فيحصرها scopeOk
+           و mqOwn/cxOwn كسائر البيانات التشغيلية — لا توسيعَ في الصلاحية */
+        'termEnroll'
       ];
     }
 
@@ -795,9 +800,11 @@ service cloud.firestore {
     match /terms/{docId} {
       allow read:   if canRead();
       allow create: if canWrite() && scopeOk();
-      /* (٧٠٣) الفترةُ المؤرشفة لا تُعدَّل ولا تُحذف — ولا لمدير النظام */
-      allow update: if canWrite() && scopeOk() && oldScopeOk()
-                    && resource.data.get('archived', false) != true;
+      /* (٧١١) «يمكن إعادةُ تفعيل» الموقوفة والمؤرشفة — فالتعديلُ كسائر البيانات التشغيلية.
+         وكان شرطُ «المؤرشفة لا تُعدَّل» (٧٠٣) هنا بلا أثر: كتلةُ {coll} العامّةُ أعلاه تمنح
+         التعديلَ للفترات كذلك، والقواعدُ تُجمع بـ OR. وتعديلُ خصائص المؤرشفة ممنوعٌ في
+         الواجهة (trmSave)؛ إعادةُ تفعيلها هي سبيلُ العمل فيها */
+      allow update: if canWrite() && scopeOk() && oldScopeOk();
       /* الحصرُ هنا كما في الإنشاء والتعديل سواءً بسواء (scopeOk): سجلُّ
          الفترة بلا مسجدٍ ولا مجمّع، فلو اشتُرط inScope وحدَه لما حذف
          مديرُ منشأةٍ فترةً قطّ — ويُقبل طلبُه في الواجهة ويردّه الخادمُ

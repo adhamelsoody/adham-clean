@@ -127,7 +127,7 @@ const SAMPLE = {};
 
 /* assignments: واجب اليوم لكل طالب — قلب محرّك الخطط.
    planRules: قواعد كل خطة، بدل PLAN_EXTRA الذي كان كائناً في الذاكرة. */
-const COLLECTIONS = ["assignments", "planRules", "sysAlerts", "procLog", "pointsLog", "storeOrders", "paySheets", "auditLog", "msgOutbox", "admissions", "complexes", "mosques", "teachers", "circles", "students", "programs", "levels", "supCats", "terms", "plans", "delays", "reviews", "dutyTypes", "workflow", "notifications", "recitations", "exams", "rewards", "examPaths", "rewardRules", "questions", "questionGroups", "examSupervisors", "examCommittees", "examRouting", "certTemplates", "moveLog", "userRequests", "users", "attendance", "mushafMarks", "site_messages"];
+const COLLECTIONS = ["assignments", "planRules", "sysAlerts", "procLog", "pointsLog", "storeOrders", "paySheets", "auditLog", "msgOutbox", "admissions", "complexes", "mosques", "teachers", "circles", "students", "programs", "levels", "supCats", "terms", "plans", "delays", "reviews", "dutyTypes", "workflow", "notifications", "recitations", "exams", "rewards", "examPaths", "rewardRules", "questions", "questionGroups", "examSupervisors", "examCommittees", "examRouting", "certTemplates", "moveLog", "userRequests", "users", "attendance", "mushafMarks", "site_messages", "termEnroll"];
 
 /* مجموعات لا يمسّها زر «حذف كل البيانات».
    users مستثناة عمداً: حذفها يمحو ملفات كل الحسابات ويقفل الجميع خارج النظام. */
@@ -27891,6 +27891,8 @@ const LOG_COLLS = {
 const LOG_FIELDS = {
   status: "الحالة", grade: "التقدير", score: "الدرجة", level: "المستوى",
   points: "النقاط", balance: "الرصيد", active: "التفعيل", role: "الدور",
+  /* (٧١١) «تسجيلُ عمليات التفعيل والإيقاف والأرشفة … مع إظهار المستخدم وتاريخها» */
+  paused: "الإيقاف المؤقّت", archived: "الأرشفة", draft: "المسودة",
   circle: "الحلقة", teacher: "المعلم", kind: "النوع", stage: "المرحلة",
   frozen: "التجميد", name: "الاسم", phone: "الجوال", email: "البريد",
   "in": "وقت الحضور", out: "وقت الانصراف", lateMin: "دقائق التأخّر",
@@ -30018,11 +30020,13 @@ function trmState(t) {
   if (!t) return "";
   if (t.archived === true) return "archived";
   if (t.paused === true) return "paused";
+  /* (٧١١) «مسودة»: الحالةُ الافتراضيةُ للفترة الجديدة — لا تستقبل بياناتٍ ولا تؤثّر في النشطة */
+  if (t.draft === true && t.active !== true) return "draft";
   return t.active === true ? "active" : "idle";
 }
 const TRM_STATE_AR = {
-  active: "فعّالة", paused: "موقوفة مؤقتاً",
-  archived: "مؤرشفة", idle: "غير مفعَّلة"
+  active: "نشطة", paused: "موقوفة مؤقتاً",
+  archived: "مؤرشفة", idle: "غير مفعَّلة", draft: "مسودة"
 };
 /* الفترةُ الفعّالة: يُعمل فيها ويُكتب، وتظهر في فلتر الشريط */
 function trmLive(t) { return trmState(t) === "active"; }
@@ -30149,6 +30153,7 @@ function trmCanManage() { return trmCanDelete(); }
 window.trmCanManage = trmCanManage;
 
 window.trmForm = function (id) {
+  TRM.ovlOk = false;   /* (٧١١) تأكيدُ التداخل لكلّ نموذجٍ على حدة */
   const r = id ? trmRows().find(x => String(x.id) === String(id)) : null;
   if (r && !trmOwn(r)) { showToast("فترات الجهات الأعلى للعرض فقط", "warn"); return; }
   /* =======================================================================
@@ -30173,7 +30178,11 @@ window.trmForm = function (id) {
       <div class="field full"><label>اسم الفترة <span class="req">*</span></label>
         <input id="tmName" value="${r ? esc(r.name || "") : ""}" placeholder="مثال: الفصل الدراسي الأول"></div>
 
-      <div class="field full"><label>نوع الفترة <span class="req">*</span></label>
+      ${/* (٧١١) «لا يُسمح بوجود أكثر من فترةٍ نشطةٍ في الوقت نفسه»: الفترةُ الجديدة
+           مستقلّةٌ دائماً، والدورةُ الرمضانيةُ فترةٌ تُفعَّل ويوقَف الفصلُ بجوارها مؤقتاً.
+           وتبقى هذه الخانةُ للفترة المتزامنة القديمة وحدَها حين تُعدَّل، فلا يضيع وصفُها */ ""}
+      ${(r && r.parallel) ? "" : `<input type="radio" name="tmKind" value="independent" checked hidden>`}
+      ${!(r && r.parallel) ? "" : `<div class="field full"><label>نوع الفترة <span class="req">*</span></label>
        <div class="trm-kind">
         <label class="manu-same"><input type="radio" name="tmKind" value="independent"
           ${kind === "independent" ? "checked" : ""} onchange="window.trmKindShow()">
@@ -30186,11 +30195,11 @@ window.trmForm = function (id) {
           <small>${opts.length
             ? "تعمل بجوارها ولا تؤرشفها — كالدورة الرمضانية مع الفصل"
             : "لا توجد فترةٌ فعّالةٌ يصحُّ التزامنُ معها"}</small></label>
-       </div></div>
+       </div></div>`}
 
       <div class="field full" id="tmClash"></div>
 
-      <div class="field full" id="tmSyncBox" style="${kind === "synced" ? "" : "display:none"}"
+      ${!(r && r.parallel) ? "" : `<div class="field full" id="tmSyncBox" style="${kind === "synced" ? "" : "display:none"}"
         <label>الفترة المتزامن معها <span class="req">*</span></label>
         <select id="tmSyncWith">${sameOpt(r && r.syncWith)}</select>
         <div style="margin-top:8px"><label>معنى التزامن</label>
@@ -30201,7 +30210,7 @@ window.trmForm = function (id) {
               >ارتباطٌ تنظيميٌّ فقط — لكلٍّ مواعيدُه وأيّامُه</option>
           </select>
           <small class="muted">ولا تُدمج سجلّاتُ الطلاب ولا المعلّمين بين الفترتين بحال —
-            التزامنُ علاقةٌ لا ترحيل.</small></div></div>
+            التزامنُ علاقةٌ لا ترحيل.</small></div></div>`}
 
       <div class="field"><label>من <span class="req">*</span></label>
         <input type="date" id="tmFrom" value="${r ? esc(r.from || "") : ""}"></div>
@@ -30263,7 +30272,9 @@ window.trmForm = function (id) {
    قوائمَ طويلة.
    ========================================================================= */
 function trmMigBox() {
-  const others = trmRows().filter(t => t && trmOwn(t) && t.archived !== true);
+  /* (٧١١) «لا يُشترط أن تكون الفترةُ التي سيتمّ الترحيلُ منها نشطة؛ إذ يمكن الترحيلُ من
+     فترةٍ موقوفةٍ أو مؤرشفة» — والمسودةُ لا بياناتَ فيها */
+  const others = trmRows().filter(t => t && trmOwn(t) && trmState(t) !== "draft");
   if (!others.length) return "";
   return `<div class="field full">
     <label>نقل البيانات من فترة أخرى؟ <span class="req">*</span></label>
@@ -30373,25 +30384,31 @@ window.trmSave = function () {
      والفحصُ بنطاق الفترة الحقيقيّ (مالكُها: جهتُها)، لا بوجود أيّ فترةٍ في
      قاعدة البيانات.
      ======================================================================= */
-  const clash = parallel ? null : trmRows().find(x => String(x.id) !== String(id) && trmOwn(x) &&
-                                    !x.parallel && x.from && x.to && from <= x.to && to >= x.from);
-  if (clash) {
+  /* =======================================================================
+     (٧١١) التداخلُ في التواريخ مسموحٌ بعد التأكيد
+     -----------------------------------------------------------------------
+     «يجب السماح بإنشاء فتراتٍ تتداخل تواريخُها مع فتراتٍ أخرى، سواءٌ كانت
+     نشطةً أو موقوفةً أو مؤرشفة … ويُفضَّل إظهارُ تنبيهٍ يتضمّن اسمَ الفترة
+     المتداخلة وتواريخَها، مع السماح له بالاستمرار بعد التأكيد». فلا رفضَ
+     ولا تحويلَ إلى متزامنة: تنبيهٌ بالأسماء والتواريخ وزرُّ «متابعة».
+     ======================================================================= */
+  const ovl = trmRows().filter(x => String(x.id) !== String(id) && trmOwn(x) &&
+                                    x.from && x.to && from <= x.to && to >= x.from);
+  if (ovl.length && !TRM.ovlOk) {
     const box = document.getElementById("tmClash");
-    const live = trmLive(clash);
     const msg = `<div class="trm-clash">
-        <strong>تتعارض مع «${esc(clash.name || "")}»</strong>
-        <div class="muted" dir="ltr">${esc(clash.from || "")} → ${esc(clash.to || "")}</div>
-        <p>فترةٌ ${esc(TRM_STATE_AR[trmState(clash)] || "")} في نطاقك تتداخل مواعيدُها مع هذه،
-          فلا تقوم الجديدةُ مستقلّةً بجوارها.</p>
-        <p>${live
-          ? "إمّا أن تُلغيَ العملية، وإمّا أن تجعلها متزامنةً معها — فتُسجَّل العلاقةُ بينهما."
-          : "غيّر التواريخ أو ألغِ العملية — ولا تزامنَ إلّا مع فترةٍ فعّالة."}</p>
-        ${live ? `<button type="button" class="btn btn-primary btn-sm"
-            onclick="window.trmToSynced('${jsAttr(clash.id)}')">اجعلها متزامنةً معها</button>` : ""}
+        <strong>تتداخل تواريخُها مع ${toArabicDigits(ovl.length)} فترة</strong>
+        <ul style="margin:6px 0;padding-inline-start:18px">${ovl.map(x =>
+          `<li>«${esc(x.name || "")}» · ${esc(TRM_STATE_AR[trmState(x)] || "")} ·
+            <span dir="ltr">${esc(x.from || "")} → ${esc(x.to || "")}</span></li>`).join("")}</ul>
+        <p>التداخلُ مسموح، وتواريخُ الفترة لا تغيّر حالتها ولا تحدّد ما يُنسب إليها.</p>
+        <button type="button" class="btn btn-primary btn-sm"
+          onclick="TRM.ovlOk=true;window.trmSave()">متابعة رغم التداخل</button>
       </div>`;
-    if (box) box.innerHTML = msg; else showToast("الفترة تتداخل مع «" + (clash.name || "") + "»", "warn");
+    if (box) box.innerHTML = msg; else showToast("تتداخل مع «" + (ovl[0].name || "") + "»", "warn");
     return;
   }
+  TRM.ovlOk = false;
   const cbox = document.getElementById("tmClash");
   if (cbox) cbox.innerHTML = "";
 
@@ -30416,82 +30433,33 @@ window.trmSave = function () {
     });
   }
 
-  /* الفترةُ النشطةُ قبل الإنشاء — تُقرأ الآن لا بعدَه، فبعدَ التفعيل تصير
-     الجديدةُ هي النشطةَ ولا يُعرف من كان قبلها */
-  const wasAct = activeTerm();
   /* fresh: تبدأ الفترةُ خاليةً — لا طلابَ ولا معلّمين ولا حلقات حتى
      يُرحَّل إليها أو يُسجَّل فيها جديد. كانت الفترةُ الجديدة تعرض بياناتِ
      ما قبلها كلَّها لأنّ السجلّات غيرَ الموسومة تظهر في كلّ فترة، فلا
      يُفرَّق بين فترةٍ وأخرى. والوسمُ على الفترة لا على السجلّات، فلا
      تتأثّر الفتراتُ القائمةُ بشيء. */
-  const r = { id: "tm" + Date.now(), name, from, to, owner: me, parallel, fresh: true,
-              kind, days, syncWith: parallel ? syncWith : "",
-              syncScope: parallel ? syncScope : "" };
-  /* (٥١٨) «أُضيفت» وتفعيلُها وأرشفةُ السابقة والترحيلُ بعد قبول الخادم الفترةَ الجديدة —
-     كان رفضُها لا يمنع أرشفةَ الفترة النشطة لأجل فترةٍ لم تُحفظ. وإن رُفضت تُرفع */
+  /* (٧١١) «عند إنشاء فترةٍ جديدة تكون حالتُها (مسودة) تلقائياً … ولا تؤثّر على الفترة
+     النشطة الحالية، ولا تتحوّل السابقةُ إلى موقوفةٍ أو مؤرشفةٍ تلقائياً». كانت تُفعَّل فور
+     إنشائها فتوقف ما قبلها. والتفعيلُ إجراءٌ مستقلّ (trmActivate) يُسأل فيه عن مصير السابقة */
+  const r = { id: "tm" + Date.now(), name, from, to, owner: me, parallel: false, fresh: true,
+              draft: true, active: false, kind: "independent", days, syncWith: "", syncScope: "" };
   DB.terms.push(r);
   return Promise.resolve(persistSet("terms", r)).then(ok => {
   if (ok === false) {
     const i = DB.terms.indexOf(r); if (i > -1) DB.terms.splice(i, 1);
     mount(); return false;
   }
-  showToast("أُضيفت الفترة", "success");
   closeModal();
-
-  /* =======================================================================
-     الفترةُ الجديدة تُعتمد فور إنشائها
-     -----------------------------------------------------------------------
-     كانت تُنشأ غيرَ نشطة، فيراها صاحبُها «للقراءة فقط» ولا يُدخل فيها
-     بيانات، ثمّ يعود العرضُ إلى الفترة السابقة فتبدو كأنّها اختفت.
-     تُفعَّل الآن بمجرّد حفظ إعداداتها: الأساسيةُ تُصبح النشطةَ وتُؤرشف
-     السابقة، والموازيةُ تُفتح للعمل بجوارها.
-     ======================================================================= */
-  /* (٧٠٤) التفعيلُ ينتظر الخادمَ ثمّ يُغلق النوافذ ويعيد الرسم — فكان يُغلق معالجَ
-     الترحيل الذي فُتح بعده مباشرةً، فلا يرى صاحبُه قائمةً يختار منها. فالمعالجُ
-     وسؤالُ الترحيل يُفتحان بعد انتهاء التفعيل لا قبله */
-  let _actP = null;
-  try { _actP = window.trmActivateDo(r.id, true); } catch (e) { mount(); }
-  return Promise.resolve(_actP).catch(() => {}).then(() => {
-
-  /* المواصفات: «عند إنشاء دورة جديدة يتيح النظام خيار استيراد البيانات من
-     دورة سابقة». الموازيةُ لا تُرحَّل إليها — تعمل بجوار النشطة. */
-  /* ما اختاره في النموذج يُحمل إلى المعالج: الفئاتُ مضبوطةٌ سلفاً، ويُعرض
-     الملخَّصُ مباشرةً إن لم يطلب تخصيصاً — ولا تنفيذَ إلّا بتأكيدٍ منه. */
+  /* اختار «الترحيل» في النموذج: الترحيلُ إلى فترةٍ نشطة وحدَها، فيُفتح التفعيلُ أوّلاً
+     ويُسأل فيه عن مصير النشطة، ثمّ يُفتح المعالجُ بعده من الفترة التي اختارها */
   if (migYes && migFrom && String(migFrom) !== String(r.id)) {
-    try {
-      window.trmMigrate(r.id);
-      MIG.from = String(migFrom);
-      /* الاختيارُ الابتدائيّ من طلاب الفترة المصدر نفسها */
-      MIG.pick = {};
-      migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
-      MIG.mode = { teachers: migModes.teachers, sups: migModes.sups, students: migModes.students };
-      MIG.step = 1;
-      trmMigrateRender();
-    } catch (e) { console.warn("trmMig inline:", e); mount(); }
-    return;
+    showToast("أُضيفت الفترة — فعّلها ليُرحَّل إليها", "success");
+    window.trmActivate(r.id, { migFrom: String(migFrom), migModes });
+    return true;
   }
-  /* ومن أجاب «عدم الترحيل» في النموذج لا يُسأل مرّةً أخرى. والنافذةُ
-     القديمة تبقى لمن لم يُعرض له الصندوقُ أصلاً (لا فترةَ أخرى تُنقل منها). */
-  if (migBoxWas) { mount(); return; }
-
-  const act = (wasAct && String(wasAct.id) !== String(r.id)) ? wasAct : activeTerm();
-  if (!parallel && act && String(act.id) !== String(r.id)) {
-    openModal("نقل البيانات من فترة أخرى؟", r.name,
-      noteCard(`<p>الفترةُ <strong>${esc(r.name)}</strong> صارت الفترةَ النشطة —
-        تُدخَل فيها البيانات مباشرةً.</p>
-        <p style="margin-top:8px"><strong>والترحيلُ اختياريّ.</strong>
-        هل تريد ترحيل البيانات من <strong>${esc(act.name || "")}</strong> إليها؟</p>
-        <p style="margin-top:8px">يُفتح معالج الترحيل لتختار المعلّمين والطلاب والحلقات،
-        وعند التنفيذ تُفعَّل الفترة الجديدة وتُؤرشف السابقة للقراءة فقط.</p>
-        <p style="margin-top:8px">واخترتَ «لا، ابدأ فارغة»؟ تبدأ الفترةُ بلا طلابٍ ولا
-        معلّمين ولا حلقات، و<strong>لا تُؤرشف الفترةُ السابقة</strong> فتبقى بياناتُها
-        في متناولك. ويبقى زرُّ <strong>«ترحيل إليها»</strong> في صفّها بجدول الفترات
-        الدراسية — تفتحه متى شئت.</p>`),
-      `<button class="btn btn-primary" onclick="window.trmMigrate('${jsAttr(r.id)}')">نعم، افتح معالج الترحيل</button>
-       <button class="btn btn-ghost" data-action="close-modal">لا، ابدأ فارغة</button>`);
-  }
+  showToast("أُضيفت الفترة «" + name + "» مسودةً — فعّلها متى شئت", "success");
+  mount();
   return true;
-  });
   });
 };
 /* =========================================================================
@@ -30612,13 +30580,22 @@ window.trmPause = function (id, on) {
   const t = trmById(id);
   if (!t) return;
   if (!trmOwn(t) || !trmCanManage()) { showToast("هذه العمليةُ لمن يملكها", "warn"); return; }
+  /* (٧١١) الاستئنافُ تفعيلٌ: يمرّ بنافذة التفعيل فيُسأل عن مصير النشطة — فلا تنشط فترتان */
+  if (!on) { window.trmActivate(id); return; }
   if (t.archived === true) { showToast("الفترةُ مؤرشفة", "warn"); return; }
-  t.paused = !!on;
-  if (on) t.active = false; else t.active = true;
-  Promise.resolve(persistSet("terms", t)).then(function () {
-    if (on && viewTermPicked() === String(id)) window.trmViewSet("", true);
-    showToast(on ? "أُوقفت الفترة مؤقتاً" : "عادت الفترة فعّالة", "success");
-    mount();
+  if (t.paused === true) { showToast("الفترةُ موقوفةٌ بالفعل", "warn"); return; }
+  window.trmViewSet("", true);
+  /* لقطةُ بياناتها الدراسية قبل أن تخرج من العمل — منها تُستأنف كما كانت */
+  const wasLive = trmLive(t);
+  return Promise.all(wasLive ? trmSnapOut(t) : []).then(() => {
+    t.paused = true; t.active = false; t.pausedAt = Date.now();
+    return Promise.resolve(persistSet("terms", t)).then(function (ok) {
+      if (viewTermPicked() === String(id)) window.trmViewSet("", true);
+      showToast(ok === false ? "تعذّر حفظ الإيقاف" : "أُوقفت الفترة مؤقتاً — بياناتُها محفوظة، وتُستأنف من حيث توقّفت",
+                ok === false ? "warn" : "success");
+      mount();
+      return ok !== false;
+    });
   });
 };
 
@@ -30659,8 +30636,12 @@ function activeTerm() {
   const marked = act.find(t => !t.parallel) || act[0];
   if (marked) return marked;
 
+  /* (٧١١) «تواريخُ الفترة لا تتحكّم تلقائياً في حالتها»: الاستدلالُ بالتاريخ للفترات
+     القديمة التي أُنشئت قبل وسم الحالة وحدَها — فالمسودةُ والموقوفةُ وغيرُ المفعَّلة
+     لا تصير نشطةً لأنّ اليومَ وقع في مداها */
   const today = todayISO();
   const inRange = list.find(t => t && t.archived !== true && !t.parallel &&
+    t.active === undefined && t.draft !== true && t.paused !== true &&
     t.from && t.to && String(t.from) <= today && today <= String(t.to));
   return inRange || null;
 }
@@ -30911,6 +30892,182 @@ function curAll(coll) {
   try { return cur(coll); } finally { TERM_VIEW_OFF = prev; }
 }
 
+
+/* =========================================================================
+   (٧١١) استقلالُ الفترات — السجلُّ الدراسيُّ لكلّ فترة (termEnroll)
+   -------------------------------------------------------------------------
+   «تكون كلُّ فترةٍ مستقلّةً تماماً عن الفترات الأخرى من حيث البياناتُ
+   والسجلّاتُ الدراسية». والبياناتُ قسمان:
+     • الشخصيةُ الموحّدة (الاسم · رقم الهوية · الجوال …): في سجلّ الشخص
+       نفسِه، وتصحيحُها ينعكس على الفترات كلِّها.
+     • الدراسيةُ المستقلّة (الحلقة · المعلّم · المستوى · البرنامج · الحالة):
+       كانت في سجلّ الطالب نفسِه فتتبعه إلى كلّ فترة — يُنقل في الفصل الثاني
+       إلى حلقةٍ أخرى فيظهر فيها حين يُراجَع الفصلُ الأوّل.
+   فلكلّ فترةٍ لقطتُها من الدراسية: termEnroll/te_<الفترة>_<s|t|c>_<المعرّف>.
+     • سجلُّ الشخص الحيُّ يحمل بياناتِ الفترة النشطة — فلا تتغيّر قراءةُ مئةِ
+       موضعٍ في الكود ولا قواعدُ الخادم المبنيّةُ على حلقته ومسجده.
+     • تُلتقط الفترةُ حين تخرج من العمل (إيقاف · أرشفة · تفعيل غيرها) وحين
+       يُرحَّل منها أحد، وتُستعاد إلى السجلّ الحيّ حين يُعاد تفعيلُها.
+     • عرضُ فترةٍ غيرِ فترة العمل يقرأ لقطتَها (enrollOverlay في cur)، فيرى
+       المراجعُ الفصلَ الأوّل كما كان ولو تغيّر كلُّ شيءٍ بعده.
+   والخطةُ لكلّ فترةٍ سجلُّها: الترحيلُ «بخطّته» يُنشئ نسخةً في الفترة الجديدة
+   بآخر مواضعه، وتبقى القديمةُ في فترتها كما هي.
+   ========================================================================= */
+const ENROLL_FIELDS = {
+  students: ["circleId", "circleIds", "circle", "teacher", "teacherId", "mosqueId", "mosque",
+             "level", "levelId", "program", "programId", "status", "stoppedAt", "stoppedReason",
+             "attOnly", "attType", "days", "sardEndSurah", "sardEndAyah", "sardFinishedAt"],
+  teachers: ["circleId", "circleIds", "circle", "circles", "mosqueId", "mosque", "active", "status"],
+  circles:  ["teacher", "teacherId", "teacherIds", "level", "levelId", "status", "days"]
+};
+const ENROLL_KIND = { students: "s", teachers: "t", circles: "c" };
+function enrollId(tid, coll, id) { return "te_" + tid + "_" + ENROLL_KIND[coll] + "_" + id; }
+function enrollOf(tid, coll, id) {
+  const k = enrollId(tid, coll, id);
+  return (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).find(x => x && x.id === k) || null;
+}
+function enrollFieldsOf(coll, rec) {
+  const f = {};
+  (ENROLL_FIELDS[coll] || []).forEach(k => {
+    f[k] = (rec[k] === undefined || rec[k] === null) ? null : JSON.parse(JSON.stringify(rec[k]));
+  });
+  return f;
+}
+/* لقطةُ سجلٍّ في فترة — تُكتب إن تغيّرت وحدَها. onlyIfMissing: لا تُدهس لقطةٌ قائمة */
+function enrollSnap(tid, coll, rec, onlyIfMissing) {
+  if (!tid || !rec || rec.id == null || !ENROLL_KIND[coll]) return null;
+  const old = enrollOf(tid, coll, rec.id);
+  if (old && onlyIfMissing) return null;
+  const fields = enrollFieldsOf(coll, rec);
+  if (old && JSON.stringify(old.fields || {}) === JSON.stringify(fields)) return null;
+  const doc = old || { id: enrollId(tid, coll, rec.id), termId: String(tid), coll, refId: String(rec.id) };
+  doc.fields = fields;
+  doc.ts = Date.now();
+  if (rec.mosqueId) doc.mosqueId = String(rec.mosqueId);
+  if (rec.complexId) doc.complexId = String(rec.complexId);
+  if (!old) { if (!Array.isArray(DB.termEnroll)) DB.termEnroll = []; DB.termEnroll.push(doc); }
+  return Promise.resolve(persistSet("termEnroll", doc));
+}
+/* أعضاءُ الفترة: الموسومون بها؛ والفترةُ القديمةُ غيرُ الموسومة يعرض نطاقُها كلَّ أحد */
+function trmMembers(t, coll) {
+  const all = (Array.isArray(DB[coll]) ? DB[coll] : []).filter(Boolean);
+  if (!t) return [];
+  if (termIsFresh(t)) return all.filter(x => recInTerm(x, t.id));
+  const inScope = curAll(coll) || [];
+  const ids = {}; inScope.forEach(x => { if (x) ids[String(x.id)] = 1; });
+  return all.filter(x => ids[String(x.id)]);
+}
+/* لقطةُ الفترة الخارجة من العمل: طلابُها ومعلّموها وحلقاتُها كما هم الآن */
+function trmSnapOut(t) {
+  const ps = [];
+  if (!t) return ps;
+  ["students", "teachers", "circles"].forEach(coll => {
+    trmMembers(t, coll).forEach(r => { const p = enrollSnap(t.id, coll, r); if (p) ps.push(p); });
+  });
+  return ps;
+}
+/* العائدةُ إلى العمل: تُستعاد بياناتُها الدراسية من لقطتها إلى السجلّ الحيّ */
+function trmRestoreIn(t) {
+  const ps = [];
+  if (!t) return ps;
+  (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).forEach(e => {
+    if (!e || String(e.termId) !== String(t.id) || !ENROLL_KIND[e.coll]) return;
+    const arr = Array.isArray(DB[e.coll]) ? DB[e.coll] : [];
+    const r = arr.find(x => x && String(x.id) === String(e.refId));
+    if (!r) return;
+    let ch = false;
+    Object.keys(e.fields || {}).forEach(k => {
+      const v = e.fields[k];
+      const now = (r[k] === undefined || r[k] === null) ? null : r[k];
+      if (JSON.stringify(now) === JSON.stringify(v)) return;
+      if (v === null) delete r[k]; else r[k] = JSON.parse(JSON.stringify(v));
+      ch = true;
+    });
+    /* استعادةُ الحلقة والمسجد والمستوى إجراءٌ صريحٌ من صاحب التفعيل — لا تغييرٌ تلقائيّ
+       يردّه حارسُ الارتباط (linkGuard)، ولو امتدّ بعد النقرة بانتظار الخادم */
+    if (ch) ps.push(Promise.resolve(window.linkChange(() => persistSet(e.coll, r))));
+  });
+  return ps;
+}
+/* قيدٌ في سجلّ العمليات لعمليةٍ على فترة — بالمستخدم والتاريخ (عاشراً ٧) */
+function trmAuditOp(label, t, detail) {
+  if (typeof LOG_ON !== "undefined" && !LOG_ON) return;
+  const u = (typeof STATE !== "undefined" && STATE.user) || {};
+  const rec = {
+    id: "lg" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+    ts: Date.now(), act: "update", coll: "terms", collAr: LOG_COLLS.terms,
+    docId: String((t && t.id) || ""), subject: (t && t.name) || "",
+    by: u.name || u.email || "—", byUid: String(u.uid || u.id || ""), role: logRoleAr(u.role),
+    changes: [{ k: "op", h: label, from: "", to: String(detail || "") }],
+    termId: String((t && t.id) || "")
+  };
+  if (t && t.complexId) rec.complexId = String(t.complexId);
+  if (t && t.mosqueId) rec.mosqueId = String(t.mosqueId);
+  rec.text = logSentence(rec);
+  if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
+  DB.auditLog.push(rec);
+  const db = typeof FDB === "function" ? FDB() : null;
+  if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+}
+/* فترةُ العمل الحقيقية — لا مصدرُ معالج الترحيل */
+function workTermId() {
+  const prev = MIG_SRC;
+  MIG_SRC = "";
+  try { return activeTermId(); } finally { MIG_SRC = prev; }
+}
+/* عرضُ فترةٍ غيرِ فترة العمل: بياناتُها الدراسية من لقطتها. نُسخٌ للقراءة — والكتابةُ
+   في الفترة المعروضة للقراءة مردودةٌ أصلاً (guardArchived) */
+function enrollOverlay(coll, list) {
+  if (TERM_VIEW_OFF || !ENROLL_KIND[coll] || !Array.isArray(list)) return list;
+  const en = Array.isArray(DB.termEnroll) ? DB.termEnroll : [];
+  if (!en.length) return list;
+  const v = viewTermPicked();
+  if (!v || v === workTermId()) return list;
+  const pre = "te_" + v + "_" + ENROLL_KIND[coll] + "_";
+  const map = {};
+  let any = false;
+  en.forEach(e => { if (e && typeof e.id === "string" && e.id.indexOf(pre) === 0) { map[String(e.refId)] = e; any = true; } });
+  if (!any) return list;
+  return list.map(x => {
+    const e = x && map[String(x.id)];
+    if (!e) return x;
+    const o = Object.assign({}, x);
+    Object.keys(e.fields || {}).forEach(k => { const v2 = e.fields[k]; if (v2 === null) delete o[k]; else o[k] = v2; });
+    return o;
+  });
+}
+
+/* =========================================================================
+   (٧١١) لا إضافةَ بلا فترةٍ نشطة
+   -------------------------------------------------------------------------
+   «الإضافاتُ الجديدة ترتبط بالفترة النشطة تلقائياً … لا يمكن إضافةُ بياناتٍ
+   دراسيةٍ جديدة إلى فترةٍ موقوفةٍ أو مؤرشفةٍ أو مسودة. وإذا لم توجد فترةٌ
+   نشطة يمنع النظامُ إضافةَ البيانات الدراسية، ويُظهر تنبيهاً يطلب تفعيلَ
+   فترةٍ أوّلاً». والجديدُ ما لا ظلَّ له في الرصد (auditShadow): كلُّ سجلٍّ
+   حُمِّل من الخادم له ظلّ. والنظامُ الذي لم تُنشأ فيه فترةٌ قطُّ يعمل كما كان.
+   ========================================================================= */
+const TRM_NEED_ACTIVE = ["students", "teachers", "circles", "plans", "attendance", "recitations",
+                         "assignments", "exams", "mushafMarks"];
+function trmBlockNoActive(coll, obj) {
+  if (TRM_NEED_ACTIVE.indexOf(coll) === -1 || !obj || obj.termId) return false;
+  if (typeof LOG_COLLS !== "undefined" && LOG_COLLS[coll] && auditShadow(coll, obj.id)) return false;
+  if (!(cur("terms") || []).length) return false;
+  if (workTermId()) return false;
+  if (Date.now() - (trmBlockNoActive._t || 0) > 4000) {
+    trmBlockNoActive._t = Date.now();
+    showToast("لا توجد فترةٌ نشطة — فعّل فترةً أوّلاً لإضافة البيانات الدراسية", "warn");
+  }
+  return true;
+}
+/* سجلٌّ في فترةٍ موقوفة: «لا تقبل التعديلاتِ الاعتياديةَ على بياناتها أثناء الإيقاف» */
+function inPausedTerm(coll, obj) {
+  if (!obj || TERM_BOUND.indexOf(coll) === -1) return null;
+  const tid = obj.termId || (typeof termOfDate === "function" ? termOfDate(obj.date) : "");
+  if (!tid) return null;
+  const t = (cur("terms") || []).find(x => String(x.id) === String(tid));
+  return (t && t.paused === true && t.archived !== true) ? t : null;
+}
+
 /* إنهاء فترةٍ موازية وأرشفتها */
 window.trmEnd = function (id) {
   /* من داخل نموذج الفترة: نافذةُ التأكيد تحلّ محلّه فتضيع تعديلاته (٤٢٩) */
@@ -30923,8 +31080,9 @@ window.trmEnd = function (id) {
                                             x.archived !== true);
   const main = trmLive(t) && !t.parallel;
   openModal("أرشفة الفترة", t.name || "",
-    noteCard(`<p>تُؤرشف <strong>${esc(t.name || "")}</strong> للقراءة فقط.
-      بياناتها تبقى كاملة في التقارير وعند عرضها، ولا يُكتب فيها بعد ذلك.</p>
+    noteCard(`<p>تُؤرشف <strong>${esc(t.name || "")}</strong>: ينتهي العملُ فيها، ولا تستقبل إضافاتٍ دراسيةً جديدة.
+      بياناتُها وسجلّاتُها تبقى كاملةً في التقارير وعند عرضها، وتُراجَع سجلّاتُها وتُصحَّح لمن يملك
+      إدارةَ الفترات، <strong>ويمكن إعادةُ تفعيلها عند الحاجة</strong>.</p>
       <p style="margin-top:8px">ولا يُحذف شيء: لا طالبٌ ولا معلّمٌ ولا مشرفٌ ولا حلقةٌ
         ولا خطةٌ ولا سجلُّ تسميع.</p>
       <p style="margin-top:8px">وتخرج من فلتر الفترات في الشريط العلوي.</p>
@@ -30942,12 +31100,17 @@ window.trmEndDo = function (id) {
   if (!t) return;
   if (!trmOwn(t) || !trmCanManage()) { showToast("الأرشفةُ لمن يملكها", "warn"); return; }
   if (t.archived === true) { showToast("الفترةُ مؤرشفة بالفعل", "warn"); closeModal(); return; }
+  window.trmViewSet("", true);
+  /* (٧١١) لقطةُ بياناتها الدراسية قبل أن تخرج من العمل — منها تُراجَع ويُعاد تفعيلُها */
+  const _snaps = trmLive(t) ? trmSnapOut(t) : [];
+  return Promise.all(_snaps).then(() => {
   t.active = false; t.archived = true; t.paused = false; t.archivedAt = Date.now();
-  Promise.resolve(persistSet("terms", t)).then(ok => {
+  return Promise.resolve(persistSet("terms", t)).then(ok => {
     if (viewTermPicked() === String(id)) window.trmViewSet("", true);
     closeModal();
     showToast(ok === false ? "تعذّر حفظ الأرشفة" : "أُرشفت الفترة", ok === false ? "warn" : "success");
     mount();
+  });
   });
 };
 
@@ -30958,8 +31121,10 @@ function trmViewBanner() {
   if (!t) return "";
   return `<div class="trm-viewbar" role="status">
     ${ic("lock", 16)}
-    <span>تعرض فترة <strong>${esc(t.name || "")}</strong>${t.archived ? " المؤرشفة" : ""} — للقراءة فقط،
-      ولا يُحفظ فيها أي تعديل.</span>
+    <span>تعرض فترة <strong>${esc(t.name || "")}</strong>${t.archived ? " المؤرشفة" : t.paused ? " الموقوفة مؤقتاً" : ""} — ${
+      (t.archived && typeof trmCanManage === "function" && trmCanManage())
+        ? "تصحيحُ سجلّاتها القائمة متاحٌ لك (حضورٌ · تسميعٌ · واجبات)، ولا إضافةَ فيها."
+        : "للقراءة فقط، ولا يُحفظ فيها أي تعديل."}</span>
     <button type="button" class="btn btn-soft btn-sm" onclick="window.trmViewSet('')">العودة إلى الفترة النشطة</button>
   </div>`;
 }
@@ -30967,63 +31132,109 @@ function trmViewBanner() {
 /* =========================================================================
    تفعيل فترة وأرشفة سابقتها
    ========================================================================= */
-window.trmActivate = function (id) {
-  const t = (DB.terms || []).find(x => String(x.id) === String(id));
+/* =========================================================================
+   (٧١١) التفعيل — فترةٌ نشطةٌ واحدة، ومصيرُ السابقة يُحدَّد قبل الإتمام
+   -------------------------------------------------------------------------
+   «تصبح الفترةُ المحدّدة نشطة. إذا كانت هناك فترةٌ نشطةٌ أخرى، فلا بدّ من
+   تحديد مصيرها قبل إتمام التفعيل: إيقافُها مؤقتاً أو أرشفتُها. ولا يجوز أن
+   تصبح فترتان نشطتين في الوقت نفسه». والإعادةُ كذلك: الموقوفةُ والمؤرشفة
+   تعودان من حيث توقّفتا — تُستعاد بياناتُهما الدراسيةُ من لقطتهما.
+   ========================================================================= */
+let TRM_ACT = null;
+window.trmActivate = function (id, opts) {
+  const t = trmById(id);
   if (!t) return;
-
-  const prev = activeTerm();
-  const same = prev && String(prev.id) === String(id);
-
-  openModal("تفعيل الفترة", t.name || "",
-    noteCard(
-      (same ? `<p><strong>${esc(t.name)}</strong> هي الفترة النشطة بالفعل.</p>` :
-      `<p>ستصير <strong>${esc(t.name)}</strong> الفترة النشطة، ويُوسَم بها كل حضور
-        وتسميع جديد.</p>` +
-      (prev ? `<p style="margin-top:8px">وتُؤرشف <strong>${esc(prev.name)}</strong>
-        للقراءة فقط — بياناتها تبقى كاملة في التقارير ولا تُحذف.</p>` : "")) +
-      `<p style="margin-top:8px">السجلات القديمة بلا وسم تُنسب تلقائياً إلى الفترة
-        التي يقع تاريخها في نطاقها.</p>`),
-    (same ? "" : `<button class="btn btn-primary" onclick="window.trmActivateDo('${jsAttr(id)}')">تفعيل</button>`) +
-    `<button class="btn btn-ghost" data-action="close-modal">إغلاق</button>`);
+  if (!trmOwn(t) || !trmCanManage()) { showToast("تفعيلُ الفترات لمن يملكه", "warn"); return; }
+  const others = activeTerms().filter(x => String(x.id) !== String(id));
+  if (trmLive(t) && !others.length) {
+    showToast("«" + (t.name || "") + "» هي الفترةُ النشطة بالفعل", "info");
+    if (opts && opts.migFrom) trmActOpenMig(t.id, opts);
+    return;
+  }
+  TRM_ACT = { id: String(id), opts: opts || null };
+  const st = trmState(t);
+  openModal(st === "draft" ? "تفعيل الفترة" : "إعادة تفعيل الفترة", t.name || "",
+    noteCard(`<p>ستصير <strong>${esc(t.name || "")}</strong> الفترةَ النشطة: تستقبل كلَّ الإضافات الجديدة
+        من طلابٍ ومعلّمين وحلقاتٍ وسجلّات.</p>
+      ${(st === "paused" || st === "archived" || st === "idle") ? `<p style="margin-top:8px">وتعود من حيث توقّفت:
+        حلقاتُ طلابها ومستوياتُهم وخططُهم كما كانت فيها.</p>` : ""}`) +
+    (others.length ? `<div class="field full" style="margin-top:12px">
+       <label>الفترةُ النشطة الآن: ${others.map(o => "«" + esc(o.name || "") + "»").join("، ")} —
+         ما مصيرُها؟ <span class="req">*</span></label>
+       <div class="trm-kind">
+         <label class="manu-same"><input type="radio" name="tmFate" value="pause">
+           <span>إيقافٌ مؤقّت</span><small>تُحفظ بياناتُها وتُستأنف لاحقاً من حيث توقّفت</small></label>
+         <label class="manu-same"><input type="radio" name="tmFate" value="archive">
+           <span>أرشفة</span><small>ينتهي العملُ فيها، وتبقى للمراجعة، ويمكن إعادةُ تفعيلها</small></label>
+       </div></div>` : ""),
+    `<button class="btn btn-primary" onclick="window.trmActivateGo()">تفعيل</button>
+     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+};
+window.trmActivateGo = function () {
+  if (!TRM_ACT) return;
+  const others = activeTerms().filter(x => String(x.id) !== TRM_ACT.id);
+  const el = document.querySelector('input[name="tmFate"]:checked');
+  if (others.length && !el) { showToast("حدّد مصيرَ الفترة النشطة: إيقافٌ مؤقّت أو أرشفة", "warn"); return; }
+  const a = TRM_ACT; TRM_ACT = null;
+  return window.trmActivateDo(a.id, el ? el.value : "pause", a.opts);
 };
 
-/* keepPrev: تُفعَّل الجديدةُ ولا تُؤرشف السابقة — تُستعمل عند إنشاء فترة،
-   فالترحيلُ اختياريٌّ ولا يصحّ أن يُقفل القديمُ قبل أن يقرّر صاحبُه. */
-window.trmActivateDo = function (id, keepPrev) {
+/* بعد التفعيل: معالجُ الترحيل إن اختير الترحيلُ في نموذج الإنشاء */
+function trmActOpenMig(toId, opts) {
+  try {
+    window.trmMigrate(toId);
+    MIG.from = String(opts.migFrom);
+    MIG.pick = {};
+    migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
+    MIG.mode = Object.assign({ teachers: "custom", sups: "custom", students: "custom" }, opts.migModes || {});
+    MIG.step = 1;
+    trmMigrateRender();
+  } catch (e) { console.warn("trmMig after activate:", e); mount(); }
+}
+
+/* fate: "pause" · "archive" — ويُقبل true (القديم: لا تُؤرشف السابقة) بمعنى الإيقاف */
+window.trmActivateDo = function (id, fate, opts) {
   if (!Array.isArray(DB.terms)) return;
   const target = DB.terms.find(x => String(x.id) === String(id));
   if (!target) return;
   if (!trmOwn(target) || !trmCanManage()) { showToast("تفعيلُ الفترات لمن يملكه", "warn"); return; }
-  if (target.archived === true) { showToast("الفترةُ مؤرشفة — لا تُفعَّل", "warn"); return; }
-  let archived = 0;
+  if (fate === true || fate == null) fate = fate === true ? "pause" : "archive";
 
   /* الكتابة في فترة العمل لا في معروضةٍ للقراءة */
   window.trmViewSet("", true);
+  const outs = activeTerms().filter(t => t !== target && String(t.id) !== String(id));
 
-  /* (٥٧٨) الفترةُ المفعَّلة تُحفظ أوّلاً؛ فإن رفضها الخادمُ عادت كما كانت، ولم تُوقف
-     السابقةُ ولم تُؤرشف، ولا يُعلن «فُعّلت». وكانت السابقةُ تُؤرشف والجديدةُ مرفوضة،
-     فيبقى النظامُ بلا فترةٍ فعّالة */
-  const _snapT = JSON.parse(JSON.stringify(target));
-  target.active = true; target.archived = false; target.paused = false; target.activatedAt = Date.now();
-  return saveOrUndo("terms", target, () => recRestore(target, _snapT)).then(ok => {
-    if (!ok) return false;
-    DB.terms.forEach(t => {
-      if (t === target || String(t.id) === String(id)) return;
-      if (t.active === true && !target.parallel && !t.parallel) {
-        /* الأساسيةُ الجديدة تؤرشف الأساسيةَ السابقة — والموازيةُ تبقى */
+  /* لقطةُ الخارجة أوّلاً — وهي ما تزال فترةَ العمل، فسجلّاتُ طلابها حيّةٌ كما هي */
+  const _snaps = [];
+  outs.forEach(o => { _snaps.push.apply(_snaps, trmSnapOut(o)); });
+  return Promise.all(_snaps).then(() => {
+    /* (٥٧٨) الفترةُ المفعَّلة تُحفظ أوّلاً؛ فإن رفضها الخادمُ عادت كما كانت، ولم تُوقف
+       السابقةُ ولم تُؤرشف، ولا يُعلن «فُعّلت» */
+    const _snapT = JSON.parse(JSON.stringify(target));
+    target.active = true; target.archived = false; target.paused = false; target.draft = false;
+    target.activatedAt = Date.now();
+    return saveOrUndo("terms", target, () => recRestore(target, _snapT)).then(ok => {
+      if (!ok) return false;
+      let nA = 0, nP = 0;
+      outs.forEach(t => {
         t.active = false;
-        if (!keepPrev) { t.archived = true; t.archivedAt = Date.now(); archived++; }
+        if (fate === "archive") { t.archived = true; t.paused = false; t.archivedAt = Date.now(); nA++; }
+        else { t.paused = true; t.pausedAt = Date.now(); nP++; }
         persistSet("terms", t);
-      }
+      });
+      if (CUR_MEMO) CUR_MEMO = {};
+      /* العائدةُ تعود من حيث توقّفت: بياناتُها الدراسية من لقطتها */
+      return Promise.all(trmRestoreIn(target)).then(() => {
+        if (CUR_MEMO) CUR_MEMO = {};
+        closeModal();
+        showToast("فُعّلت «" + (target.name || "") + "»" +
+          (nA ? " وأُرشفت السابقة" : nP ? " وأُوقفت السابقة مؤقتاً" : ""), "success");
+        try { renderNav(); } catch (e) {}
+        if (opts && opts.migFrom) { trmActOpenMig(target.id, opts); return true; }
+        mount();
+        return true;
+      });
     });
-
-    /* الموازيةُ تُفتح للعمل فور تفعيلها */
-    if (target.parallel) window.trmViewSet(String(id), true);
-
-    closeModal();
-    showToast("فُعّلت الفترة" + (archived ? " وأُرشفت السابقة" : ""), "success");
-    mount();
-    return true;
   });
 };
 
@@ -31090,9 +31301,11 @@ function migRoleAr(r) {
 
 window.trmMigrate = function (toId) {
   if (!trmCanManage()) { showToast("الترحيلُ لمدير النظام ومدير المنشأة", "warn"); return; }
-  /* (٧٠٣) المؤرشفةُ لا تُمسّ: لا يُرحَّل منها ولا إليها */
-  const terms = (cur("terms") || []).filter(t => t && t.archived !== true);
-  if (toId && (trmById(toId) || {}).archived === true) { showToast("الفترةُ مؤرشفة — لا يُرحَّل إليها", "warn"); return; }
+  /* (٧١١) «لا يُشترط أن تكون الفترةُ التي سيتمّ الترحيلُ منها نشطة … بشرط أن تكون الفترةُ
+     التي سيتمّ الترحيلُ إليها نشطة». والمسودةُ لا بياناتَ فيها فلا يُرحَّل منها */
+  const terms = (cur("terms") || []).filter(t => t && trmState(t) !== "draft");
+  if (toId && !trmLive(trmById(toId) || {})) { showToast("الترحيلُ إلى فترةٍ نشطةٍ وحدَها — فعّلها أوّلاً", "warn"); return; }
+  if (!toId && !activeTerm()) { showToast("لا فترةَ نشطة يُرحَّل إليها — فعّل فترةً أوّلاً", "warn"); return; }
   if (terms.length < 2) {
     showToast("يلزم فترتان على الأقل: التي تُغلق والتي تُفتح", "warn");
     return;
@@ -31119,17 +31332,25 @@ window.trmMigrate = function (toId) {
     const mainOthers = others.filter(t => !t.parallel);
     const liveOthers = mainOthers.filter(t => t.archived !== true)
       .sort((a, b) => String(b.from || "").localeCompare(String(a.from || "")));
+    /* (٧١١) والمصدرُ أولى بالتي خرجت من العمل آخِراً (إيقافاً أو أرشفةً أو تفعيلاً لغيرها) —
+       الوجهةُ نشطةٌ دائماً، فالتي سبقتها هي غالباً ما يُرحَّل منه */
+    const lastOut = others.filter(t => Number(t.pausedAt || t.archivedAt || 0) > 0)
+      .sort((a, b) => Number(b.pausedAt || b.archivedAt || 0) - Number(a.pausedAt || a.archivedAt || 0))[0];
     const pickFrom =
       (act && String(act.id) !== MIG.to ? act : null) ||
+      lastOut ||
       withStudents[withStudents.length - 1] ||
       liveOthers[0] ||
       mainOthers[mainOthers.length - 1] ||
       others[others.length - 1];
     MIG.from = String((pickFrom || others[0] || terms[0]).id);
   } else {
-    MIG.from = act ? String(act.id) : String(terms[0].id);
-    MIG.to = String((terms.find(t => String(t.id) !== MIG.from && !t.archived && !t.parallel) ||
-                    terms.find(t => String(t.id) !== MIG.from) || terms[0]).id);
+    /* (٧١١) الوجهةُ الفترةُ النشطة، والمصدرُ أحدثُ ما سواها */
+    MIG.to = String(act.id);
+    const src = terms.filter(t => String(t.id) !== MIG.to)
+      .sort((a, b) => (Number(b.pausedAt || b.archivedAt || b.activatedAt) || 0) -
+                      (Number(a.pausedAt || a.archivedAt || a.activatedAt) || 0))[0];
+    MIG.from = String((src || terms[0]).id);
   }
   MIG.pick = {};
   MIG.dest = {};
@@ -31153,7 +31374,10 @@ window.trmMigrate = function (toId) {
 };
 
 window.trmMigSet = function (which, v) {
-  if ((trmById(v) || {}).archived === true) { showToast("الفترةُ مؤرشفة — لا تُمسّ", "warn"); trmMigrateRender(); return; }
+  /* (٧١١) الوجهةُ نشطةٌ دائماً، والمصدرُ أيُّ فترةٍ غيرِ المسودة */
+  const _t = trmById(v) || {};
+  if (which === "to" && !trmLive(_t)) { showToast("الترحيلُ إلى فترةٍ نشطةٍ وحدَها", "warn"); trmMigrateRender(); return; }
+  if (which === "from" && trmState(_t) === "draft") { showToast("المسودةُ لا بياناتَ فيها", "warn"); trmMigrateRender(); return; }
   MIG[which] = String(v || ""); trmMigrateRender();
 };
 window.trmMigStep = function (n) { MIG.step = n; trmMigrateRender(); };
@@ -31256,8 +31480,9 @@ function trmMigCircleMoves(c, studs) {
 
 function trmMigrateRender() { return migInSrc(trmMigrateRenderIn); }
 function trmMigrateRenderIn() {
-  /* (٧٠٣) القائمةُ لا تُدرج المؤرشفة: لا يُرحَّل منها ولا إليها */
-  const terms = (cur("terms") || []).filter(t => t && (t.archived !== true));
+  /* (٧١١) «من فترة»: أيُّ فترةٍ غيرِ المسودة · «إلى فترة»: النشطةُ وحدَها */
+  const terms = (cur("terms") || []).filter(t => t && trmState(t) !== "draft");
+  const toTerms = terms.filter(t => trmLive(t));
   const allStuds = cur("students") || [];
   const studs = allStuds.filter(s => s.status !== "متوقف");
   const picked = allStuds.filter(s => MIG.pick[String(s.id)]).length;
@@ -31268,8 +31493,10 @@ function trmMigrateRenderIn() {
   const nStu = migChosenStu().length;
 
   const opt = (sel) => terms.map(t =>
-    `<option value="${esc(t.id)}"${String(sel) === String(t.id) ? " selected" : ""}>${esc(t.name)}${
-      t.active ? " (نشطة)" : ""}</option>`).join("");
+    `<option value="${esc(t.id)}"${String(sel) === String(t.id) ? " selected" : ""}>${esc(t.name)} · ${
+      esc(TRM_STATE_AR[trmState(t)] || "")}</option>`).join("");
+  const optTo = (sel) => toTerms.map(t =>
+    `<option value="${esc(t.id)}"${String(sel) === String(t.id) ? " selected" : ""}>${esc(t.name)} · نشطة</option>`).join("");
 
   /* شريطُ الحلقات: كم مُختاراً من كلٍّ، وزرٌّ يقلب الحلقة كلَّها */
   const circleBar = circles.map(c => {
@@ -31306,11 +31533,12 @@ function trmMigrateRenderIn() {
        <div class="field"><label>من فترة</label>
          <select onchange="window.trmMigSet('from',this.value)">${opt(MIG.from)}</select></div>
        <div class="field"><label>إلى فترة</label>
-         <select onchange="window.trmMigSet('to',this.value)">${opt(MIG.to)}</select></div>
+         <select onchange="window.trmMigSet('to',this.value)">${optTo(MIG.to)}</select></div>
      </div>
      ${MIG.from === MIG.to ? noteCard("اختر فترتين مختلفتين.") :
-       noteCard("اختر هل يُرحَّل المعلّمون والمشرفون إلى الفترة الجديدة، أو تخطَّ الخطوة بـ«لا ترحيل». " +
-         "وفي «تخصيص الاختيار» تظهر القائمةُ كلُّها مع البحث. والفتراتُ المؤرشفة لا تظهر هنا: لا تُمَسّ.")}
+       noteCard("اختر هل يُرحَّل المعلّمون والمشرفون إلى الفترة النشطة، أو تخطَّ الخطوة بـ«لا ترحيل». " +
+         "وفي «تخصيص الاختيار» تظهر القائمةُ كلُّها مع البحث. الترحيلُ لا يحذف شيئاً من الفترة السابقة " +
+         "ولا يغيّره: يبقى سجلُّ كلِّ شخصٍ فيها كما هو، ويُنشأ له سجلٌّ مستقلٌّ في الفترة النشطة.")}
      ${migCatBox("teachers", "المعلّمون", migTeachers(), MIG.pickT, "trmMigPickT", "trmMigAllT",
                  t => [t.name || "—", t.mosque || t.circle || "—", t.phone || ""])}
      ${migCatBox("sups", "المشرفون", migSups(), MIG.pickS, "trmMigPickS", "trmMigAllS",
@@ -31476,9 +31704,23 @@ function trmMigrateDoIn() {
   /* (٦٠٥) كلُّ كتابةٍ في الترحيل تُجمع نتيجتُها: لا يُعلن «رُحّل» إلا إن قبل الخادمُ
      كلَّ ما كُتب، وإلا قيل عددُ المرفوض صراحةً (لا يُعاد ما قُبل تلقائياً — يُراجَع) */
   const _migRes = [];
-  const _migSet = (coll, obj) => { const p = Promise.resolve(persistSet(coll, obj)); _migRes.push(p); return p; };
+  /* (٧١١) الترحيلُ إجراءٌ صريحٌ مؤكَّد: نقلُ الحلقة والمسجد فيه لا يردّه حارسُ الارتباط */
+  const _migSet = (coll, obj) => { const p = Promise.resolve(window.linkChange(() => persistSet(coll, obj))); _migRes.push(p); return p; };
+  /* =======================================================================
+     (٧١١) «يجب أن تكون عمليةُ الترحيل آمنةً بحيث لا ينتج عنها نقلٌ جزئيٌّ غيرُ
+     مكتملٍ عند حدوث خطأ»: تُحفظ صورةُ كلِّ سجلٍّ قبل أن يُمسّ (_keep)، ويُسجَّل
+     كلُّ سجلٍّ يُنشأ (_made). فإن ردّ الخادمُ شيئاً عاد كلُّ ما كُتب كما كان،
+     وحُذف ما أُنشئ — فإمّا الترحيلُ كلُّه وإمّا لا شيء.
+     ======================================================================= */
+  const _pre = [], _made = [];
+  const _keep = (coll, obj) => {
+    if (obj && !_pre.some(x => x.obj === obj)) _pre.push({ coll, obj, snap: JSON.parse(JSON.stringify(obj)) });
+  };
+  const _new = (coll, obj) => { _made.push({ coll, obj }); };
   if (MIG.from === MIG.to) return;
   if (!trmCanManage()) { showToast("الترحيلُ لمدير النظام ومدير المنشأة", "warn"); return; }
+  /* (٧١١) الوجهةُ نشطةٌ — يُفحص هنا كذلك لا في القائمة وحدَها */
+  if (!trmLive(trmById(MIG.to) || {})) { showToast("الترحيلُ إلى فترةٍ نشطةٍ وحدَها", "warn"); return; }
   /* ضغطتان متتاليتان لا تُنفِّذان مرّتين */
   if (MIG.run) return;
   const _sig = migSignature();
@@ -31491,18 +31733,26 @@ function trmMigrateDoIn() {
   /* الترحيل يكتب في فترة العمل: لو بقيت فترةٌ مؤرشفة معروضةً رُدّت كتاباته */
   window.trmViewSet("", true);
 
-  let movedC = 0, kept = 0, stopped = 0, frozenC = 0;
+  let movedC = 0, kept = 0, stopped = 0, frozenC = 0, dupN = 0;
+  const _src = trmById(MIG.from);
+  /* لقطةُ المصدر قبل أن يُمسّ أحدٌ منه: إن لم تكن له لقطةٌ بعدُ فسجلُّه الحيُّ هو حالُه فيه */
+  const _snapSrc = (coll, rec) => { const p = enrollSnap(MIG.from, coll, rec, true); if (p) _migRes.push(p); };
   const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
 
   /* الحلقات: تنتقل التي يستمرّ فيها أحد، وتبقى غيرُها في الفترة القديمة */
   const activeStuds = (DB.students || []).filter(s2 => s2 && s2.status !== "متوقف");
   (DB.circles || []).forEach(c => {
-    if (MIG.from && c.termId && String(c.termId) !== String(MIG.from)) return;
+    /* (٧١١) حلقاتُ المصدر وحدَها: الموسومةُ به إن كان يبدأ خالياً، وإلّا غيرُ الموسومة بغيره */
+    if (termIsFresh(_src) ? !recInTerm(c, MIG.from)
+                          : (MIG.from && c.termId && String(c.termId) !== String(MIG.from))) return;
     const moves = trmMigCircleMoves(c, activeStuds);
+    /* والحلقةُ التي لا ينتقل منها أحدٌ تبقى في فترتها كما هي — لا تُمسّ */
+    if (!moves) { frozenC++; return; }
+    _snapSrc("circles", c);
+    _keep("circles", c);
     c.termIds = uniq((Array.isArray(c.termIds) ? c.termIds : []).map(String)
-      .concat([String(MIG.from)], moves ? [String(MIG.to)] : []));
-    if (moves) { c.termId = MIG.to; movedC++; }
-    else { c.termId = MIG.from; frozenC++; }
+      .concat([String(MIG.from), String(MIG.to)]));
+    c.termId = MIG.to; movedC++;
     _migSet("circles", c);
   });
 
@@ -31513,35 +31763,23 @@ function trmMigrateDoIn() {
 
   let reAct = 0;
   (DB.students || []).forEach(s => {
-    /* (٧٠٣) المتوقّفُ لا يُمسّ إلّا إن اختاره صاحبُ الترحيل بعينه: فيعود نشطاً في الفترة الجديدة */
+    /* (٧١١) «الترحيلُ لا يعني حذفَ البيانات من الفترة السابقة … ولا تؤثّر التعديلاتُ التي
+       تحدث في سجلّ الفصل الثاني على سجلّ الفصل الأوّل»: من لم يُختر لا يُمسّ بحال —
+       كان يُعلَّم «متوقّفاً» فيتغيّر سجلُّه في فترته. والفترةُ الجديدة خاليةٌ إلّا ممّن رُحِّل */
+    if (!MIG.pick[String(s.id)]) return;
+    /* «التحقّق من عدم تكرار ترحيل الشخص نفسه إلى الفترة نفسها» */
+    if ((Array.isArray(s.termIds) ? s.termIds : []).map(String).indexOf(String(MIG.to)) > -1 ||
+        String(s.termId || "") === String(MIG.to)) { dupN++; return; }
+    _snapSrc("students", s);
+    _keep("students", s);
+    /* (٧٠٣) المتوقّفُ المختارُ بعينه يعود نشطاً في الفترة الجديدة — وحالُه في المصدر في لقطته */
     if (s.status === "متوقف") {
-      if (MIG.mode.students !== "custom" || !MIG.pick[String(s.id)]) return;
+      if (MIG.mode.students !== "custom") return;
       s.status = "نشط"; delete s.stoppedAt; delete s.stoppedReason; reAct++;
     }
 
     /* عضويةُ الطالب في الفترات: المُرحَّل في الاثنتين، وغيرُه في القديمة وحدها */
     const tids = (Array.isArray(s.termIds) ? s.termIds : []).map(String);
-
-    if (!MIG.pick[String(s.id)]) {
-      /* =================================================================
-         ولا يُوقَف إلّا من استُثني عمداً
-         -----------------------------------------------------------------
-         «لا تعدّل بياناتِ الطلاب في الفترة المصدر إلّا إذا كانت العمليةُ
-         المختارةُ تتطلّب ذلك صراحة»: إيقافُ من لم يُرحَّل معناه أنّ صاحبَه
-         مرَّ على اسمه فرفعه — وذلك «تخصيصُ الاختيار» وحدَه.
-
-         أمّا «لا ترحيل» فقرارٌ بأن تبدأ الفترةُ بلا طلاب، لا حكمٌ على
-         الطلاب بالانقطاع؛ فيبقَون في فترتهم كما هم بلا مساس.
-         ================================================================= */
-      if (MIG.mode.students !== "custom") return;
-      s.status = "متوقف";
-      s.stoppedAt = Date.now();
-      s.stoppedReason = "لم يُرحَّل إلى الفترة الجديدة";
-      s.termIds = uniq(tids.concat([String(MIG.from)]));
-      _migSet("students", s);
-      stopped++;
-      return;
-    }
 
     kept++;
     s.termIds = uniq(tids.concat([String(MIG.from), String(MIG.to)]));
@@ -31556,16 +31794,22 @@ function trmMigrateDoIn() {
        الخطة: يستأنف الطالبُ دورتَه الجديدة من أوّل مقرَّره وقد بلغ
        نصفه. يُلتقط هنا آخرُ موضعٍ لكلّ ركنٍ ويُثبَّت في الخطة.
        ================================================================= */
-    const myPlan = (cur("plans") || []).find(x => String(x.studentId) === String(s.id));
-    if (myPlan && MIG.withPlan === false) {
-      /* (٧٠٣) «بدون خطة»: الخطةُ القديمة تبقى في فترتها وسجلّه ولا تُحذف،
-         وتُعلَّم مُستبدَلةً فلا يُولَّد منها واجبٌ حتى تُسنَد له خطةٌ جديدة */
-      myPlan.superseded = true;
-      myPlan.supersededReason = "ترحيل بدون خطة";
-      myPlan.supersededAt = Date.now();
-      _migSet("plans", myPlan);
-    } else if (myPlan) {
-      myPlan.termId = MIG.to;
+    /* (٧١١) خطةُ المصدر: planOfStudent يقرأ الفترةَ المعروضة — وهي المصدرُ داخل migInSrc */
+    const _srcPlan = (typeof planOfStudent === "function" ? planOfStudent(s) : null);
+    const _srcRaw = _srcPlan ? (DB.plans || []).find(x => x && String(x.id) === String(_srcPlan.id)) : null;
+    if (_srcRaw && MIG.withPlan === false) {
+      /* (٧١١) «بدون خطة»: «لا تنتقل خطتُه السابقة … ويبدأ الطالبُ وفق الخطة الجديدة المحدّدة له».
+         كانت القديمةُ تُعلَّم «مُستبدَلة» فتختفي من فترتها كذلك — والآن لا تُمسّ: تبقى في
+         المصدر كما هي، والفترةُ الجديدة لا تقرأ إلّا ما وُسم بها */
+    } else if (_srcRaw) {
+      /* «بخطّته»: نسخةٌ في الفترة الجديدة بآخر مواضعه — والقديمةُ تبقى في فترتها كما هي */
+      const myPlan = JSON.parse(JSON.stringify(_srcRaw));
+      myPlan.id = "pl" + Date.now() + "-" + String(s.id) + "-" + Math.random().toString(36).slice(2, 5);
+      myPlan.termId = String(MIG.to);
+      myPlan.termIds = [String(MIG.to)];
+      myPlan.copiedFrom = String(_srcRaw.id);
+      myPlan.copiedAt = Date.now();
+      delete myPlan._o;
 
       const dirP = typeof dirOf === "function" ? dirOf(myPlan.direction) : "forward";
       const mine = (cur("assignments") || []).filter(x =>
@@ -31600,6 +31844,9 @@ function trmMigrateDoIn() {
         });
       if (Object.keys(carry).length) myPlan.carryPos = carry;
 
+      if (!Array.isArray(DB.plans)) DB.plans = [];
+      DB.plans.push(myPlan);
+      _new("plans", myPlan);
       _migSet("plans", myPlan);
       plansN++;
     }
@@ -31629,6 +31876,7 @@ function trmMigrateDoIn() {
       };
       if (!Array.isArray(DB.moveLog)) DB.moveLog = [];
       DB.moveLog.push(log);
+      _new("moveLog", log);
       _migSet("moveLog", log);
     } catch (e) {}
   });
@@ -31640,6 +31888,9 @@ function trmMigrateDoIn() {
   migChosenT().forEach(t => { _chosenT[String(t.id)] = 1; });
   (DB.teachers || []).forEach(t => {
     if (!t || !_chosenT[String(t.id)]) return;
+    if ((Array.isArray(t.termIds) ? t.termIds : []).map(String).indexOf(String(MIG.to)) > -1) { dupN++; return; }
+    _snapSrc("teachers", t);
+    _keep("teachers", t);
     t.termIds = uniq((Array.isArray(t.termIds) ? t.termIds : []).map(String)
       .concat([String(MIG.from), String(MIG.to)]));
     t.termId = MIG.to;
@@ -31662,61 +31913,60 @@ function trmMigrateDoIn() {
   if (_sups.length) {
     const tt = (DB.terms || []).find(x => String(x.id) === String(MIG.to));
     if (tt) {
+      _keep("terms", tt);
       tt.supIds = uniq((Array.isArray(tt.supIds) ? tt.supIds : []).map(String).concat(_sups));
       supsN = _sups.length;
     }
   }
 
-  /* واجبات الفترة المنتهية تُطوى: المعلَّق منها لا يُطالَب به في دورة
-     جديدة، ولا يُحذف — يبقى في سجل فترته بحالة «طُويت مع الفترة». */
-  let closedA = 0;
-  (DB.assignments || []).forEach(a => {
-    const at = a.termId || (typeof termOfDate === "function" ? termOfDate(a.date) : "");
-    if (String(at) !== String(MIG.from)) return;
+  /* (٧١١) كانت واجباتُ المصدر المعلّقةُ «تُطوى» هنا فتتغيّر حالاتُها في فترتها. والمصدرُ الآن
+     موقوفٌ أو مؤرشف لا يُكتب فيه، و«الترحيلُ لا يعني حذفَ البيانات من الفترة السابقة» —
+     فتبقى كما هي، ولا يُطالَب بها في الفترة النشطة لأنّها ليست من فترتها */
+  const closedA = 0;
 
-    /* المعلَّق والمتأخّر كلاهما يُطوى: الاكتفاء بالمعلَّق يترك المتأخّرات
-       (failed و missed) تُطالَب في دورةٍ لم تبدأ. والتسوية هنا إغلاقُ
-       حسابٍ لا محوُ تاريخ — الحالة تبقى مقروءة في تقارير فترتها. */
-    const open = a.status === "pending" ||
-                 ((a.status === "failed" || a.status === "missed") && !a.settled);
-    if (!open) return;
-
-    if (a.status === "pending") a.status = "missed";
-    a.settled = true;                 /* لا يُولَّد له تعويض في الفترة الجديدة */
-    a.closedByTerm = true;
-    _migSet("assignments", a);
-    closedA++;
-  });
-
-  /* تفعيل الفترة الجديدة وأرشفة السابقة — (٧٠٣) لا يُكتب إلّا في الفترتين:
-     المؤرشفةُ الأخرى لا تُمسّ، والخادمُ يردّ كلَّ كتابةٍ فيها */
-  (DB.terms || []).forEach(t => {
-    if (String(t.id) !== String(MIG.from) && String(t.id) !== String(MIG.to)) return;
-    const isNew = String(t.id) === String(MIG.to);
-    if (String(t.id) === String(MIG.from)) { t.active = false; t.archived = true; t.paused = false; }
-    if (isNew) {
-      t.active = true; t.archived = false; t.paused = false; t.activatedAt = Date.now();
-      /* بصمةُ هذا الترحيل تُحفظ في الوجهة: إعادتُه بعينه تُردّ بعد اليوم،
-         ولو أُعيد تحميلُ الصفحة — فالسجلُّ في قاعدة البيانات لا في الذاكرة */
+  /* (٧١١) حالتا الفترتين لا يغيّرهما الترحيل: الوجهةُ نشطةٌ سلفاً، والمصدرُ على حاله
+     (موقوفاً أو مؤرشفاً). وتُحفظ بصمةُ الترحيل في الوجهة فلا يُعاد بعينه */
+  {
+    const t = (DB.terms || []).find(x => String(x.id) === String(MIG.to));
+    if (t) {
+      _keep("terms", t);
       const u0 = (typeof STATE !== "undefined" && STATE.user) || {};
       t.migLog = (Array.isArray(t.migLog) ? t.migLog : []).concat([{
         sig: _sig, ts: Date.now(), by: u0.name || u0.email || "—",
         from: String(MIG.from),
         n: { t: staffN, s: supsN, u: kept }
       }]).slice(-20);
+      _migSet("terms", t);
     }
-    _migSet("terms", t);
-  });
+  }
 
   MIG.run = false;
   return Promise.all(_migRes).then(rs => {
   const _bad = rs.filter(x => x === false).length;
   if (_bad) {
-    showToast("رفض الخادمُ حفظَ " + toArabicDigits(_bad) + " من " + toArabicDigits(rs.length) +
-              " سجلّاً في الترحيل — لم يكتمل؛ راجع الفترتين قبل إعادته", "warn");
+    /* (٧١١) التراجعُ: يعود كلُّ ما كُتب كما كان، ويُحذف ما أُنشئ — فلا نقلَ جزئيّ */
+    _pre.forEach(x => {
+      Object.keys(x.obj).forEach(k => { if (!Object.prototype.hasOwnProperty.call(x.snap, k)) delete x.obj[k]; });
+      Object.assign(x.obj, x.snap);
+      window.linkChange(() => persistSet(x.coll, x.obj));
+    });
+    _made.forEach(x => {
+      const arr = DB[x.coll] || [];
+      const i = arr.indexOf(x.obj); if (i > -1) arr.splice(i, 1);
+      try { persistDelete(x.coll, x.obj.id); } catch (e) {}
+    });
+    if (CUR_MEMO) CUR_MEMO = {};
+    showToast("رفض الخادمُ " + toArabicDigits(_bad) + " من " + toArabicDigits(rs.length) +
+              " سجلّاً — أُلغي الترحيلُ كلُّه وعادت البياناتُ كما كانت", "warn");
     mount();
     return false;
   }
+  /* (٧١١) الترحيلُ في سجلّ العمليات: من نفّذه ومتى ومن أين إلى أين وكم */
+  try {
+    trmAuditOp("ترحيل", (DB.terms || []).find(x => String(x.id) === String(MIG.to)),
+      "من «" + ((_src || {}).name || "") + "»: " + kept + " طالباً · " + staffN + " معلّماً · " + supsN + " مشرفاً · " +
+      plansN + " خطة" + (dupN ? " · " + dupN + " مكرَّر لم يُرحَّل" : ""));
+  } catch (e) { console.warn("trmAuditOp:", e); }
   closeModal();
   showToast(`رُحّل ${toArabicDigits(kept)} طالباً و${toArabicDigits(movedC)} حلقة` +
             (supsN ? ` · ${toArabicDigits(supsN)} مشرفاً` : "") +
@@ -31725,7 +31975,8 @@ function trmMigrateDoIn() {
             (staffN ? ` · ${toArabicDigits(staffN)} معلّماً` : "") +
             (stopped ? ` · أُوقف ${toArabicDigits(stopped)}` : "") +
             (frozenC ? ` · بقيت ${toArabicDigits(frozenC)} حلقة في الفترة القديمة` : "") +
-            (closedA ? ` · طُويت ${toArabicDigits(closedA)} واجباً معلَّقاً` : ""), "success");
+            (closedA ? ` · طُويت ${toArabicDigits(closedA)} واجباً معلَّقاً` : "") +
+            (dupN ? ` · ${toArabicDigits(dupN)} في الفترة سلفاً فلم يُكرَّر` : ""), "success");
   return true;
   });
 }
@@ -31762,8 +32013,8 @@ function trmActivePanel() {
           </div>
         </div>`
       : `<div style="padding:0 16px 16px">${noteCard(
-          `لا فترة نشطة. السجلات الجديدة تُوسَم بالفترة التي يقع تاريخها في نطاقها،
-           وإن لم توجد بقيت بلا فترة فلا تظهر في فرزها.`)}</div>`}
+          `لا فترةَ نشطة. لا تُضاف بياناتٌ دراسيةٌ جديدة حتى تُفعَّل فترة —
+           فعّل فترةً من جدول الفترات أعلاه.`)}</div>`}
 
     ${/* =====================================================================
           «شيل دا» — جدولُ الفترات في هذه اللوحة
@@ -31786,7 +32037,7 @@ function trmRowActions(t) {
   const viewing = String(viewTermId()) === String(t.id);
   const can = trmOwn(t) && trmCanManage();
   return `${viewing ? "" : `<button class="btn btn-ghost btn-sm" onclick="window.trmViewSet('${jsAttr(t.id)}')">عرض</button>`}
-    ${(!live && st !== "archived" && can) ? `<button class="btn btn-ghost btn-sm" onclick="window.trmActivate('${jsAttr(t.id)}')">تفعيل</button>` : ""}
+    ${(!live && st !== "paused" && can) ? `<button class="btn btn-ghost btn-sm" onclick="window.trmActivate('${jsAttr(t.id)}')">${st === "archived" ? "إعادة تفعيل" : "تفعيل"}</button>` : ""}
     ${(live && can) ? `<button class="btn btn-ghost btn-sm" onclick="window.trmPause('${jsAttr(t.id)}',true)">إيقاف مؤقّت</button>` : ""}
     ${(st === "paused" && can) ? `<button class="btn btn-ghost btn-sm" onclick="window.trmPause('${jsAttr(t.id)}',false)">استئناف</button>` : ""}
     ${(st !== "archived" && can) ? `<button class="btn btn-ghost btn-sm" onclick="window.trmEnd('${jsAttr(t.id)}')">أرشفة</button>` : ""}`;
@@ -32031,7 +32282,7 @@ function setPanelTerms() {
       <input id="tmQ" type="search" placeholder="إبحث باسم الفترة"
         oninput="window.trmFltApply()" value="">
       <div class="tm-flt-chips">
-        ${[["", "الكل"], ["active", "فعّالة"], ["paused", "موقوفة مؤقتاً"],
+        ${[["", "الكل"], ["draft", "مسودة"], ["active", "نشطة"], ["paused", "موقوفة مؤقتاً"],
            ["archived", "مؤرشفة"], ["idle", "غير مفعَّلة"]].map(o =>
           `<button type="button" class="chip${(TRM.flt && TRM.flt.state) === o[0] ? " day-on" : ""}"
             data-st="${esc(o[0])}" onclick="window.trmFltState('${jsAttr(o[0])}')"
@@ -32080,10 +32331,10 @@ function setPanelTerms() {
           <td class="pt-actions">${/* أزرارُ الفترة — كانت في جدول لوحة
                    «الفترة النشطة» قبل أن يُرفع بطلبٍ صريح، فنُقلت هنا
                    ولم تُفقد منها واحدة. */ ""}${own ? trmRowActions(r) : ""}${own
-            ? `<button type="button" class="btn btn-ghost btn-sm"
+            ? (trmLive(r) ? `<button type="button" class="btn btn-ghost btn-sm"
                 onclick="window.trmMigrate('${jsAttr(r.id)}')"
                 title="اختر من يُرحَّل إلى «${esc(r.name || "")}»"
-                >${ic("swap", 14)} ترحيل إليها</button>`
+                >${ic("swap", 14)} ترحيل إليها</button>` : "")
             : '<span class="tm-dash">–</span>'}${
           /* حذفُ الفترة المؤرشفة من صفّها: طلبته الإدارة ليتخلّص مديرُ
              المسجد من فتراتٍ انتهت. والمؤرشفةُ وحدَها — فالعاملةُ لا
@@ -43285,7 +43536,7 @@ function reciteSave() {
       return c && c.dataset.fromMushaf ? "mushaf" : "manual";
     })(),
     note: val("#r_note") || "",
-    termId: termOfDate(attDate()) || activeTermId(),
+    termId: activeTermId() || termOfDate(attDate()),   /* (٧١١) بمعرّف الفترة النشطة لا بالتاريخ */
     by: u.email || "", ts: Date.now()
   };
 
@@ -43702,7 +43953,7 @@ function saveMark(st, key, kind) {
     asgKind: (typeof MUSD !== "undefined" && MUSD.kind) ? String(MUSD.kind) : "",
     asgId:   (typeof MUSD !== "undefined" && MUSD.asgId) ? String(MUSD.asgId) : "",
     /* وسم الدورة: بدونه تختلط أخطاء فصلٍ بفصل، ولا تُفرز شهادةُ دورةٍ قديمة */
-    termId: typeof activeTermId === "function" ? (termOfDate(attDate()) || activeTermId()) : "",
+    termId: typeof activeTermId === "function" ? (activeTermId() || termOfDate(attDate())) : "",   /* (٧١١) */
     complexId: st.complexId || "", mosqueId: st.mosqueId || "",
     by: u.email || "", ts: Date.now()
   };
@@ -45874,8 +46125,25 @@ function planOfStudent(st) {
   const plans = Array.isArray(DB.plans) ? DB.plans : [];
   /* (D8) بالمعرّف أوّلاً. والاسمُ لخطةٍ قديمةٍ لا معرّفَ فيها وحدَها، وبشرط ألّا يشارك
      الطالبَ اسمَه طالبٌ آخر — كان طالبٌ في مسجدٍ آخر يحمل الاسمَ نفسَه يأخذ خطةَ غيره */
-  let p = plans.find(x => x && x.superseded !== true &&
-    x.studentId != null && x.studentId !== "" && String(x.studentId) === sid) || null;
+  /* (٧١١) لكلّ فترةٍ خطتُها: خطةُ الفترة المعروضة أوّلاً. والفترةُ التي تبدأ خاليةً لا خطةَ
+     فيها إلّا ما وُسم بها — فمن رُحِّل «بدون خطة» لا تتبعه القديمة. والفترةُ القديمةُ غيرُ
+     الموسومة تقرأ خطتَه غيرَ الموسومة قبل نسخةٍ أُنشئت لفترةٍ بعدها */
+  let mine = plans.filter(x => x && x.superseded !== true &&
+    x.studentId != null && x.studentId !== "" && String(x.studentId) === sid);
+  try {
+    const _tid = typeof viewTermId === "function" ? viewTermId() : "";
+    const _tv = _tid ? trmById(_tid) : null;
+    if (_tid && (mine.length > 1 || termIsFresh(_tv))) {
+      const inT = mine.filter(x => recInTerm(x, _tid));
+      if (inT.length) mine = inT;
+      else if (termIsFresh(_tv)) mine = [];
+      else {
+        const un = mine.filter(x => !x.termId && !(Array.isArray(x.termIds) && x.termIds.length));
+        if (un.length) mine = un;
+      }
+    }
+  } catch (e) {}
+  let p = mine[0] || null;
   if (!p && sname) {
     const cand = plans.filter(x => x && x.superseded !== true &&
       (x.studentId == null || x.studentId === "") && nameKey(x.student) === sname);
@@ -58679,7 +58947,7 @@ function attSaveAll() {
       onDuty: isDutyDay(st, dateISO),
       /* وسم الفترة: بدونه لا يُعرف السجل من أي دورة، ولا تُفرَز التقارير
          بينها، ولا تُؤرشف فترة دون أن تختلط ببقيّتها. */
-      termId: termOfDate(dateISO) || activeTermId(),
+      termId: activeTermId() || termOfDate(dateISO),   /* (٧١١) */
       by: u.email || "", ts: Date.now()
     };
 
@@ -58936,7 +59204,7 @@ function attSet(studentId, status, circleId, kind) {
     inTime: (status === "حاضر" || status === "متأخر") ? nowHHMM() : "",
     lateMin: status === "متأخر" ? lateMinutesOf(st, nowHHMM(), dateISO) : 0,
     onDuty: isDutyDay(st, dateISO),
-    termId: termOfDate(dateISO) || activeTermId(),
+    termId: activeTermId() || termOfDate(dateISO),   /* (٧١١) */
     by: u.email || "",
     ts: Date.now()
   };
@@ -60715,7 +60983,9 @@ async function loadAllData(source) {
      تُستثنى لغير الإداريين بدل أن تُطلب ثم تُرفض. */
   const _r = ((STATE && STATE.user) || {}).role || "";
   const _adminOnly = ["users", "userRequests", "dutyTypes", "certTemplates",
-                      "examSupervisors", "examCommittees", "examRouting", "rewardRules"];
+                      "examSupervisors", "examCommittees", "examRouting", "rewardRules",
+                      /* (٧١١) لقطاتُ الفترات للإدارة ومديري المنشآت — تُقرأ عند مراجعة فترةٍ سابقة */
+                      "termEnroll"];
   /* سجلُّ العمليات لا يُنزَّل مع الباقي (٤٢٥): يكبر مع كلّ حفظٍ ولا يقرؤه
      إلّا صفحتُه، فكان يُنزَّل كاملاً مع كلّ فتحةٍ لأيّ صفحة. يُحمَّل عند
      فتح صفحته وحدَها — انظر audLazyLoad. */
@@ -60834,7 +61104,7 @@ async function loadAllData(source) {
         .concat(_su.mosqueIds || []).filter(x => x != null && x !== "").map(String))]
     : [];
   const MQ_COLLS = ["students", "teachers", "plans", "assignments", "attendance", "recitations",
-                    "mushafMarks", "exams", "delays", "pointsLog", "storeOrders"];
+                    "mushafMarks", "exams", "delays", "pointsLog", "storeOrders", "termEnroll"];
   const readMq = c => Promise.all(_mqIds.map(m =>
       liveQ(c, db.collection(c).where("mosqueId", "==", m), c + "|mq|" + m, opts).then(sn => sn.docs, e => {
         console.warn("تعذّرت قراءة المجموعة:", c, "مسجد", m, e && e.code); return []; })))
@@ -61780,18 +62050,36 @@ function guardSession(coll, obj, silent) {
 const TERM_VIEW_LOCK = TERM_BOUND.concat(["students", "circles", "plans", "teachers", "planRules"]);
 
 function guardArchived(coll, obj, silent) {
+  /* (٧١١) «عند أرشفة فترة: يمكن مراجعتُها وتعديلُ السجلّات الموجودة وفق الصلاحيات»: من يملك
+     إدارةَ الفترات يصحّح سجلّاً قائماً (حضوراً · تسميعاً · واجباً …) في المؤرشفة المعروضة.
+     ولا إضافةَ فيها، والموقوفةُ لا تقبل تعديلاً، وبياناتُ الطلاب والحلقات تبقى للقراءة. */
+  const _vt = (typeof viewReadOnly === "function" && viewReadOnly()) ? trmById(viewTermPicked()) : null;
+  const _arcFix = !!(_vt && _vt.archived === true && TERM_BOUND.indexOf(coll) > -1 && obj &&
+    typeof trmCanManage === "function" && trmCanManage() &&
+    LOG_COLLS[coll] && auditShadow(coll, obj.id));
   if (TERM_VIEW_LOCK.indexOf(coll) > -1 && typeof viewReadOnly === "function" && viewReadOnly() &&
-      !(isTopAdmin() && DB.__archiveOverride === true)) {
+      !_arcFix && !(isTopAdmin() && DB.__archiveOverride === true)) {
     /* تنبيهٌ واحد كل بضع ثوانٍ: الفحوص الدورية تحاول الكتابة كذلك فتُردّ صامتة */
     if (!silent && Date.now() - (guardArchived._ro || 0) > 4000) {
       guardArchived._ro = Date.now();
-      showToast("تعرض فترةً للقراءة فقط — ارجع إلى الفترة النشطة لحفظ التعديل", "warn");
+      showToast(_vt && _vt.paused === true
+        ? "الفترةُ «" + (_vt.name || "") + "» موقوفةٌ مؤقتاً — لا تُقبل فيها تعديلات"
+        : "تعرض فترةً للقراءة فقط — ارجع إلى الفترة النشطة لحفظ التعديل", "warn");
     }
+    return true;
+  }
+
+  /* (٧١١) سجلٌّ في فترةٍ موقوفة: لا يُكتب لأحد حتى تُستأنف */
+  const _pt = typeof inPausedTerm === "function" ? inPausedTerm(coll, obj) : null;
+  if (_pt) {
+    if (!silent) showToast("الفترةُ «" + (_pt.name || "") + "» موقوفةٌ مؤقتاً — لا تُقبل فيها تعديلات", "warn");
     return true;
   }
 
   const t = inArchivedTerm(coll, obj);
   if (!t) return false;
+  /* (٧١١) والمؤرشفةُ: سجلّاتُها القائمةُ تُصحَّح لمن يملك إدارة الفترات — ولا إضافة */
+  if (typeof trmCanManage === "function" && trmCanManage() && LOG_COLLS[coll] && auditShadow(coll, obj.id)) return false;
 
   /* المالك يفتحها عند الضرورة: تصحيحُ خطأٍ في شهادةٍ صدرت قد يلزم، ولا
      يُترك النظام بلا مخرج. وكلّ فتحةٍ تُرصد في سجل العمليات. */
@@ -62197,6 +62485,10 @@ function persistSet(coll, obj) {
   if (typeof teacherLevelBlock === "function" && teacherLevelBlock(coll, obj)) {
     return Promise.resolve(false);
   }
+
+  /* (٧١١) لا إضافةَ دراسيةً بلا فترةٍ نشطة */
+  try { if (typeof trmBlockNoActive === "function" && trmBlockNoActive(coll, obj)) return Promise.resolve(false); }
+  catch (e) { console.warn("trmBlockNoActive:", e); }
 
   /* الرصد: أكثر التعديلات تُغيّر السجل في مكانه ثم تُنادي persistSet،
      فالقديم قد ضاع من الذاكرة. لذلك يُحفظ «ظلّ» لآخر حالة كُتبت، وتُقارن
@@ -62879,7 +63171,7 @@ function staffAutoIn(circleId, dateISO, manual) {
     status: lt.late > 0 ? "متأخر" : "حاضر",
     inTime: inT, startAt: lt.startT, lateMin: lt.late,
     auto: !manual,
-    termId: termOfDate(d) || activeTermId(),
+    termId: activeTermId() || termOfDate(d),   /* (٧١١) */
     by: u.email || "", ts: Date.now()
   };
   if (!Array.isArray(DB.attendance)) DB.attendance = [];
@@ -63891,8 +64183,12 @@ function cur(coll) {
     }
   }
   /* termViewFilter: الحضور والتسميع بالفترة المعروضة — لا تختلط الفترات */
-  const out = personFilter(coll, facilityFilter(coll, levelFilter(coll, archiveFilter(coll,
+  let out = personFilter(coll, facilityFilter(coll, levelFilter(coll, archiveFilter(coll,
     typeof termViewFilter === "function" ? termViewFilter(coll, raw) : raw))));
+  /* (٧١١) فترةٌ معروضةٌ غيرُ فترة العمل: بياناتُ طلابها ومعلّميها وحلقاتها الدراسية من لقطتها */
+  if (typeof enrollOverlay === "function" && (coll === "students" || coll === "teachers" || coll === "circles")) {
+    out = enrollOverlay(coll, out);
+  }
   if (CUR_MEMO && Array.isArray(out)) {
     const same = out === raw;
     CUR_MEMO[coll] = { raw, n: raw.length, av: ARCHIVE_VIEW, same, copy: same ? null : out.slice() };
