@@ -30073,6 +30073,10 @@ function trmDaysRead() {
 /* فترات الجهة الحالية قابلة للتعديل، وفترات الجهات الأعلى للعرض فقط */
 function trmOwn(r) {
   const me = complexName(STATE.complexId) || "";
+  /* (٧٠٨) المالكُ يُحفظ اسماً، والاسمُ يتغيّر: سُمّيت المنشأةُ من «العتمان» إلى «ميرات»
+     فصارت فتراتُها كلُّها «لجهةٍ أعلى» — لا تُعدَّل ولا تُحذف ولا يُرحَّل منها. فالمعرّفُ
+     يحسم: فترةٌ موسومةٌ بمعرّف المنشأة الحالية ملكُها ولو تغيّر اسمُها */
+  if (r && r.complexId && STATE.complexId && String(r.complexId) === String(STATE.complexId)) return true;
   return !r.owner || r.owner === me;
 }
 const trmRows = () => cur("terms").slice().sort((a, b) => String(a.from).localeCompare(String(b.from)));
@@ -32057,7 +32061,8 @@ function setPanelTerms() {
             return wd.length ? '<span class="muted">' + esc(wd.join(" · ")) + "</span>"
                              : toArabicDigits(trmDays(r.from, r.to));
           })()}</td>
-          <td class="tm-owner">${esc(r.owner || "جهتك")}</td>
+          <td class="tm-owner">${esc((r.complexId && String(r.complexId) === String(STATE.complexId || "")
+            ? complexName(STATE.complexId) : r.owner) || "جهتك")}</td>
           <td>${/* الحالةُ من حقلها الرسميّ لا من التاريخ — والتاريخُ يبقى
                    مؤشّراً مساعداً: «الحالية» أي أنّ اليومَ في نطاقها. */ ""}
             <span class="tm-now${trmState(r) === "active" ? "" : " tm-dash"}"
