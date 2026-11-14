@@ -31256,7 +31256,7 @@ function trmActOpenMig(toId, opts) {
     window.trmMigrate(toId);
     MIG.from = String(opts.migFrom);
     MIG.pick = {};
-    migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
+    migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف" && !migInTarget("students", s)) MIG.pick[String(s.id)] = true; }));
     MIG.mode = Object.assign({ teachers: "custom", sups: "custom", students: "custom", circles: "custom" }, opts.migModes || {});
     MIG.pickC = {}; migCirclesPickAll(true);
     MIG.step = 1;
@@ -31358,11 +31358,24 @@ function migInSrc(fn) {
   finally { MIG_SRC = prev; if (CUR_MEMO) CUR_MEMO = {}; }
 }
 /* (٧٠٣) «يكون كلُّ الطلاب وكلُّ المعلّمين والمشرفين» — غيرُ النشطين في القائمة كذلك */
+/* (٧١٤) من في الوجهة سلفاً لا يُعرض في الترحيل: «الموجودون بالفعل» لا يُختارون ثانيةً */
+function migInTarget(kind, x) {
+  if (!x) return false;
+  const to = String(MIG.to || "");
+  if (!to) return false;
+  if (kind === "sups") {
+    const tt = (DB.terms || []).find(t => String(t.id) === to);
+    return !!(tt && Array.isArray(tt.supIds) && tt.supIds.map(String).indexOf(String(x.id)) > -1);
+  }
+  const t = trmById(to);
+  if (!t || !termIsFresh(t)) return false;
+  return (Array.isArray(x.termIds) ? x.termIds : []).map(String).indexOf(to) > -1 || String(x.termId || "") === to;
+}
 function migSups() {
-  return migInSrc(() => (cur("users") || []).filter(u => u && isMgrRole(u.role)));
+  return migInSrc(() => (cur("users") || []).filter(u => u && isMgrRole(u.role) && !migInTarget("sups", u)));
 }
 function migTeachers() {
-  return migInSrc(() => (cur("teachers") || []).filter(t => t));
+  return migInSrc(() => (cur("teachers") || []).filter(t => t && !migInTarget("teachers", t)));
 }
 /* =========================================================================
    (٧١١) الحلقاتُ فئةٌ رابعةٌ في الترحيل (سابعاً ٢) — لها قرارُها كسائر الفئات
@@ -31387,7 +31400,8 @@ function migCircles() {
     const all = typeof curAll === "function" ? (curAll("circles") || []) : (DB.circles || []);
     const out = tagged.slice();
     all.forEach(c => { if (c && ids[String(c.id)] && !out.some(o => String(o.id) === String(c.id))) out.push(c); });
-    return out;
+    /* (٧١٤) الحلقةُ التي في الوجهة سلفاً لا تُعرض — وتبقى وجهةً للنقل في قائمة الطلاب */
+    return out.filter(c => !migInTarget("circles", c));
   });
 }
 function migCirclesPickAll(on) {
@@ -31481,7 +31495,7 @@ window.trmMigrate = function (toId) {
 
   /* الجميع مُختارون ابتداءً: الأغلب استمرارٌ لا انقطاع — والقائمةُ تعرض الكلَّ
      (الموقوفون وغيرُ النشطين ظاهرون غيرُ مُختارين) */
-  migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = true; }));
+  migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف" && !migInTarget("students", s)) MIG.pick[String(s.id)] = true; }));
   migTeachers().forEach(t => { if (t.active !== false) MIG.pickT[String(t.id)] = true; });
   migSups().forEach(u => { if (u.active !== false) MIG.pickS[String(u.id)] = true; });
   migCirclesPickAll(true);
@@ -31521,7 +31535,7 @@ window.trmMigMode = function (cat, v) {
   if (m !== "custom") {
     const on = m === "all";
     if (cat === "students") migInSrc(() => (cur("students") || []).forEach(s => {
-      if (s.status !== "متوقف") MIG.pick[String(s.id)] = on; }));
+      if (s.status !== "متوقف" && !migInTarget("students", s)) MIG.pick[String(s.id)] = on; }));
     /* «الجميع» = النشطون؛ وغيرُ النشطين يُختارون بأسمائهم في «تخصيص» (٧٠٣) */
     if (cat === "teachers") migTeachers().forEach(t => { MIG.pickT[String(t.id)] = on && t.active !== false; });
     if (cat === "sups")     migSups().forEach(u => { MIG.pickS[String(u.id)] = on && u.active !== false; });
@@ -31550,7 +31564,7 @@ function migChosenS() {
 }
 function migChosenStu() {
   return MIG.mode.students === "none" ? []
-    : migInSrc(() => (cur("students") || []).filter(s => MIG.pick[String(s.id)]));
+    : migInSrc(() => (cur("students") || []).filter(s => MIG.pick[String(s.id)] && !migInTarget("students", s)));
 }
 
 /* المواصفات: «ترحيل مخصص: اختيار طلاب محددين — مثلاً نقل طلاب حلقة (أ)
@@ -31585,7 +31599,7 @@ window.trmMigCircle = function (circleId, on) {
 };
 
 window.trmMigAll = function (on) {
-  migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف") MIG.pick[String(s.id)] = !!on; }));
+  migInSrc(() => (cur("students") || []).forEach(s => { if (s.status !== "متوقف" && !migInTarget("students", s)) MIG.pick[String(s.id)] = !!on; }));
   trmMigrateRender();
 };
 
@@ -31605,7 +31619,8 @@ function trmMigrateRenderIn() {
   /* (٧١١) «من فترة»: أيُّ فترةٍ غيرِ المسودة · «إلى فترة»: النشطةُ وحدَها */
   const terms = (cur("terms") || []).filter(t => t && trmState(t) !== "draft");
   const toTerms = terms.filter(t => trmLive(t));
-  const allStuds = cur("students") || [];
+  /* (٧١٤) من رُحِّل إلى الوجهة سلفاً لا يُعرض ثانية */
+  const allStuds = (cur("students") || []).filter(s => !migInTarget("students", s));
   const studs = allStuds.filter(s => s.status !== "متوقف");
   const picked = allStuds.filter(s => MIG.pick[String(s.id)]).length;
   const circles = (cur("circles") || []).filter(c =>
@@ -31847,7 +31862,9 @@ function trmMigrateDoIn() {
      كلَّ ما كُتب، وإلا قيل عددُ المرفوض صراحةً (لا يُعاد ما قُبل تلقائياً — يُراجَع) */
   const _migRes = [];
   /* (٧١١) الترحيلُ إجراءٌ صريحٌ مؤكَّد: نقلُ الحلقة والمسجد فيه لا يردّه حارسُ الارتباط */
-  const _migSet = (coll, obj) => { const p = Promise.resolve(window.linkChange(() => persistSet(coll, obj))); _migRes.push(p); return p; };
+  /* (٧١٤) كلُّ كتابةٍ تُوسم بمجموعتها: إن ردّها الخادمُ عُرف أيُّها في رسالة التراجع */
+  const _migSet = (coll, obj) => { const p = Promise.resolve(window.linkChange(() => persistSet(coll, obj)));
+    _migRes.push(p.then(ok => ok === false ? coll : true)); return p; };
   /* =======================================================================
      (٧١١) «يجب أن تكون عمليةُ الترحيل آمنةً بحيث لا ينتج عنها نقلٌ جزئيٌّ غيرُ
      مكتملٍ عند حدوث خطأ»: تُحفظ صورةُ كلِّ سجلٍّ قبل أن يُمسّ (_keep)، ويُسجَّل
@@ -31880,7 +31897,10 @@ function trmMigrateDoIn() {
   const _srcC = {};
   migCircles().forEach(c => { _srcC[String(c.id)] = 1; });
   /* لقطةُ المصدر قبل أن يُمسّ أحدٌ منه: إن لم تكن له لقطةٌ بعدُ فسجلُّه الحيُّ هو حالُه فيه */
-  const _snapSrc = (coll, rec) => { const p = enrollSnap(MIG.from, coll, rec, true); if (p) _migRes.push(p); };
+  /* (٧١٤) لقطةُ المصدر سجلٌّ مساعد: إن تعذّرت لا يُلغى الترحيلُ بسببها — كانت تدخل في قرار
+     التراجع فيُلغى الترحيلُ كلُّه بعد ثوانٍ من ظهوره ناجحاً، فيختفي من رُحِّل */
+  const _snapRes = [];
+  const _snapSrc = (coll, rec) => { const p = enrollSnap(MIG.from, coll, rec, true); if (p) _snapRes.push(p); };
   const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
 
   /* الحلقات: تنتقل التي يستمرّ فيها أحد، وتبقى غيرُها في الفترة القديمة */
@@ -32089,8 +32109,13 @@ function trmMigrateDoIn() {
   }
 
   MIG.run = false;
+  Promise.all(_snapRes).then(rs => {
+    const n = rs.filter(x => x === false).length;
+    if (n) { console.warn("termEnroll: رُدّت " + n + " لقطة"); showToast("تمّ الترحيل، وتعذّر حفظُ " + toArabicDigits(n) + " من سجلّات الفترة السابقة المساعدة", "warn"); }
+  });
   return Promise.all(_migRes).then(rs => {
-  const _bad = rs.filter(x => x === false).length;
+  const _badColls = rs.filter(x => typeof x === "string");
+  const _bad = _badColls.length;
   if (_bad) {
     /* (٧١١) التراجعُ: يعود كلُّ ما كُتب كما كان، ويُحذف ما أُنشئ — فلا نقلَ جزئيّ */
     _pre.forEach(x => {
@@ -32104,9 +32129,17 @@ function trmMigrateDoIn() {
       try { persistDelete(x.coll, x.obj.id); } catch (e) {}
     });
     if (CUR_MEMO) CUR_MEMO = {};
-    showToast("رفض الخادمُ " + toArabicDigits(_bad) + " من " + toArabicDigits(rs.length) +
-              " سجلّاً — أُلغي الترحيلُ كلُّه وعادت البياناتُ كما كانت", "warn");
+    const _ar = { students: "الطلاب", teachers: "المعلّمين", circles: "الحلقات", plans: "الخطط", terms: "الفترة", moveLog: "سجلّ النقل" };
+    const _which = [...new Set(_badColls)].map(c => _ar[c] || c).join("، ");
+    console.warn("trmMigrate rollback:", _badColls);
     mount();
+    /* (٧١٤) نافذةٌ لا تنبيهٌ عابر: كان الترحيلُ يظهر ناجحاً ثمّ يُلغى بعد ثوانٍ برسالةٍ تختفي،
+       فيبدو أنّ من رُحِّلوا «أُلغوا» حين يُضاف غيرُهم */
+    openModal("لم يكتمل الترحيل", "",
+      noteCard(`<p>رفض الخادمُ حفظَ <strong>${toArabicDigits(_bad)}</strong> من ${toArabicDigits(rs.length)} سجلّاً
+        (<strong>${esc(_which)}</strong>)، فأُلغي الترحيلُ كلُّه وعادت البياناتُ كما كانت — لا نقلَ جزئيّ.</p>
+        <p style="margin-top:8px">لم يُرحَّل أحدٌ في هذه المرّة. صوّر هذه الرسالة إن تكرّرت.</p>`),
+      `<button class="btn btn-primary" data-action="close-modal">حسناً</button>`);
     return false;
   }
   /* (٧١١) الترحيلُ في سجلّ العمليات: من نفّذه ومتى ومن أين إلى أين وكم */
