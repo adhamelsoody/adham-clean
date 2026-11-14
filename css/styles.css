@@ -14489,3 +14489,10 @@ html[data-theme="dark"] .pr-pro .pr-note { background: var(--surface-2); border-
 .sb-term-n div{background:rgba(255,255,255,.06);border-radius:10px;padding:5px 2px}
 .sb-term-n strong{display:block;font-size:16px;color:#fff}
 .sb-term-n span{font-size:11px;opacity:.8}
+
+/* (٧٠٧) زرُّ الأرشيف في أعلى صفحة الفترات: مضغوطٌ حين يكون الأرشيفُ معروضاً */
+.tm-top .tm-arc-btn{order:1;background:transparent;color:#385657;border:1px solid #b9d4d5;display:inline-flex;align-items:center;gap:6px}
+.tm-top .tm-arc-btn:hover{background:#eaf4f4}
+.tm-top .tm-arc-btn.on{background:#14a3a8;border-color:#14a3a8;color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tm-top .tm-arc-btn:not(.on){color:#cfe3e4;border-color:#3b5556}}
+:root[data-theme="dark"] .tm-top .tm-arc-btn:not(.on){color:#cfe3e4;border-color:#3b5556}

@@ -31797,7 +31797,9 @@ function trmRowActions(t) {
    موضعُها: قسمٌ داخل «الفترات الدراسية» في الإعدادات — لا زرَّ جديد في
    القائمة الجانبية ولا في الشريط العلوي.
    ========================================================================= */
-const ARC = { termId: "", from: "", to: "", kind: "students", status: "", q: "" };
+const ARC = { termId: "", from: "", to: "", kind: "students", status: "", q: "", open: false };
+/* (٧٠٧) الأرشيفُ مطويٌّ تحت زرٍّ في أعلى صفحة الفترات — يُفتح ويُغلق في مكانه ولا يُحذف منه شيء */
+window.arcTog = function () { ARC.open = !ARC.open; mount(); };
 
 function arcSet(k, v) { ARC[k] = v; mount(); }
 window.arcSet = arcSet;
@@ -31911,6 +31913,7 @@ window.arcUndo = function (id) {
 };
 
 function setPanelArchive() {
+  if (!ARC.open) return "";
   const terms = cur("terms") || [];
   const r = arcRange();
   const cand = arcCandidates();
@@ -31998,6 +32001,9 @@ function setPanelTerms() {
            يفلت منك حقلُ البحث عند أوّل حرف. */ ""}
       <button type="button" class="lv-add tm-flt-btn" onclick="window.trmFltTog()"
         title="فرز الفترات">${ic("filter", 15)} فلتر</button>
+      <button type="button" class="lv-add tm-arc-btn${ARC.open ? " on" : ""}" onclick="window.arcTog()"
+        title="${ARC.open ? "إخفاء الأرشيف" : "عرض الأرشيف: أرشفة الطلاب والمعلّمين وإخراجهم منه"}"
+        >${ic("lock", 15)} الأرشيف${(function () { try { const n = arcArchived().length; return n ? " · " + toArabicDigits(n) : ""; } catch (e) { return ""; } })()}</button>
       ${/* فتحُ الدورات المؤرشفة مؤقّتاً (archiveOverride) كان مبنيّاً بلا زرّ يفتحه.
            للإدارة العليا وحدها، ومتى وُجدت فترةٌ مؤرشفة (٤٢٨) */ ""}${
         false && isTopAdmin() && rows.some(r => trmState(r) === "archived")   /* (٧٠٣) أُلغي */
