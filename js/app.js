@@ -30924,7 +30924,10 @@ const ENROLL_FIELDS = {
              "level", "levelId", "program", "programId", "status", "stoppedAt", "stoppedReason",
              "attOnly", "attType", "days", "sardEndSurah", "sardEndAyah", "sardFinishedAt",
              /* الشاراتُ الممنوحةُ يدوياً لكلّ فترة (خامساً: «الشارات والإنجازات المرتبطة بالفترة») */
-             "badgeAwards"],
+             "badgeAwards",
+             /* (٧١٥) وإعداداتُ خطته في ملفّه (أقسامُ الحفظ والمراجعة والتثبيت ومواضعُها): كانت خارج
+                اللقطة فتعرض الفترةُ السابقةُ ما عُدِّل في اللاحقة — «تتغيّر بياناتُه» بالنقل */
+             "plan"],
   teachers: ["circleId", "circleIds", "circle", "circles", "mosqueId", "mosque", "active", "status"],
   circles:  ["teacher", "teacherId", "teacherIds", "level", "levelId", "status", "days"]
 };
@@ -30945,7 +30948,17 @@ function enrollFieldsOf(coll, rec) {
 function enrollSnap(tid, coll, rec, onlyIfMissing) {
   if (!tid || !rec || rec.id == null || !ENROLL_KIND[coll]) return null;
   const old = enrollOf(tid, coll, rec.id);
-  if (old && onlyIfMissing) return null;
+  if (old && onlyIfMissing) {
+    /* (٧١٥) لقطةٌ أقدمُ من حقلٍ أُضيف إلى اللقطة (كإعدادات الخطة «plan»): يُكمَّل الناقصُ وحدَه
+       من الحال الحاضرة، ولا يُمسّ ما حُفظ فيها */
+    const f = old.fields || {};
+    const add = (ENROLL_FIELDS[coll] || []).filter(k => !Object.prototype.hasOwnProperty.call(f, k));
+    if (!add.length) return null;
+    const cur0 = enrollFieldsOf(coll, rec);
+    add.forEach(k => { f[k] = cur0[k]; });
+    old.fields = f; old.ts = Date.now();
+    return Promise.resolve(persistSet("termEnroll", old));
+  }
   const fields = enrollFieldsOf(coll, rec);
   if (old && JSON.stringify(old.fields || {}) === JSON.stringify(fields)) return null;
   const doc = old || { id: enrollId(tid, coll, rec.id), termId: String(tid), coll, refId: String(rec.id) };
@@ -31964,10 +31977,15 @@ function trmMigrateDoIn() {
     /* (٧١١) خطةُ المصدر: planOfStudent يقرأ الفترةَ المعروضة — وهي المصدرُ داخل migInSrc */
     const _srcPlan = (typeof planOfStudent === "function" ? planOfStudent(s) : null);
     const _srcRaw = _srcPlan ? (DB.plans || []).find(x => x && String(x.id) === String(_srcPlan.id)) : null;
-    if (_srcRaw && MIG.withPlan === false) {
+    if (MIG.withPlan === false) {
       /* (٧١١) «بدون خطة»: «لا تنتقل خطتُه السابقة … ويبدأ الطالبُ وفق الخطة الجديدة المحدّدة له».
          كانت القديمةُ تُعلَّم «مُستبدَلة» فتختفي من فترتها كذلك — والآن لا تُمسّ: تبقى في
-         المصدر كما هي، والفترةُ الجديدة لا تقرأ إلّا ما وُسم بها */
+         المصدر كما هي، والفترةُ الجديدة لا تقرأ إلّا ما وُسم بها.
+         (٧١٥) وإعداداتُ الخطة في ملفّه (البرنامج · المستوى · أقسامُ الحفظ والمراجعة) تُرفع في
+         الفترة الجديدة: كانت تبقى فتُعرض في تفاصيله خطةٌ لم تُرحَّل، فلا يبدأ له المشرفُ خطةً
+         جديدة. وهي محفوظةٌ في لقطة المصدر (_snapSrc أعلاه) — تعود إن أُعيد تفعيلُه */
+      ["plan", "program", "programId", "level", "levelId", "sardEndSurah", "sardEndAyah", "sardFinishedAt"]
+        .forEach(k => { if (Object.prototype.hasOwnProperty.call(s, k)) delete s[k]; });
     } else if (_srcRaw) {
       /* «بخطّته»: نسخةٌ في الفترة الجديدة بآخر مواضعه — والقديمةُ تبقى في فترتها كما هي */
       const myPlan = JSON.parse(JSON.stringify(_srcRaw));
@@ -53455,7 +53473,12 @@ function prgNameById(id) {
    ========================================================================= */
 function stuActivePlanOf(st) {
   if (!st) return null;
-  try { if (typeof planOfStudent === "function") { const p = planOfStudent(st); if (p) return p; } } catch (e) {}
+  /* (٧١٥) planOfStudent يعرف الفترة: «لا خطة» في فترته جوابٌ لا فراغٌ يُملأ بخطة فترةٍ أخرى.
+     كان الرجوعُ إلى أوّل خطةٍ له في أيّ فترة يجعل مستواه وبرنامجه يتبعان خطةَ الفترة السابقة
+     حين يُرحَّل «بدون خطة» — فتتغيّر بياناتُه بالنقل */
+  if (typeof planOfStudent === "function") {
+    try { return planOfStudent(st) || null; } catch (e) {}
+  }
   return (Array.isArray(DB.plans) ? DB.plans : [])
     .find(p => p && p.superseded !== true && String(p.studentId) === String(st.id)) || null;
 }
@@ -53469,6 +53492,8 @@ function stuLevelName(st) {
       || "";
 }
 function stuLevelAlign() {
+  /* (٧١٥) فترةٌ سابقةٌ معروضة: السجلُّ الحيُّ لفترة العمل — لا يُسوّى على خطة الفترة المعروضة */
+  if (typeof viewReadOnly === "function" && viewReadOnly()) return 0;
   const studs = Array.isArray(DB.students) ? DB.students : [];
   if (!studs.length || !Array.isArray(DB.plans) || !DB.plans.length) return 0;
   let n = 0;
@@ -54858,7 +54883,11 @@ window.spFileClear = function () {
 
 
 function panelStudent(id, keepDraft) {
-  const rec = DB.students.find(x => x.id == id);
+  /* (٧١٥) فترةٌ سابقةٌ معروضة: تفاصيلُ الطالب كما كانت فيها (لقطتُها) — كانت البطاقةُ تقرأ
+     سجلَّه الحيَّ فتعرض في الفصل الأوّل حلقتَه وخطتَه في الثاني */
+  const _raw = DB.students.find(x => x.id == id);
+  const rec = (typeof viewReadOnly === "function" && viewReadOnly() && _raw)
+    ? ((cur("students") || []).find(x => x && x.id == id) || _raw) : _raw;
   if (!rec) { showToast("الطالب غير موجود", "warn"); return; }
   /* فتحةٌ جديدةٌ لطالبٍ آخر تبدأ بمسوّدةٍ نظيفة */
   if (!keepDraft && String(STU_DRAFT.id) !== String(rec.id)) {
@@ -58692,11 +58721,17 @@ function stuMoveFollow(st) {
                              if (r.circleId != null && r.circleId !== "") r.circleId = f.circleId;
                              /* نقلٌ بإجراءٍ صريحٍ من المستخدم: يُعلَن لحارس الارتباط وإن جاء بعد ردّ الخادم */
                              window.linkChange(() => persistSet(coll, r)); };
+  /* (٧١٥) النقلُ في فترة العمل لا يمسّ سجلّاتِ فتراته الأخرى: كانت خططُه كلُّها ومعلّقاتُه
+     في كلّ فترةٍ تُنقل إلى الحلقة الجديدة — فتتغيّر خطةُ الدورة الرمضانية حين يُنقل في الفصل */
+  const _wt = typeof workTermId === "function" ? workTermId() : "";
+  const _wtT = _wt ? trmById(_wt) : null;
+  const _inWork = r => !_wt || recInTerm(r, _wt) ||
+    (!termIsFresh(_wtT) && !(r.termId || (Array.isArray(r.termIds) && r.termIds.length)));
   (Array.isArray(DB.plans) ? DB.plans : []).forEach(p => {
-    if (p && p.superseded !== true && String(p.studentId) === String(st.id) && diff(p)) put("plans", p);
+    if (p && p.superseded !== true && String(p.studentId) === String(st.id) && _inWork(p) && diff(p)) put("plans", p);
   });
   (Array.isArray(DB.assignments) ? DB.assignments : []).forEach(a => {
-    if (a && String(a.studentId) === String(st.id) && a.status !== "done" && a.deleted !== true && diff(a)) put("assignments", a);
+    if (a && String(a.studentId) === String(st.id) && a.status !== "done" && a.deleted !== true && _inWork(a) && diff(a)) put("assignments", a);
   });
 }
 
