@@ -41884,7 +41884,7 @@ window.recvOpen = function (asgId) {
           <button type="button" class="rcv-pm" aria-label="زيادة ${esc(x.h)}"
             onclick="window.rcvStep('${jsAttr(x.k)}', 1)">+</button>
           <input id="rcv_${esc(x.k)}" class="tsd-in tsd-qty rcv-num"
-            type="number" min="0" dir="ltr" value="" placeholder="—" aria-label="${esc(x.h)}">
+            type="number" min="0" dir="ltr" value="" placeholder="٠" aria-label="${esc(x.h)}">
           <button type="button" class="rcv-pm" aria-label="إنقاص ${esc(x.h)}"
             onclick="window.rcvStep('${jsAttr(x.k)}', -1)">&minus;</button>
         </span></span>
@@ -41953,16 +41953,10 @@ window.recvSave = function () {
   if (typeof asgGateCheck === "function" && asgGateCheck(a)) return;
   /* (E8) منتهى المدى يُحسب قبل الكتابة: كان يُحسب في وعدٍ عند فتح التقييم، فالحفظُ قبل وصول
      جداول المصحف يكتب نطاقاً منهاراً إلى آيةٍ واحدة ولا تتقدّم الخطة */
-  /* (٦٩٤) لا اعتمادَ بلا تقييمٍ كامل: كلُّ بنود التقييم تُملأ (والصفرُ قيمةٌ تُكتب) والتقديرُ يُختار */
+  /* (٦٩٤) التقديرُ يُختار قبل الاعتماد.
+     (٧١٨) «ليس من الشرط أن أملأهم كلهم، إذا ما أضفت فيهم شيء = ٠»: بندُ التقييم
+     الفارغ يُحفظ صفراً ولا يمنع الاعتماد */
   if (!RECV.endWait) {
-  const _miss = evalItemsOn().filter(x => { const el = document.getElementById("rcv_" + x.k);
-    return !el || String(el.value).trim() === ""; }).map(x => x.h);
-  if (_miss.length) {
-    showToast("أكمل التقييم قبل الاعتماد: " + _miss.join("، "), "warn");
-    const el0 = document.getElementById("rcv_" + (evalItemsOn().find(x => _miss.indexOf(x.h) > -1) || {}).k);
-    if (el0) try { el0.focus(); } catch (e) {}
-    RECV.saving = false; return;
-  }
   if (!String(RECV.grade || "").trim()) { showToast("اختر التقدير قبل الاعتماد", "warn"); RECV.saving = false; return; }
   /* ما ملأه المعلّمُ يُحفظ كما ملأه ولو أُعيد رسمُ النافذة أثناء حساب المدى */
   RECV.evalSnap = {};
