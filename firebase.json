@@ -89,6 +89,14 @@
         ]
       },
       {
+        "comment": "(PWA) ملفُّ التطبيق يُسأل عنه الخادمُ في كلّ فتحة، فيصل تعديلُ الاسم أو الأيقونات فوراً. ونوعُه الصحيح للمتصفّحات.",
+        "source": "/manifest.json",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
+          { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+        ]
+      },
+      {
         "comment": "عامل الخدمة لا يُخزَّن: القاعدة العامة للـ js تحفظه سنة، فلا يصل أي تحديث للنظام أبداً. ويسبق تلك القاعدة لأن الأولى مطابقةً تفوز.",
         "source": "/sw.js",
         "headers": [

@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#004b50">
+  <!-- (PWA) قابلٌ للتثبيت من هذه الصفحة كذلك: المستخدمُ غيرُ المسجَّل يصل إليها أوّلاً -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ذات القرآنية">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>فتح حساب جديد — ذات القرآنية</title>
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -335,7 +343,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="js/firebase-config.js?v=20261116-1810"></script>
+<script src="js/firebase-config.js?v=20261116-1840"></script>
 <script>
 (function () {
   "use strict";
@@ -923,6 +931,12 @@
     i.addEventListener("keydown", function (e) { if (e.key === "Enter") btn.click(); });
   });
 })();
+</script>
+<script>
+/* (PWA) تسجيلُ عامل الخدمة في صفحات الدخول — صفحاتُ النظام تسجّله من app.js */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+}
 </script>
 </body>
 </html>

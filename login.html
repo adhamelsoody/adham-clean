@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#004b50">
+  <!-- (PWA) قابلٌ للتثبيت من هذه الصفحة كذلك: المستخدمُ غيرُ المسجَّل يصل إليها أوّلاً -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ذات القرآنية">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>تسجيل الدخول — ذات القرآنية</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <!-- هذه الصفحة لا تحمّل styles.css، فتحتاج الخط مستقلاً وإلا سقط على Segoe UI -->
@@ -28,7 +36,7 @@
       content: ""; position: fixed; inset: 0; z-index: 0;
       background-color: #01282e;
       /* (٦٩٨) صورةُ الصفحة الترحيبية نفسُها خلفيةً لصفحة الدخول */
-      background-image: url("welcome-bg.webp?v=20261116-1810");
+      background-image: url("welcome-bg.webp?v=20261116-1840");
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
@@ -94,7 +102,7 @@
     .foot { margin-top: 14px; font-size: 11px; color: #8e9aa2; }
 
     @media (max-width: 900px) {
-      body::before { background-image: url("welcome-bg-sm.webp?v=20261116-1810"); background-position: 32% center; }
+      body::before { background-image: url("welcome-bg-sm.webp?v=20261116-1840"); background-position: 32% center; }
       body { justify-content: center; padding: 20px; }
       body::after {
         background:
@@ -169,7 +177,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261116-1810"></script>
+  <script src="js/firebase-config.js?v=20261116-1840"></script>
   <script>
   (function () {
     "use strict";
@@ -456,5 +464,11 @@
     }
   })();
   </script>
+<script>
+/* (PWA) تسجيلُ عامل الخدمة في صفحات الدخول — صفحاتُ النظام تسجّله من app.js */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+}
+</script>
 </body>
 </html>

@@ -31,7 +31,10 @@
    لا تنتهي، فأُزيلت. يكفي أن تُفتح الصفحةُ بعد المحو لتُجلب من الشبكة.
    هذا الملفُّ لا يُخزَّن ألبتة (firebase.json و skip أدناه)، فهو الطريقُ
    الوحيدُ المضمونُ للوصول إلى جهازٍ حُبس على نسخةٍ قديمة. */
-const SW_VERSION = "mirath-v7";
+/* v8 (PWA): العاملُ لا يخزّن إلّا ملفّاتِ الموقع نفسِه. كانت قاعدةُ «الصور من الكاش أوّلاً»
+   تشمل صوراً من نطاقاتٍ أخرى — ومنها صورُ المستخدمين في Firebase Storage بروابط فيها
+   رموزُ وصولها — فتبقى في الجهاز بلا انتهاء. ورفعُ الرقم يمحو ما خُزّن منها. */
+const SW_VERSION = "mirath-v8";
 const SHELL_CACHE = SW_VERSION + "-shell";
 const QURAN_CACHE = SW_VERSION + "-quran";
 
@@ -48,6 +51,7 @@ const SHELL = [
      أُخرجت من التخزين فلا تُنزَّل مع كلّ تنصيب (٤٢٩). الملفّاتُ باقيةٌ لم تُحذف. */
 
   /* الأصول: ٣٦٠ كيلو كانت تُحمَّل مع كلّ فتحة */
+  "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png",
   /* hijri.js و update.js و logo-mark.png و favicon.png كانت هنا ولا وجودَ
      لها في المشروع — تُطلب في كلّ تنصيبٍ فتسقط. أُخرجت. */
   "/logo.svg", "/logo-mark.svg", "/icons/apple-touch-icon.png"
@@ -101,6 +105,18 @@ self.addEventListener("fetch", e => {
 
   const url = req.url;
   if (skip(url)) return;
+
+  /* (PWA) ملفّاتُ الموقع نفسِه وحدَها: ما يأتي من نطاقٍ آخر (Firebase · Storage · الخطوط ·
+     واجهاتُ الشبكة) يمرّ إلى المتصفّح كما هو ولا يُخزَّن — ففيه بياناتُ المستخدمين وروابطُ
+     برموز وصول. ومساراتُ Firebase المحجوزة (/__/: صفحةُ الدخول وإعداداتُ التهيئة) كذلك.
+     وما يُخزَّن هنا ملفّاتٌ ثابتة (صفحاتٌ وقوالبُ وسكربتات) لا بياناتٍ فيها: البياناتُ في
+     Firestore ولها تخزينُها المحمي بحساب صاحبها. */
+  let _u;
+  try { _u = new URL(url); } catch (err) { return; }
+  if (_u.origin !== self.location.origin) return;
+  if (_u.pathname.indexOf("/__/") === 0) return;
+  /* طلبٌ يحمل ترويسةَ تفويضٍ أو ملفّاتٌ تُطلب بسياقٍ خاصّ لا يُخزَّن */
+  if (req.headers && req.headers.get("Authorization")) return;
 
   /* الصور والأصول: الكاش أوّلاً — لا تتغيّر إلا بتبديل اسمها */
   if (/\.(png|jpe?g|svg|ico|webp|woff2?)($|\?)/i.test(url) || url.includes("/quran/")) {
