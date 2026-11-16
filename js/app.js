@@ -51254,7 +51254,35 @@ function sbTermCard() {
       st ? `<small>${esc(st)}${viewReadOnly() ? " · للقراءة" : ""}</small>` : ""}</div>
     <div class="sb-term-n">${n(nS, "طالب")}${n(nT, "معلّم")}${n(nC, "حلقة")}</div>`;
 }
+/* =========================================================================
+   (٧١٦) «الشاشاتُ تظهر وتختفي ٣ أو ٤ ثوانٍ عند الفتح»
+   -------------------------------------------------------------------------
+   كانت الصفحةُ تُرسم فورَ الإقلاع «ببياناتٍ فارغة إن لزم»، ثمّ تُعاد حين
+   تصل البيانات: فيرى المستخدمُ «لا يوجد طالب مرتبط بحسابك» و«لا توجد بيانات»
+   وأصفاراً في اللوحة، ثمّ تُستبدل بالمحتوى الحقيقيّ بعد ثوانٍ — وكذلك مخزنُ
+   الجهاز الناقص يُرسم ثمّ يُستبدل. فصار: لا يُرسم محتوى الصفحة حتى تكتمل
+   البياناتُ (من مخزنٍ كامل أو من الخادم)، وتظهر مكانَه بطاقةُ تحميلٍ ثابتة.
+   والقائمةُ والشريط العلويّ يظهران فوراً كما كانا. ومهلةُ أمانٍ ٢٠ ثانية.
+   ========================================================================= */
+function zatLoadingPaint() {
+  const el = document.getElementById("pageContent");
+  if (!el || el.querySelector(".zat-loading")) return;
+  el.innerHTML = `<div class="zat-loading" role="status" aria-live="polite">
+    <div class="spinner"></div><div>جارٍ تحميل البيانات…</div></div>`;
+}
+window.zatWaitStart = function () {
+  window.__ZAT_WAIT = true;
+  clearTimeout(window.__ZAT_WAIT_T);
+  window.__ZAT_WAIT_T = setTimeout(function () {
+    if (window.__ZAT_WAIT) { window.__ZAT_WAIT = false; try { mount(); } catch (e) {} }
+  }, 20000);
+};
+window.zatWaitEnd = function () {
+  window.__ZAT_WAIT = false;
+  clearTimeout(window.__ZAT_WAIT_T);
+};
 function mount() {
+  if (window.__ZAT_WAIT) { zatLoadingPaint(); return; }
   try { sbTermCard(); } catch (e) {}
   /* (٦٧٧) مستوى الطالب في كلّ الشاشات من خطته — في الذاكرة وحدها */
   try { if (typeof stuLevelAlign === "function") stuLevelAlign(); } catch (e) {}
@@ -61505,8 +61533,18 @@ async function loadDataFast(onData) {
 
   try {
     await loadAllData("cache");
-    if (!dataIsEmpty()) {
+    /* (٧١٦) المخزنُ يُرسم إن كان كاملاً وحدَه: فيه من المجموعات غيرِ الفارغة ما كان في آخر
+       تنزيلٍ من الخادم. والناقصُ كان يُرسم ثمّ يُستبدل بعد ثوانٍ — فتظهر الشاشةُ وتختفي */
+    let _complete = false;
+    try {
+      const _u = String(((STATE && STATE.user) || {}).uid || "");
+      const _n = _u ? Number(localStorage.getItem("zat.srvN." + _u) || 0) : 0;
+      const _has = COLLECTIONS.filter(c => Array.isArray(DB[c]) && DB[c].length).length;
+      _complete = _n > 0 && _has >= _n;
+    } catch (e) { _complete = false; }
+    if (!dataIsEmpty() && _complete) {
       painted = true;
+      if (typeof zatWaitEnd === "function") zatWaitEnd();
       if (onData) { try { onData(true); } catch (e) { console.warn(e); } }
     }
   } catch (err) {
@@ -61624,6 +61662,7 @@ async function loadDataFast(onData) {
     }
   } catch (e) { console.warn("pubMosqueIndex:", e); }
 
+  if (typeof zatWaitEnd === "function") zatWaitEnd();
   if (onData) { try { onData(false); } catch (e) { console.warn(e); } }
   return painted;
 }

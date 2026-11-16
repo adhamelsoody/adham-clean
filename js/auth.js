@@ -788,7 +788,9 @@ window.SHELL_MODE = true;
     if (typeof renderComplexSelect === "function") safe(renderComplexSelect);
     buildSidebarNav();                 // القائمة تظهر فوراً
     if (typeof updateConnBadge === "function") updateConnBadge();
-    renderPage();                      // المحتوى يظهر فوراً (ببيانات فارغة إن لزم)
+    /* (٧١٦) لا يُرسم المحتوى ببياناتٍ فارغةٍ ثمّ يُستبدل: بطاقةُ تحميلٍ حتى تكتمل البيانات */
+    if (typeof zatWaitStart === "function" && typeof loadDataFast === "function") zatWaitStart();
+    renderPage();
     wireChrome();
     killVeil();                        // تأكيد عدم وجود طبقة حاجبة
     loadData(false);                   // ثم نجلب البيانات ونحدّث

@@ -14496,3 +14496,6 @@ html[data-theme="dark"] .pr-pro .pr-note { background: var(--surface-2); border-
 .tm-top .tm-arc-btn.on{background:#14a3a8;border-color:#14a3a8;color:#fff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tm-top .tm-arc-btn:not(.on){color:#cfe3e4;border-color:#3b5556}}
 :root[data-theme="dark"] .tm-top .tm-arc-btn:not(.on){color:#cfe3e4;border-color:#3b5556}
+
+/* (٧١٦) بطاقةُ التحميل مكانَ محتوى الصفحة حتى تكتمل البيانات — بدل رسمٍ فارغٍ يُستبدل بعد ثوانٍ */
+.zat-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:50vh;color:var(--muted,#667);font-size:14px}
