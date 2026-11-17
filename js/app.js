@@ -2655,7 +2655,9 @@ function adminDashboard() {
   return `<div class="page">
     ${pageHead("لوحة التحكم", isRange ? "إحصاءات النظام في " + VR.label
       : today === todayISO() ? "إحصاءات النظام العامة"
-      : "إحصاءات النظام في " + (typeof hijriOf === "function" ? hijriOf(today) : today), "")}
+      : "إحصاءات النظام في " + (typeof hijriOf === "function" ? hijriOf(today) : today),
+      /* (٧١٩) لمدير النظام وحدَه: مسحُ البيانات كلِّها ويبقى هو */
+      isTopAdmin() ? `<button class="btn btn-danger btn-sm" data-action="wipe-all">${ic("x", 15)} حذف جميع البيانات</button>` : "")}
     ${dataBanner()}
     ${counts}
     <div style="height:18px"></div>
@@ -60609,6 +60611,57 @@ document.addEventListener("click", (e) => {
       break;
     }
 
+    /* (٧١٩) «حذف جميع البيانات» من لوحة التحكم: عبارةٌ تُكتب ثمّ تأكيدٌ بالأعداد ثمّ الحذف */
+    case "wipe-all": {
+      if (!isTopAdmin()) { showToast("حذفُ جميع البيانات لمدير النظام وحدَه", "warn"); break; }
+      openModal("حذف جميع البيانات", "الخطوة ١ من ٢ — يبقى حسابُك وحسابات مديري النظام والإعدادات العامة",
+        `${noteCard("سيُحذف نهائياً: المجمعات والمساجد والحلقات والطلاب والمعلمون والفترات والبرامج والخطط والواجبات والتسميع والحضور والسجلات، وكلُّ الحسابات عدا مديري النظام. <strong>لا يمكن التراجع.</strong>")}
+         <div class="field full" style="margin-top:12px"><label for="wipe_phrase">اكتب: <strong>${WIPE_PHRASE}</strong></label>
+           <input id="wipe_phrase" autocomplete="off" placeholder="${WIPE_PHRASE}"></div>`,
+        `<button class="btn btn-danger" data-action="wipe-confirm">${ic("x", 16)} متابعة</button>
+         <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+      break;
+    }
+    case "wipe-confirm": {
+      if (!isTopAdmin()) { closeModal(); break; }
+      if (String(val("#wipe_phrase", "") || "").trim() !== WIPE_PHRASE) { showToast("اكتب العبارة كما هي للمتابعة", "warn"); break; }
+      const me = String(((STATE && STATE.user) || {}).uid || "");
+      const nRec = COLLECTIONS.filter(c => WIPE_SKIP.indexOf(c) === -1)
+        .reduce((n, c) => n + (Array.isArray(DB[c]) ? DB[c].length : 0), 0);
+      const nUsr = (Array.isArray(DB.users) ? DB.users : []).filter(u => String(u.id) !== me && ["admin", "owner"].indexOf(String(u.role || "")) === -1).length;
+      closeModal();
+      openModal("تأكيد أخير", "الخطوة ٢ من ٢",
+        noteCard("سيُحذف نحو <strong>" + toArabicDigits(nRec) + "</strong> سجلاً و<strong>" + toArabicDigits(nUsr) +
+                 "</strong> حساباً نهائياً. يبقى حسابُك ومديرو النظام والإعدادات العامة. هل أنت متأكد؟"),
+        `<button class="btn btn-danger" data-action="wipe-final">${ic("x", 16)} نعم، احذف نهائياً</button>
+         <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+      break;
+    }
+    case "wipe-final": {
+      if (!isTopAdmin()) { closeModal(); break; }
+      closeModal();
+      openModal("جارٍ حذف البيانات…", "لا تغلق الصفحة",
+        `<div id="wipe_step" class="muted" style="padding:10px 0">يبدأ الحذف…</div>`, "");
+      wipeAllExceptAdmin(s => { const el = document.getElementById("wipe_step"); if (el) el.textContent = s; }).then(res => {
+        STATE.planId = null; STATE.complexId = null;
+        closeModal();
+        renderComplexSelect(); renderNav(); updateConnBadge(); mount();
+        const notes = [];
+        notes.push("حُذف <strong>" + toArabicDigits(res.total) + "</strong> سجلاً، منها " + toArabicDigits(res.usersDeleted) + " حساباً.");
+        notes.push("حسابات دخول حُذفت: " + toArabicDigits(res.authDeleted) +
+          (res.authSkipped ? " — وبقي " + toArabicDigits(res.authSkipped) + " حساب دخولٍ بلا ملفّ (لا يدخل النظام): " + esc(res.authNote) : ""));
+        notes.push("بقي: " + esc(res.usersKept.join("، ")) + "، والإعدادات العامة، وسجلّ التدقيق (قواعد الحماية تمنع حذفه).");
+        if (res.fromMemory.length) notes.push("⚠ تعذّرت القراءة من الخادم لـ: " + esc(res.fromMemory.join("، ")) + " — حُذف ما كان محمّلاً في الصفحة، فقد يبقى منها شيء. أعد الحذف بعد عودة القراءة.");
+        if (res.failed.length) notes.push("⚠ تعذّر: " + esc(res.failed.join(" ؛ ")));
+        openModal("انتهى الحذف", res.failed.length || res.fromMemory.length ? "مع ملاحظات" : "تمّ بنجاح",
+          noteCard(notes.join("<br>")), `<button class="btn btn-primary" data-action="close-modal">حسناً</button>`);
+      }).catch(err => {
+        closeModal(); console.warn(err);
+        showToast("تعذّر حذف البيانات: " + ((err && err.message) || ""), "warn");
+      });
+      break;
+    }
+
     /* ---- Save handlers ---- */
     case "save-mosque": {
       const name = val("#m_name");
@@ -61677,6 +61730,97 @@ async function clearAllData() {
   }
   COLLECTIONS.forEach(c => { if (CLEAR_KEEP.indexOf(c) === -1) DB[c] = []; });
   PLAN_EXTRA = {};
+}
+
+/* =========================================================================
+   (٧١٩) «حذف جميع البيانات» من لوحة التحكم — ويبقى مديرُ النظام
+   -------------------------------------------------------------------------
+   طلبُ صاحب المشروع: زرٌّ في اللوحة يمسح البياناتِ التجريبيةَ كلَّها لتُدخَل
+   الحقيقيةُ بعدها، دون أن يُمسّ مديرُ النظام. يختلف عن clearAllData في:
+   • users: يُحذف كلُّ حسابٍ إلا المديرَ الداخل ومن دورُه admin/owner — وحسابُ
+     الدخول معه عبر الدالّة السحابية deleteUserFully إن كانت منشورة.
+   • pwVault و idIndex: تُحذف مستنداتُ المحذوفين وأرقامُ هويّات الطلاب.
+   • publicIndex/mosques يُفرَّغ، فلا تعرض صفحةُ التسجيل مساجدَ محذوفة.
+   • المعرّفاتُ من الخادم إن أمكنت قراءتُه، وإلا مما في الذاكرة: الحذفُ كتابةٌ
+     لا قراءة، فيعمل ولو امتلأ حدُّ القراءة اليوميّ — ويُبلَّغ أنّه قد يكون ناقصاً.
+   لا يُمسّ: settings (إعدادات النظام) · auditLog (القواعد تمنع حذفه: allow delete: if false). */
+const WIPE_PHRASE = "احذف جميع البيانات";
+const WIPE_SKIP = ["users", "auditLog"];
+async function wipeAllExceptAdmin(onStep) {
+  if (!isTopAdmin()) throw new Error("wipeAllExceptAdmin: لمدير النظام وحدَه");
+  const db = FDB();
+  if (!db) throw new Error("لا اتصال بقاعدة البيانات");
+  const me = String(((STATE && STATE.user) || {}).uid || "");
+  if (!me) throw new Error("تعذّر تحديد حساب المدير الداخل");
+  const step = s => { try { if (onStep) onStep(s); } catch (e) {} };
+  const res = { deleted: {}, fromMemory: [], failed: [], usersDeleted: 0, usersKept: [], authDeleted: 0, authSkipped: 0, authNote: "" };
+
+  /* معرّفاتُ المجموعة: الخادمُ أوّلاً، وإن رُفضت القراءةُ فما في الذاكرة */
+  const idsOf = async c => {
+    try { const s = await db.collection(c).get({ source: "server" }); return s.docs.map(d => d.id); }
+    catch (e) { res.fromMemory.push(c); return (Array.isArray(DB[c]) ? DB[c] : []).map(x => x && x.id).filter(x => x != null).map(String); }
+  };
+  const delIds = async (c, ids) => {
+    let n = 0;
+    for (let i = 0; i < ids.length; i += 400) {
+      const b = db.batch();
+      ids.slice(i, i + 400).forEach(id => b.delete(db.collection(c).doc(String(id))));
+      try { await b.commit(); n += Math.min(400, ids.length - i); }
+      catch (e) { res.failed.push(c + ": " + (e.code || e.message)); break; }
+    }
+    return n;
+  };
+
+  /* ١) أرقامُ الهويّات قبل أن يُحذف الطلاب: idIndex لا يُسرد، فمفاتيحُه تُحسب من الهويّات */
+  const idNos = (Array.isArray(DB.students) ? DB.students : []).map(s => s && idIdxNorm(s.idNo)).filter(Boolean);
+
+  /* ٢) المجموعات */
+  const colls = COLLECTIONS.filter(c => WIPE_SKIP.indexOf(c) === -1);
+  for (let k = 0; k < colls.length; k++) {
+    const c = colls[k];
+    step("حذف " + c + " (" + toArabicDigits(k + 1) + " من " + toArabicDigits(colls.length) + ")");
+    const ids = await idsOf(c);
+    res.deleted[c] = ids.length ? await delIds(c, ids) : 0;
+  }
+
+  /* ٣) فهرسُ الهويّات */
+  if (idNos.length && window.crypto && crypto.subtle) {
+    step("حذف فهرس الهويّات");
+    const keys = await Promise.all([...new Set(idNos)].map(idIdxKey));
+    res.deleted.idIndex = await delIds("idIndex", keys);
+  }
+
+  /* ٤) فهرسُ المساجد العامّ لصفحة التسجيل */
+  try { await db.collection("publicIndex").doc("mosques").set({ id: "mosques", items: [], ts: Date.now() }); res.deleted.publicIndex = "فُرّغ"; }
+  catch (e) { res.failed.push("publicIndex: " + (e.code || e.message)); }
+
+  /* ٥) الحسابات: يبقى المديرُ الداخل وكلُّ admin/owner */
+  step("حذف الحسابات");
+  let users = [];
+  try { const s = await db.collection("users").get({ source: "server" }); users = s.docs.map(d => Object.assign({ id: d.id }, d.data())); }
+  catch (e) { res.fromMemory.push("users"); users = (Array.isArray(DB.users) ? DB.users : []).slice(); }
+  const keep = u => String(u.id) === me || ["admin", "owner"].indexOf(String(u.role || "")) > -1;
+  users.filter(keep).forEach(u => res.usersKept.push((u.name || u.email || u.id) + " (" + (u.role || "") + ")"));
+  const gone = users.filter(u => !keep(u)).map(u => String(u.id)).filter(id => id && id !== me);
+  let fnOk = true;
+  for (const uid of gone) {
+    if (fnOk) {
+      try { await spCallFn("deleteUserFully", { uid: uid }); res.authDeleted++; continue; }
+      catch (e) { fnOk = false; res.authNote = (e && e.message) || "تعذّر استدعاء الدالّة"; }
+    }
+    res.authSkipped++;
+  }
+  /* ملفّاتُ من لم تحذفه الدالّة، وخزنةُ كلمات مرور الجميع — بالمعرّف، لا سردَ لها */
+  res.usersDeleted = await delIds("users", gone);
+  res.deleted.pwVault = await delIds("pwVault", gone);
+
+  /* ٦) الذاكرةُ والمخزنُ المحلّيّ: لا يُرسم بعد الآن ما حُذف */
+  colls.forEach(c => { DB[c] = []; });
+  DB.users = (Array.isArray(DB.users) ? DB.users : []).filter(keep);
+  PLAN_EXTRA = {};
+  try { localStorage.removeItem("zat.srvN." + me); localStorage.removeItem("zat.srvAt." + me); } catch (e) {}
+  res.total = Object.values(res.deleted).filter(v => typeof v === "number").reduce((a, b) => a + b, 0) + res.usersDeleted;
+  return res;
 }
 
 /* فشل الحفظ كان صامتاً (console.warn فقط) فيرى المستخدم «تم الحفظ» ولو لم يُحفظ. */
