@@ -2210,7 +2210,7 @@ function cxdMsgRec(s, title, text) {
     id: "m" + Date.now() + Math.floor(Math.random() * 100000),
     title, text, ts: Date.now(),
     toId: String(s.id), toUid: String(s.uid || s.id || ""),
-    toEmail: String(s.email || "").toLowerCase(), toName: s.name || "",
+    toEmail: tchatMail("student", s.id) || String(s.email || "").toLowerCase(), toName: s.name || "",
     fromId: String(u.uid || u.id || ""), fromEmail: String(u.email || "").toLowerCase(),
     fromName: u.name || "", read: false, type: "info"
   };
@@ -5281,7 +5281,7 @@ window.ptSend = function (kind) {
   /* (٥٥٣) «تم الإرسال» بعد قبول الخادم — وما رُفض لا يبقى في الشاشة، وتبقى النافذةُ بنصّها */
   const items = people.map(u => {
     const rec = { id: Date.now() + "-" + u.id, title, text, ts: Date.now(),
-                  toEmail: (u.email || "").toLowerCase(), toId: u.id, read: false,
+                  toEmail: loginMailOf(u), toId: u.id, read: false,
                   type: kind === "msg" ? "info" : "warn" };
     DB[coll].push(rec);
     return [rec, () => { const i = DB[coll].indexOf(rec); if (i > -1) DB[coll].splice(i, 1); }];
@@ -6190,7 +6190,10 @@ async function createAuthUser(opts) {
 
   const username   = String(opts.username || "").replace(/[^0-9]/g, "");
   const realEmail  = String(opts.email || "").trim();
-  const loginEmail = realEmail || (username ? username + "@mirath.id" : "");
+  /* (٧٢١) «رقمُ الهوية اسمُ المستخدم الأساسيّ وليس البريد — للكلّ»: حسابُ الدخول برقم
+     الهوية متى وُجد ({رقم}@mirath.id)، والبريدُ الحقيقيّ يبقى في الملفّ بياناتِ تواصل.
+     والبريدُ وحدَه حين لا رقمَ هويةٍ أصلاً. وقاعدةُ الملفّ الذاتيّ تعرف هذا الشكل (firestore.rules) */
+  const loginEmail = username ? username + "@mirath.id" : realEmail;
   if (!loginEmail) throw new Error("يلزم بريد إلكتروني أو رقم هوية");
 
   const password = opts.password || randomPassword();
@@ -6208,7 +6211,8 @@ async function createAuthUser(opts) {
     const uid = cred.user.uid;
 
     let resetSent = false;
-    if (realEmail) {
+    /* رابطُ تعيين كلمة المرور يُرسل إلى بريد حساب الدخول — فلا يُرسل إلا إن كان هو البريدَ الحقيقيّ */
+    if (realEmail && loginEmail === realEmail) {
       /* الإرسال من التطبيق الأساسي — عملية على مستوى المشروع لا الجلسة */
       try { await firebase.auth().sendPasswordResetEmail(realEmail); resetSent = true; }
       catch (e) { console.warn("sendPasswordResetEmail:", e); }
@@ -6217,7 +6221,7 @@ async function createAuthUser(opts) {
        (تأخير · مجلد مهملات · بريد خاطئ) بقي الحساب بلا أي طريقة دخول.
        تُعاد الآن دائماً كخطة بديلة تُعرض للمدير مرة واحدة. */
     await pwVaultPut(uid, password);   /* (٦٩٦) */
-    return { uid, loginEmail, resetSent, tempPassword: password };
+    return { uid, loginEmail, username, resetSent, tempPassword: password };
   } finally {
     try { await secondary.auth().signOut(); } catch (e) {}
     try { await secondary.delete(); } catch (e) {}
@@ -6227,8 +6231,8 @@ async function createAuthUser(opts) {
 /* تُعرض كلمة المرور المبدئية مرة واحدة فقط — لا تُخزَّن ولا تُسجَّل */
 function showCredentials(res, name) {
   const creds = `<div class="form-grid" style="margin-top:12px">
-        <div class="field"><label>بريد الدخول</label>
-          <input dir="ltr" readonly value="${esc(res.loginEmail)}" onclick="this.select()"></div>
+        <div class="field"><label>${res.username && /@mirath\.id$/i.test(String(res.loginEmail || "")) ? "اسم المستخدم (رقم الهوية)" : "بريد الدخول"}</label>
+          <input dir="ltr" readonly value="${esc(res.username && /@mirath\.id$/i.test(String(res.loginEmail || "")) ? res.username : res.loginEmail)}" onclick="this.select()"></div>
         <div class="field"><label>كلمة المرور المبدئية</label>
           <input dir="ltr" readonly value="${esc(res.tempPassword || "—")}" onclick="this.select()"></div>
       </div>`;
@@ -36531,11 +36535,24 @@ function tchatList() {
    • للمعلّم: لا شيء (kind !== "student") فيُكتب toEmail من t.email الفارغ في سجلّه —
      «لا أستطيع أن أراسله»: الرسالةُ تُحفظ ولا يقرؤها المعلّمُ أبداً.
    • للطالب: email || username — وحسابُ رقم الهوية بريدُه فارغ واسمُه أرقامٌ لا بريد. */
+/* (٧٢١) بريدُ جلسة الحساب كما يدخل به: loginEmail المحفوظ عند الإنشاء (أو بعد الترحيل إلى
+   رقم الهوية)، ثمّ البريدُ للحسابات القديمة، ثمّ {رقم الهوية}@mirath.id. وقاعدةُ site_messages
+   لا تُقرئ غيرَ الإدارة إلا ما toEmail فيه هذا البريد */
+function loginMailOf(u) {
+  if (!u) return "";
+  const un = String(u.username || "").replace(/[^0-9]/g, "");
+  return String(u.loginEmail || u.email || (un ? un + "@mirath.id" : "")).toLowerCase();
+}
+/* بريدُ الدخول لمعرّف حسابٍ أو سجلّ — وإلا البريدُ المعطى كما كان */
+function loginMailById(id, fallback) {
+  const us = Array.isArray(DB.users) ? DB.users : [];
+  const u = id ? us.find(x => x && (String(x.uid || "") === String(id) || String(x.id) === String(id))) : null;
+  return loginMailOf(u) || String(fallback || "").toLowerCase();
+}
 function tchatMail(kind, id) {
   try {
     const users = cur("users") || [];
-    const mailOf = u => String((u && (u.loginEmail || u.email ||
-      (String(u.username || "").indexOf("@") > 0 ? u.username : ""))) || "").toLowerCase();
+    const mailOf = loginMailOf;
     if (kind === "teacher") {
       const t = (cur("teachers") || []).find(x => String(x.id) === String(id));
       if (!t) return "";
@@ -63897,7 +63914,8 @@ function msgContacts() {
     const k = String(id || mail || name);
     if (!k || seen.has(k)) return;
     seen.add(k);
-    out.push({ id: String(id || ""), name: name || "—", sub: sub || "", email: String(mail || "").toLowerCase() });
+    /* (٧٢١) بريدُ دخول الحساب لا بريدُ التواصل — وإلا لا يقرأ المستلِمُ الرسالة */
+    out.push({ id: String(id || ""), name: name || "—", sub: sub || "", email: loginMailById(id, mail) });
   };
 
   if (role === "student" || role === "parent") {

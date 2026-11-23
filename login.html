@@ -36,7 +36,7 @@
       content: ""; position: fixed; inset: 0; z-index: 0;
       background-color: #01282e;
       /* (٦٩٨) صورةُ الصفحة الترحيبية نفسُها خلفيةً لصفحة الدخول */
-      background-image: url("welcome-bg.webp?v=20261123-0610");
+      background-image: url("welcome-bg.webp?v=20261123-0635");
       background-size: cover;
       background-position: center center;
       background-repeat: no-repeat;
@@ -102,7 +102,7 @@
     .foot { margin-top: 14px; font-size: 11px; color: #8e9aa2; }
 
     @media (max-width: 900px) {
-      body::before { background-image: url("welcome-bg-sm.webp?v=20261123-0610"); background-position: 32% center; }
+      body::before { background-image: url("welcome-bg-sm.webp?v=20261123-0635"); background-position: 32% center; }
       body { justify-content: center; padding: 20px; }
       body::after {
         background:
@@ -145,8 +145,9 @@
     <p class="sub">نظام إدارة الحلقات القرآنية — تسجيل الدخول</p>
     <div class="err" id="loginErr"></div>
     <div class="field">
-      <label for="email">رقم الهوية / البريد</label>
-      <input type="text" id="email" required dir="ltr" placeholder="رقم الهوية أو البريد الإلكتروني"
+      <!-- (٧٢١) رقمُ الهوية اسمُ المستخدم الأساسيّ. والبريدُ ما زال يُقبل لحسابٍ قديمٍ لم يُرحَّل بعد -->
+      <label for="email">رقم الهوية</label>
+      <input type="text" id="email" required dir="ltr" placeholder="رقم الهوية"
              autocomplete="username" inputmode="text">
     </div>
     <div class="field">
@@ -177,7 +178,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261123-0610"></script>
+  <script src="js/firebase-config.js?v=20261123-0635"></script>
   <script>
   (function () {
     "use strict";
