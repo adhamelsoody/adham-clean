@@ -6183,6 +6183,10 @@ window.pwRowCopy = function (btn) {
   catch (e) { showToast("انسخها يدوياً", "info"); }
 };
 
+/* (٧٢٢) «كلمةُ المرور لأيّ حسابٍ جديد من ١ إلى ٨»: المبدئيةُ ثابتةٌ 12345678 لكلّ حسابٍ تُنشئه
+   الإدارة (معلّماً أو طالباً أو غيرَهما) — تُعرض في شاشة بيانات الدخول، ويغيّرها صاحبُها بعد دخوله.
+   وما كُتب صراحةً (opts.password) يغلب. والتسجيلُ الذاتيّ يختار كلمتَه بنفسه كما كان. */
+const DEFAULT_NEW_PASSWORD = "12345678";
 async function createAuthUser(opts) {
   opts = opts || {};
   if (typeof firebase === "undefined" || !firebase.initializeApp)
@@ -6196,7 +6200,7 @@ async function createAuthUser(opts) {
   const loginEmail = username ? username + "@mirath.id" : realEmail;
   if (!loginEmail) throw new Error("يلزم بريد إلكتروني أو رقم هوية");
 
-  const password = opts.password || randomPassword();
+  const password = opts.password || DEFAULT_NEW_PASSWORD;
   const cfg = firebase.app().options;
 
   let secondary = firebase.apps.find(a => a.name === AUTH_HELPER_APP);
@@ -6294,7 +6298,53 @@ window.stuCreateLogin = async function (sid, quiet) {
   st.uid = res.uid;
   persistSet("students", st);
   mount();
-  showCredentials(Object.assign({}, res, { loginEmail: idNo + " (رقم الهوية)" }), st.name);
+  showCredentials(res, st.name);
+  return true;
+};
+
+/* =========================================================================
+   (٧٢٢) حسابُ دخول المعلّم مع إضافته — «يُفعَّل مباشرةً»
+   -------------------------------------------------------------------------
+   إضافةُ المعلّم من صفحة المعلّمين كانت تكتب سجلَّه وحده بلا حساب دخول، فلا يدخل
+   حتى يُنشأ له حسابٌ من «المستخدمون والحسابات». صار الحسابُ يُنشأ معه كالطالب
+   (stuCreateLogin): برقم هويته، مفعَّلاً، مربوطاً بسجلّه (uid) وبمسجده — ولمن
+   يملك منحَ دور المعلّم (canGrantRole) وحده، وقاعدةُ الخادم تحرسه كذلك.
+   ========================================================================= */
+window.tchCreateLogin = async function (tid, quiet) {
+  const t = (DB.teachers || []).find(x => String(x.id) === String(tid));
+  if (!t) { showToast("المعلّم غير موجود", "warn"); return false; }
+  if (!canGrantRole("teacher")) { if (!quiet) showToast("إنشاءُ حساب دخول المعلّم للإدارة", "warn"); return false; }
+  if (t.uid && (DB.users || []).some(u => String(u.uid || u.id) === String(t.uid))) {
+    if (!quiet) showToast("لهذا المعلّم حسابُ دخولٍ بالفعل", "info"); return false;
+  }
+  const idNo = toLatinDigitsSafe(String(t.idNo || "")).replace(/[^0-9]/g, "");
+  if (!idNo) { showToast("أدخل رقم هوية المعلّم — به يدخل", "warn"); return false; }
+  if ((DB.users || []).some(x => String(x.username || "") === idNo)) {
+    showToast("رقم الهوية " + idNo + " مسجَّلٌ لحسابٍ آخر — راجع «المستخدمون والحسابات»", "warn"); return false;
+  }
+  let res;
+  try { res = await createAuthUser({ username: idNo }); }
+  catch (err) { console.warn("tchCreateLogin:", err); showToast(authErrMsg(err), "warn"); return false; }
+  const mq = t.mosqueId ? String(t.mosqueId) : "", cx = t.complexId ? String(t.complexId) : "";
+  const mail = String(t.username || "").indexOf("@") > 0 ? String(t.username) : "";
+  const u = { id: res.uid, uid: res.uid, loginEmail: res.loginEmail, username: idNo, email: mail,
+    name: t.name || "", role: "teacher", active: true, pending: false,
+    phone: String(t.phone || "").replace(/[^0-9]/g, ""), gender: t.gender || "ذكر",
+    mosqueId: mq, complexId: cx, mosqueIds: mq ? [mq] : [], complexIds: cx ? [cx] : [],
+    scopeIds: [].concat(mq ? ["mosque:" + mq] : [], cx ? ["complex:" + cx] : []),
+    createdByName: ((STATE && STATE.user) || {}).name || "الإدارة", createdAt: Date.now() };
+  if (!Array.isArray(DB.users)) DB.users = [];
+  DB.users.push(u);
+  const ok = await Promise.resolve(persistSet("users", u));
+  if (ok === false) {
+    const i = DB.users.indexOf(u); if (i > -1) DB.users.splice(i, 1);
+    showToast("أُنشئ حساب الدخول ورفض الخادمُ حفظَ ملفّه — يحذفه مديرُ النظام من Firebase Console ← Authentication (" + (res.loginEmail || "") + ")", "warn");
+    return false;
+  }
+  t.uid = res.uid;
+  persistSet("teachers", t);
+  mount();
+  showCredentials(res, t.name);
   return true;
 };
 
@@ -6792,7 +6842,9 @@ window.userSave = function () {
   }
   const data = {
     name, username: uid, email,
-    loginEmail: email || (uid + "@mirath.id"),   /* الدخول برقم الهوية */
+    /* (٧٢٢) الدخولُ برقم الهوية: الحسابُ الجديد يُنشأ بـ {رقم}@mirath.id (createAuthUser) — فلا
+       يُكتب البريدُ هنا بريدَ دخول. والتعديلُ لا يمسّ بريدَ الدخول المحفوظ (القاعدة تمنع تغييره) */
+    ...(u0 ? (u0.loginEmail ? { loginEmail: u0.loginEmail } : {}) : { loginEmail: uid + "@mirath.id" }),
     phone: (val("#usPhone") || "").replace(/[^0-9]/g, ""), nationality: val("#usNat") || "المملكة العربية السعودية",
     gender: val("#usGender") || "ذكر", role: val("#usRole") || "mosqueManager",
 
@@ -60863,6 +60915,12 @@ document.addEventListener("click", (e) => {
       const gmailUser = val("#t_user");
       if (!gmailUser) { showToast("البريد الإلكتروني مطلوب", "warn"); break; }
       if (!STATE.complexId) { showToast("أضف مجمعاً أولاً من صفحة المجمعات", "warn"); break; }
+      /* (٧٢٢) به يدخل المعلّمُ — والحسابُ يُنشأ مع الإضافة */
+      const _tIdNo = toLatinDigitsSafe(val("#t_idno", "")).replace(/[^0-9]/g, "");
+      if (canGrantRole("teacher") && _tIdNo.length !== 10) { showToast("رقم هوية المعلّم مطلوب (10 أرقام) — به يدخل", "warn"); break; }
+      if (_tIdNo && (DB.users || []).some(x => String(x.username || "") === _tIdNo)) {
+        showToast("رقم الهوية " + _tIdNo + " مسجَّلٌ لحسابٍ آخر", "warn"); break;
+      }
       const email = gmailUser + "@gmail.com";
       const tFac    = facTwoValue("t_cx", "t_mosque");
       /* فُتح النموذجُ من مجمّع: المسجدُ لازمٌ وإلّا عُلّق المعلّمُ بلا موضع */
@@ -60879,7 +60937,7 @@ document.addEventListener("click", (e) => {
         status: val("#t_status", "نشط"),
         staffRole: val("#t_staffrole", "teacher"),
         qual: val("#t_qual", ""), spec: val("#t_spec", ""),
-        startDate: val("#t_start", ""), idNo: val("#t_idno", ""),
+        startDate: val("#t_start", ""), idNo: _tIdNo || val("#t_idno", ""),
         active: val("#t_status", "نشط") === "نشط" };
 
       /* الأجر في حقله وحده — المسيّر يقرؤه منه */
@@ -60887,7 +60945,11 @@ document.addEventListener("click", (e) => {
       /* الحلقةُ من جهتها أيضاً، ولا تُنتزع من معلّمها (٤٦٠) */
       const _tcC = o.circleId ? (DB.circles || []).find(x => String(x.id) === String(o.circleId)) : null;
       { const _cl = tCircleClash(_tcC, o); if (_cl) { showToast(_cl, "warn"); break; } }
-      DB.teachers.push(o); persistSet("teachers", o); photoReset("t_photo");
+      DB.teachers.push(o); photoReset("t_photo");
+      /* (٧٢٢) حسابُ الدخول بعد قبول الخادم سجلَّ المعلّم — مفعَّلاً مباشرةً */
+      Promise.resolve(persistSet("teachers", o)).then(ok => {
+        if (ok !== false && _tIdNo && canGrantRole("teacher")) window.tchCreateLogin(o.id, true);
+      });
       tCircleClaim(_tcC, o);
       window.__facTeacherNeedsMosque = false;
       closeModal(); renderNav(); mount(); showToast("تمت إضافة المعلم"); break;
