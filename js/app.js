@@ -36526,15 +36526,32 @@ function tchatList() {
 /* بريدُ المُراسَل: قاعدةُ Firestore تشترط toEmail نصّاً في الإنشاء، وكان
    الإرسالُ يكتب toId وحدَه فتردُّه القاعدة. يُلتمس من حساب الطالب، وإلا
    يُكتب نصّاً فارغاً فيمرّ الإنشاء ويبقى السجلُّ عند صاحبه. */
+/* (٧٢٠) بريدُ المستلِم كما يدخل به — فقاعدةُ site_messages لا تُقرئه إلا ما toEmail فيه بريدُ
+   جلسته. وبريدُ الجلسة هو loginEmail في ملفّه: حقيقيٌّ أو {رقم الهوية}@mirath.id. وكان:
+   • للمعلّم: لا شيء (kind !== "student") فيُكتب toEmail من t.email الفارغ في سجلّه —
+     «لا أستطيع أن أراسله»: الرسالةُ تُحفظ ولا يقرؤها المعلّمُ أبداً.
+   • للطالب: email || username — وحسابُ رقم الهوية بريدُه فارغ واسمُه أرقامٌ لا بريد. */
 function tchatMail(kind, id) {
   try {
+    const users = cur("users") || [];
+    const mailOf = u => String((u && (u.loginEmail || u.email ||
+      (String(u.username || "").indexOf("@") > 0 ? u.username : ""))) || "").toLowerCase();
+    if (kind === "teacher") {
+      const t = (cur("teachers") || []).find(x => String(x.id) === String(id));
+      if (!t) return "";
+      const un = String(t.username || "").toLowerCase();
+      const u = users.find(x => x && ((t.uid && String(x.uid || x.id) === String(t.uid)) ||
+        (un && (String(x.username || "").toLowerCase() === un || String(x.email || "").toLowerCase() === un ||
+                String(x.loginEmail || "").toLowerCase() === un))));
+      return mailOf(u) || (un.indexOf("@") > 0 ? un : String(t.email || "").toLowerCase());
+    }
     if (kind !== "student") return "";
     const st = (cur("students") || []).find(x => String(x.id) === String(id));
     if (!st) return "";
-    const u = (cur("users") || []).find(x => x &&
+    const u = users.find(x => x &&
       (String(x.uid || "") === String(st.uid || "") ||
        String(x.studentId || "") === String(st.id)));
-    return String((u && (u.email || u.username)) || st.email || "").toLowerCase();
+    return mailOf(u) || String((u && u.username) || st.email || "").toLowerCase();
   } catch (e) { return ""; }
 }
 
@@ -36989,6 +37006,10 @@ window.tchatSend = function (xtra) {
     fromUid: String(u.uid || u.id || ""),
     fromName: (t && t.name) || u.name || "—",
     fromRole: role0,
+    /* (٧٢٠) بريدُ المرسِل: به وحدَه يقرأ غيرُ الإدارة ما أرسله (readMine: fromEmail) —
+       وبدونه تختفي رسائلُ المعلّم من محادثته بعد التحديث كأنّها لم تُرسل.
+       والقاعدةُ تشترطه بريدَ الجلسة إن كُتب، وهو كذلك */
+    fromEmail: String(u.email || "").toLowerCase(),
     title: "محادثة", text: txt, ts: Date.now(), read: false
   }, (xtra && xtra.fields) || {});
   if (!Array.isArray(DB.site_messages)) DB.site_messages = [];
@@ -37010,7 +37031,7 @@ window.tchatSend = function (xtra) {
       id: "tc" + Date.now(),
       toTeacherId: String(TCHAT.id),
       toId: String((tt && (tt.uid || tt.id)) || TCHAT.id),
-      toEmail: String((tt && tt.email) || "").toLowerCase()
+      toEmail: tchatMail("teacher", TCHAT.id) || String((tt && tt.email) || "").toLowerCase()
     }, base);
     DB.site_messages.push(rec);
     try { persistSet("site_messages", rec); } catch (e) { console.warn("persistSet:", e); }
