@@ -5852,13 +5852,17 @@ function syncStudentRecord(u) {
   if (!u || u.role !== "student") return null;
   if (!Array.isArray(DB.students)) DB.students = [];
 
-  const key = x =>
-       (u.studentId && String(x.id) === String(u.studentId))
-    || (u.uid && String(x.uid || "") === String(u.uid))
-    || (u.email && String(x.email || "").toLowerCase() === String(u.email).toLowerCase())
-    || (u.name && String(x.name || "").trim() === String(u.name).trim());
-
-  let st = DB.students.find(key);
+  /* (٧٢٨) بالأولوية لا بأوّل تطابق: الطالبُ المربوطُ بمعرّفه لا يسبقه طالبٌ آخر
+     بالاسم نفسه، والاسمُ وحدَه لا يأخذ سجلّاً يملكه حسابٌ آخر */
+  const _tiers = [
+    x => u.studentId && String(x.id) === String(u.studentId),
+    x => u.uid && String(x.uid || "") === String(u.uid),
+    x => u.email && String(x.email || "").toLowerCase() === String(u.email).toLowerCase(),
+    x => u.name && String(x.name || "").trim() === String(u.name).trim() &&
+         (!x.uid || String(x.uid) === String(u.uid || ""))
+  ];
+  let st;
+  for (const f of _tiers) { st = DB.students.find(x => x && f(x)); if (st) break; }
 
   /* =====================================================================
      حسابٌ يشير إلى سجلّ طالبٍ غير موجود (٤٤٣)
@@ -5962,13 +5966,8 @@ function syncTeacherRecord(u) {
   const _rm = !!u.teacherRemovedAt;
   if (!Array.isArray(DB.teachers)) DB.teachers = [];
 
-  const key = x =>
-       (u.uid && String(x.uid || "") === String(u.uid))
-    || (u.username && String(x.username || "") === String(u.username))
-    || (u.email && String(x.username || "").toLowerCase() === String(u.email).toLowerCase())
-    || (u.name && String(x.name || "").trim() === String(u.name).trim());
-
-  let t = DB.teachers.find(key);
+  /* (٧٢٨) بالأولوية: سجلُّ معلّمٍ آخر بالاسم نفسه لا يسبق سجلَّ الحساب */
+  let t = teacherRecOf(u, DB.teachers);
   const mq = Array.isArray(DB.mosques) ? DB.mosques : [];
 
   /* =======================================================================
@@ -6397,11 +6396,7 @@ function userScopeIds(u) {
      محصوراً في مسجدٍ لا يعمل فيه فلا يرى حلقاته. والمملوءُ من سجلّه يسبق،
      وإن خلا سجلُّه عاد إلى الحقل المفرد كما كان. */
   if ((u.role || "") === "teacher") {
-    const mine = (Array.isArray(DB.teachers) ? DB.teachers : []).find(x => x &&
-         (u.uid && String(x.uid || "") === String(u.uid))
-      || (u.username && String(x.username || "") === String(u.username))
-      || (u.email && String(x.username || "").toLowerCase() === String(u.email).toLowerCase())
-      || (u.name && String(x.name || "").trim() === String(u.name).trim()));
+    const mine = teacherRecOf(u);   /* (٧٢٨) بالأولوية */
     if (mine && (mine.mosqueId || mine.complexId)) {
       const o = [];
       if (mine.mosqueId)  o.push(facKey("mosque",  mine.mosqueId));
@@ -6434,26 +6429,22 @@ function userScopeIds(u) {
   const mail = String(u.email || "").toLowerCase();
 
   if (role === "student" || role === "parent") {
-    students.forEach(st => {
-      const mine =
-           (u.studentId && String(st.id) === String(u.studentId))
-        || (Array.isArray(u.studentIds) && u.studentIds.map(String).indexOf(String(st.id)) > -1)
-        || (u.uid && String(st.uid || "") === String(u.uid))
-        || (mail && String(st.email || "").toLowerCase() === mail)
-        || (mail && String(st.guardianEmail || "").toLowerCase() === mail)
-        || (role === "parent"  && u.name && String(st.parent || "") === String(u.name))
-        || (role === "student" && u.name && String(st.name   || "") === String(u.name));
-      if (mine) push(st);
-    });
+    /* (٧٢٨) المطابقةُ بالاسم احتياطٌ لمن لا رابطَ له: لا تُضاف إلى روابطه فتمنحه
+       منشأةَ طالبٍ آخر يحمل الاسمَ نفسه، ولا تأخذ سجلَّ طالبٍ يملكه حسابٌ آخر */
+    const byId = st =>
+         (u.studentId && String(st.id) === String(u.studentId))
+      || (Array.isArray(u.studentIds) && u.studentIds.map(String).indexOf(String(st.id)) > -1)
+      || (u.uid && String(st.uid || "") === String(u.uid))
+      || (mail && String(st.email || "").toLowerCase() === mail)
+      || (mail && String(st.guardianEmail || "").toLowerCase() === mail);
+    const byName = st =>
+         (role === "parent"  && u.name && String(st.parent || "") === String(u.name))
+      || (role === "student" && u.name && String(st.name   || "") === String(u.name) &&
+          (!st.uid || String(st.uid) === String(u.uid || "")));
+    const ids = students.filter(st => st && byId(st));
+    (ids.length ? ids : students.filter(st => st && byName(st))).forEach(push);
   } else if (role === "teacher") {
-    teachers.forEach(t => {
-      const mine =
-           (u.uid && String(t.uid || "") === String(u.uid))
-        || (u.username && String(t.username || "") === String(u.username))
-        || (mail && String(t.username || "").toLowerCase() === mail)
-        || (u.name && String(t.name || "").trim() === String(u.name).trim());
-      if (mine) push(t);
-    });
+    teacherRecsOf(u, teachers).forEach(push);   /* (٧٢٨) بالأولوية */
   }
 
   return out;
@@ -63687,16 +63678,37 @@ function staffSelfBar(circleId) {
   </div>`;
 }
 
+/* =========================================================================
+   سجلُّ المعلّم/الطالب لحسابٍ — بالأولوية لا بأوّل تطابق (٧٢٨)
+   -------------------------------------------------------------------------
+   كانت أربعةُ مواضع تبحث بـ find(uid || اسم المستخدم || البريد || الاسم)،
+   فيُؤخذ أوّلُ سجلٍّ في القائمة يطابق أيَّ شرط: سجلُّ معلّمٍ آخر بالاسم نفسه
+   يسبق سجلَّ الحساب الحقيقيَّ (المطابقَ بالـ uid) فيراه المعلّمُ بدلَه — حلقاتٍ
+   وطلاباً ونطاقاً ومراسلاتٍ غيرَ ما تراه الإدارةُ له. وهذا ما أنتج تضاربَ
+   بيانات المعلّمين، ويُعيده بعد كلّ تصحيحٍ للبيانات.
+   الآن: الـ uid أوّلاً، ثمّ اسمُ المستخدم، ثمّ البريد، والاسمُ وحدَه آخراً
+   ولسجلٍّ لم يملكه حسابٌ آخر فقط. ويُرجع كلَّ سجلّات أعلى درجةٍ طابقت.
+   ========================================================================= */
+function teacherRecsOf(u, list) {
+  list = Array.isArray(list) ? list : (Array.isArray(DB.teachers) ? DB.teachers : []);
+  if (!u) return [];
+  const uid = String(u.uid || ""), un = String(u.username || "").toLowerCase(),
+        mails = [u.email, u.loginEmail].map(x => String(x || "").toLowerCase()).filter(Boolean),
+        nm = String(u.name || "").trim();
+  const tiers = [
+    t => uid && String(t.uid || "") === uid,
+    t => un && String(t.username || "").toLowerCase() === un,
+    t => mails.indexOf(String(t.username || "").toLowerCase()) > -1 ||
+         mails.indexOf(String(t.email || "").toLowerCase()) > -1,
+    t => nm && String(t.name || "").trim() === nm && (!t.uid || String(t.uid) === uid)
+  ];
+  for (const f of tiers) { const hit = list.filter(t => t && f(t)); if (hit.length) return hit; }
+  return [];
+}
+function teacherRecOf(u, list) { return teacherRecsOf(u, list)[0] || null; }
+
 function myTeacherRecord() {
-  const u = (STATE && STATE.user) || {};
-  const list = Array.isArray(DB.teachers) ? DB.teachers : [];
-  const mail = String(u.email || "").toLowerCase();
-  return list.find(t =>
-       (u.uid  && String(t.uid || "") === String(u.uid))
-    || (mail   && String(t.username || "").toLowerCase() === mail)
-    || (mail   && String(t.email || "").toLowerCase() === mail)
-    || (u.name && String(t.name || "") === String(u.name))
-  ) || null;
+  return teacherRecOf((STATE && STATE.user) || {});
 }
 
 /* حلقات المعلم — بالمعرّف أو بالاسم */
