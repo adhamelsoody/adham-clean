@@ -6567,24 +6567,6 @@ function permsDefaults() {
   return ((DB.settings || {}).teacherPerms) || {};
 }
 
-/* صلاحيةُ الضبط: قاعدةُ الخادم تقصر الكتابة في settings على المدير */
-function canPermsSetup() { return typeof isTopAdmin === "function" && isTopAdmin(); }
-
-/* =========================================================================
-   الافتراضيُّ العامُّ للصلاحيات — شاشة «إدارة الصلاحيات» في الإعدادات
-   -------------------------------------------------------------------------
-   كانت الصلاحياتُ تُضبط في بطاقة كلّ معلّمٍ وحدَها، فمن أراد قاعدةً تسري
-   على الجميع فتحها واحداً واحداً.
-
-   تُحفظ هنا في settings.teacherPerms، ويقرأها teacherCan بعد صلاحية
-   الحساب نفسِه: ما ضُبط في بطاقة المعلّم صراحةً يغلب، وما لم يُضبط يرث
-   هذا الافتراضيَّ، وما لم يُذكر في الاثنين فمسموح — فلا يُفاجأ معلّمٌ قائم
-   بقفل صلاحيةٍ لم تُعطَّل.
-   ========================================================================= */
-function permsDefaults() {
-  return ((DB.settings || {}).teacherPerms) || {};
-}
-
 /* صلاحيةُ الضبط: مديرُ النظام، والمعلّمُ بطلبٍ صريح من الإدارة.
    -------------------------------------------------------------------------
    وهي مطابقةٌ لقاعدة الخادم حرفاً بحرف (firestore.rules ← match /settings):
@@ -11611,11 +11593,6 @@ function jzmRowLevels(tr) {
   if (JZM.lv[sid] && !jzmTarget(st, j, JZM.lv[sid])) { delete JZM.lv[sid]; sel.value = ""; }
   bddSyncSel(sel);
 }
-function jzmNameLabel() {
-  const all = jzmStudents().length;
-  const n = JZM.pick ? Object.keys(JZM.pick).length : all;
-  return "اسم الطالب (" + toArabicDigits(n) + " / " + toArabicDigits(all) + ")";
-}
 /* تغييرُ ما يظهر يرفع الاختيارات: لا يُعدَّل طالبٌ لا يظهر */
 function jzmClearPicks() {
   JZM.to = {}; JZM.lv = {};
@@ -15846,11 +15823,6 @@ function sysRow(pid, k, main) {
   </div>`;
 }
 
-/* اسمُ السورة من رقمها — الفهرسُ يُحمَّل عند الطلب فقد لا يكون حاضراً */
-function surahName(i) {
-  if (!i || typeof QSURAHS === "undefined" || !QSURAHS) return "";
-  return (QSURAHS.find(x => Number(x.i) === Number(i)) || {}).n || "";
-}
 
 /* فهرسُ السور يُجلب من الشبكة عند أوّل حاجةٍ إليه، فلا يكون حاضراً حين
    تُرسم اللوحة. تُرسم القائمةُ بخيارها المحفوظ وحده ثمّ تُملأ عند وصوله،
@@ -28987,8 +28959,9 @@ function setPanelPerms() {
     </div>
 
     <div class="tm-info">${ic("info", 18)}
-      <span>هذا هو الافتراضيُّ العامُّ لكلّ المعلّمين. وما ضُبط في بطاقة معلّمٍ
-      بعينه يغلب هذا الضبط لذلك المعلّم وحدَه.
+      <span>هذا هو الافتراضيُّ العامُّ لكلّ المعلّمين — المستندُ واحدٌ، فما يُغيَّر
+      هنا يسري على الجميع. وما ضُبط في بطاقة معلّمٍ بعينه يغلب هذا الضبط
+      لذلك المعلّم وحدَه.
       ${edit ? "" : "<b>العرضُ هنا للاطلاع — الضبطُ من صلاحية مدير النظام أو مدير المسجد.</b>"}</span>
     </div>
 
@@ -29014,73 +28987,7 @@ function setPanelPerms() {
 
 window.permDefSet = function (k, val2) {
   if (!canPermsSetup()) {
-    showToast("ضبطُ الصلاحيات العامّة من صلاحية مدير النظام", "warn");
-    mount(); return;
-  }
-  if (!DB.settings) DB.settings = {};
-  /* (٥٧٦) «فُعّلت/عُطّلت» بعد قبول الخادم — وإن رُفض عادت الصلاحيةُ كما كانت */
-  const _snap = JSON.stringify(DB.settings);
-  const g = Object.assign({}, permsDefaults());
-  g[String(k)] = !!val2;
-  DB.settings.teacherPerms = g;
-  DB.settings.id = DB.settings.id || "app";
-  return saveOrUndo("settings", DB.settings, () => cfgUndo(_snap)).then(ok => {
-    if (!ok) return false;
-    const item = TEACHER_PERMS.find(x => String(x.k) === String(k)) || {};
-    showToast((val2 ? "فُعّلت " : "عُطّلت ") + (item.h || ""), "success");
-    mount();
-    return true;
-  });
-};
-
-/* =========================================================================
-   لوحةُ «إدارة الصلاحيات» — الافتراضيُّ العامُّ لكلّ المعلّمين
-   -------------------------------------------------------------------------
-   القائمةُ هي TEACHER_PERMS نفسُها التي في بطاقة المعلّم، لا نسخةً ثانيةً
-   منها: ما يُضاف هناك يظهر هنا من تلقائه.
-   ========================================================================= */
-function setPanelPerms() {
-  const g = permsDefaults();
-  const on = k => g[k] !== undefined ? g[k] !== false : permDefOn(k);
-  const edit = canPermsSetup();
-  const total = TEACHER_PERMS.filter(x => x.k).length;
-  const offN = TEACHER_PERMS.filter(x => x.k && !on(x.k)).length;
-
-  return `<div class="pm-wrap">
-    <div class="tm-top">
-      <strong class="tm-title">إدارة الصلاحيات</strong>
-    </div>
-
-    <div class="tm-info">${ic("info", 18)}
-      <span>هذا هو الافتراضيُّ العامُّ لكلّ المعلّمين — المستندُ واحدٌ، فما يُغيَّر
-      هنا يسري على الجميع. وما ضُبط في بطاقة معلّمٍ بعينه يغلب هذا الضبط
-      لذلك المعلّم وحدَه.
-      ${edit ? "" : "<b>العرضُ هنا للاطلاع — الضبطُ من صلاحية الإدارة والمعلّمين.</b>"}</span>
-    </div>
-
-    <div class="pm-sum">
-      <span class="pm-pill on"><b>${toArabicDigits(total - offN)}</b> مفعّلة</span>
-      <span class="pm-pill off"><b>${toArabicDigits(offN)}</b> معطّلة</span>
-    </div>
-
-    <div class="perm-box pm-box">${TEACHER_PERMS.map(item => {
-      if (item.g) return `<div class="perm-group">${esc(item.g)}</div>`;
-      return `<label class="perm-row ${on(item.k) ? "on" : ""}${edit ? "" : " pm-ro"}">
-        <input type="checkbox" data-permdef="${esc(item.k)}" ${on(item.k) ? "checked" : ""}
-          ${edit ? "" : "disabled"} onchange="window.permDefSet('${jsAttr(item.k)}', this.checked)">
-        <span class="perm-txt">
-          <strong>${esc(item.h)}</strong>
-          ${item.d ? `<span class="perm-d">${esc(item.d)}</span>` : ""}
-        </span>
-        <span class="perm-state">${on(item.k) ? "مفعّلة" : "معطّلة"}</span>
-      </label>`;
-    }).join("")}</div>
-  </div>`;
-}
-
-window.permDefSet = function (k, val2) {
-  if (!canPermsSetup()) {
-    showToast("ضبطُ الصلاحيات العامّة من صلاحية الإدارة والمعلّمين", "warn");
+    showToast("ضبطُ الصلاحيات العامّة من صلاحية مدير النظام أو مدير المسجد", "warn");
     mount(); return;
   }
   if (!DB.settings) DB.settings = {};
@@ -43916,16 +43823,6 @@ function reciteSave() {
   showToast("سُجّل تسميع " + (st.name || ""));
 }
 
-function reciteDelete(id) {
-  if (typeof teacherCan === "function" && !teacherCan("recite")) {
-    showToast("حذفُ التسميع غيرُ متاحٍ في صلاحياتك — راجع الإدارة", "warn"); return;
-  }
-  DB.recitations = (DB.recitations || []).filter(r => String(r.id) !== String(id));
-  persistDelete("recitations", id);
-  mount();
-  showToast("حُذف السجل");
-}
-
 /* =========================================================================
    المصحف التفاعلي
    -------------------------------------------------------------------------
@@ -50056,7 +49953,12 @@ function notifPersistRead(n) {
   if (mine) persistPatch("notifications", n, ["read"]);
 }
 
-function notifRead(id) {
+/* (٧٢٣) صفحةُ التنبيهات العامّة (myNotifs: الطالب ووليُّ الأمر والإدارة). كان اسمُها notifRead
+   و notifReadAll — وهما اسما window.notifRead/notifReadAll لنافذة المعلّم (tchNotifs) المعرَّفتين
+   قبلهما، والإسنادُ إلى window يغلب التصريحَ عند التحميل: فكانت الصفحةُ تنفّذ نسخةَ المعلّم —
+   تعلّم قائمته لا ما يُعرض، وتكتب السجلَّ كلَّه فتردّه قاعدةُ المستلِم (read وحدَه) — ولم يعمل
+   إصلاحُ ٤٤١ (notifPersistRead) يوماً. سُمّيتا باسمَيهما ونادتهما الصفحةُ وحدَها. */
+function notifPageRead(id) {
   const n = (DB.notifications || []).find(x => String(x.id) === String(id));
   if (!n) return;
   n.read = !n.read;
@@ -50064,7 +49966,7 @@ function notifRead(id) {
   mount();
 }
 
-function notifReadAll() {
+function notifPageReadAll() {
   const mine = myNotifs().filter(n => !n.read);   /* تنبيهاتي وحدها تُعلَّم */
   if (!mine.length) { showToast("لا توجد تنبيهات غير مقروءة"); return; }
   mine.forEach(n => { n.read = true; notifPersistRead(n); });
@@ -59856,7 +59758,7 @@ document.addEventListener("click", (e) => {
       if (typeof window.__adminBuildNav === "function") window.__adminBuildNav();
       break;
     }
-    case "notif-read":     notifRead(t.dataset.id); break;
+    case "notif-read":     notifPageRead(t.dataset.id); break;
     case "msg-open":     msgOpen(t.dataset.id); break;
     case "msg-new":      closeModal(); window.msgCompose(); break;
     case "msg-inbox":    closeModal(); window.openMsgPanel(); break;
@@ -59879,7 +59781,7 @@ document.addEventListener("click", (e) => {
     case "msg-back":     closeModal(); window.openMsgPanel(); break;
     case "msg-reply":    msgReply(); break;
     case "msg-read-all": msgReadAll(); break;
-    case "notif-read-all": notifReadAll(); break;
+    case "notif-read-all": notifPageReadAll(); break;
     case "mq-filter": {
       const f = mqFilter();
       f.kind = t.dataset.kind || "all";
