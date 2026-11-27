@@ -1786,6 +1786,26 @@ window.facBulkDelete = function () {
 
    يُرسم SVG بلا مكتبة: المنحنى ناعمٌ بمنحنيات بيزيه، وتحته تدرّجٌ يخفت.
    ========================================================================= */
+/* =========================================================================
+   نسبةُ الحضور الموحّدة (٧٢٤) — تعريفٌ واحدٌ لكلّ الشاشات
+   (حاضر + متأخّر) ÷ (حاضر + متأخّر + غائب)
+   • من لم يُحضَّر بعدُ لا يدخل الحساب.
+   • المستأذنُ يُستبعد من البسط والمقام.
+   كانت كلُّ شاشةٍ تقسم على مقامٍ غيرِ الأخرى (عددُ السجلّات بالمستأذن، أو
+   عددُ الطلاب بمن لم يُحضَّر)، فيرى المديرُ والمعلّمُ والطالبُ للطالب نفسِه
+   نسباً مختلفة.
+   ========================================================================= */
+function attPctCounts(present, late, absent) {
+  const h = (Number(present) || 0) + (Number(late) || 0), d = h + (Number(absent) || 0);
+  return d ? Math.round(h * 100 / d) : 0;
+}
+function attPctOf(recs) {
+  let p = 0, l = 0, a = 0;
+  (recs || []).forEach(r => { const st = r && String(r.status);
+    if (st === "حاضر") p++; else if (st === "متأخر") l++; else if (st === "غائب") a++; });
+  return attPctCounts(p, l, a);
+}
+
 function perfSeries(months) {
   const n = Math.max(3, Number(months) || 7);
   const out = [];
@@ -1803,7 +1823,7 @@ function perfSeries(months) {
     out.push({
       label: ["يناير","فبراير","مارس","أبريل","مايو","يونيو",
               "يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"][d.getMonth()],
-      pct: att.length ? Math.round(here * 100 / att.length) : 0
+      pct: attPctOf(att)
     });
   }
   return out;
@@ -2490,8 +2510,11 @@ function supervisorDashboard() {
     att.forEach(a => { if ((a.status === "حاضر" || a.status === "متأخر") && _kid[String(a.studentId)])
       _seen[String(a.studentId) + "|" + a.date] = 1; });
     const here = Object.keys(_seen).length;
-    const _nd = _rng ? Math.max(1, new Set(att.map(a => a.date)).size) : 1;
-    const pct = kids.length ? Math.min(100, Math.round(here * 100 / (kids.length * _nd))) : 0;
+    /* (٧٢٤) المقامُ من حُضِّر حاضراً أو غائباً — لا عددُ الطلاب: من لم يُحضَّر لا يُحسب */
+    const _abs = {};
+    att.forEach(a => { const k = String(a.studentId) + "|" + a.date;
+      if (a.status === "غائب" && _kid[String(a.studentId)] && !_seen[k]) _abs[k] = 1; });
+    const pct = attPctCounts(here, 0, Object.keys(_abs).length);
 
     const rec = (cur("recitations") || []).filter(r =>
       r && String(r.date) === day && String(r.circleId) === String(c.id)).length;
@@ -3832,6 +3855,7 @@ window.planRepeatSet = function (planId, field, value) {
   if (!(r === "admin" || r === "owner" || isMgrRole(r))) {
     showToast("تعديل التكرار من صلاحية الإدارة", "warn"); return;
   }
+  const _undo = objUndo(p);
 
   if (field === "off") {
     p.repeatOff = !!value;
@@ -3843,7 +3867,8 @@ window.planRepeatSet = function (planId, field, value) {
     p.repeatTimes = Math.max(1, Math.min(10, Number(value) || 1));
   }
 
-  persistSet("plans", p);
+  /* (٧٢٥) المرفوضُ يعود كما كان — كان يبقى في الشاشة */
+  saveOrUndo("plans", p, _undo);
   mount();
 };
 
@@ -4590,7 +4615,7 @@ function adminAttendance() {
 
 function attvStudentsView(d) {
   const s = attvStudents(d);
-  const pct = s.due ? Math.round((s.present + s.late) * 100 / s.due) : 0;
+  const pct = attPctCounts(s.present, s.late, s.absent);
 
   const kpis = [
     { tint: "t-green",  icon: "check", num: s.present,  label: "حاضر" },
@@ -4615,13 +4640,14 @@ function attvStudentsView(d) {
       const r = s.by[String(x.id)];
       return r && (r.status === "حاضر" || r.status === "متأخر");
     }).length;
+    const gone = mine.filter(x => (s.by[String(x.id)] || {}).status === "غائب").length;
 
-    const p = mine.length ? Math.round(here * 100 / mine.length) : 0;
+    const p = attPctCounts(here, 0, gone);
     return `<div class="list-row">
       <div class="mini-avatar">${ic("mosque", 15)}</div>
       <div style="flex:1"><strong style="font-size:13.5px">${esc(m.name)}</strong>
         <div class="muted" style="font-size:11.5px">${toArabicDigits(here)} من ${
-          toArabicDigits(mine.length)}</div></div>
+          toArabicDigits(here + gone)}</div></div>
       <div style="width:160px">${progressRow(p, p >= 80 ? "green" : p >= 50 ? "amber" : "red")}</div>
     </div>`;
   }).join("") || `<div class="muted" style="padding:14px">لا مساجد نشطة.</div>`;
@@ -4662,7 +4688,7 @@ function attvStudentsView(d) {
 
 function attvStaffView(d) {
   const s = attvStaff(d);
-  const pct = s.total ? Math.round((s.present + s.late) * 100 / s.total) : 0;
+  const pct = attPctCounts(s.present, s.late, s.absent);
 
   const kpis = [
     { tint: "t-green", icon: "check",   num: s.present, label: "حاضر" },
@@ -19521,12 +19547,14 @@ window.planDaysSet = function (planId, kind, day, on) {
   const p = (cur("plans") || []).find(x => String(x.id) === String(planId));
   if (!p) return;
 
+  const _undo = objUndo(p);
   if (!p.hwDays) p.hwDays = {};
   const cur_ = Array.isArray(p.hwDays[kind]) ? p.hwDays[kind] : (hwType(kind).days || []);
   const set = new Set(cur_);
   if (on) set.add(day); else set.delete(day);
   p.hwDays[kind] = [...set];
-  persistSet("plans", p);
+  /* (٧٢٥) المرفوضُ يعود كما كان */
+  return saveOrUndo("plans", p, _undo);
 };
 
 window.planDaysReset = function (planId, kind) {
@@ -35576,7 +35604,7 @@ function repStuRows() {
       errors: zero,
       attTotal: att.length, attDays: present, lateDays: late,
       /* النسبةُ بالحاضر والمتأخّر كسائر النظام — كانت بالحاضر وحده (٤٥٩) */
-      absNoExcuse: abs, absExcuse: exc, attPct: pct(present + late, att.length),
+      absNoExcuse: abs, absExcuse: exc, attPct: pct(present + late, present + late + abs),
       cardGold: zero, cardSilver: zero, cardBronze: zero, cardGreen: zero,
       cardBlue: zero, cardWhite: zero, cardYellow: zero, cardOrange: zero,
       cardRed: zero, cardBlack: zero,
@@ -39410,7 +39438,7 @@ function tstuAttStats(st) {
   return { total, present, late, excused, absent,
            /* نسبةُ الحضور: الحاضرُ والمتأخّر — تعريفُها في سائر النظام (بطاقةُ الإدارة
               واللوحاتُ والتقارير). وكانت هنا تضمّ المستأذن فيرى المعلّمُ نسبةً أعلى (٤٥٩) */
-           pct: total ? Math.round((present + late) / total * 100) : 0 };
+           pct: attPctCounts(present, late, absent) };
 }
 
 function tstuStatCards(st) {
@@ -43637,8 +43665,9 @@ window.reciteSurahChange = function (which) {
    نموذجٌ فارغٌ يبدأ من نهايتها. والسجلّاتُ تبقى منفصلةً كلٌّ بمعرّفه ووقته. */
 function reciteAgain() {
   const tS = Number(val("#r_toS")), tA = Number(val("#r_toA"));
-  const ok = reciteSave();
-  if (ok === false) return;
+  /* (٧٢٥) الحفظُ ينتظر الخادم: النموذجُ الجديدُ يُفتح بعد قبول السابقة لا قبله */
+  return Promise.resolve(reciteSave()).then(ok => {
+  if (ok === false) return false;
 
   const f = reciteForm();
   f.nextFrom = (tS ? { s: tS, a: tA || 1 } : null);
@@ -43658,6 +43687,8 @@ function reciteAgain() {
     reciteForm().nextFrom = null;
     if (typeof window.reciteMeasure === "function") window.reciteMeasure();
     showToast("جلسةٌ جديدة — تبدأ من نهاية السابقة", "success");
+  });
+  return true;
   });
 }
 
@@ -43735,10 +43766,24 @@ function reciteSave() {
     by: u.email || "", ts: Date.now()
   };
 
+  /* (٧٢٥) الواجبُ لا يُغلق ولا يُعلن «سُجّل» قبل قبول التسميع: كان التسميعُ المرفوضُ يُغلق
+     واجبَه ويُعلن نجاحَه، فيضيع ولا يُرحَّل تعويضاً. والمرفوضُ يُرفع من الذاكرة.
+     وحفظٌ ينتظر الخادمَ لا يُكرَّر بنقرةٍ ثانية */
+  if (reciteSave.busy) return false;
+  reciteSave.busy = true;
   if (!Array.isArray(DB.recitations)) DB.recitations = [];
   DB.recitations.push(rec);
-  persistSet("recitations", rec);
-
+  return Promise.resolve(persistSet("recitations", rec)).then(ok => {
+    reciteSave.busy = false;
+    if (ok === false) {
+      const j = DB.recitations.indexOf(rec); if (j > -1) DB.recitations.splice(j, 1);
+      mount(); return false;
+    }
+    reciteSaveAfter(rec, st);
+    return true;
+  }, e => { reciteSave.busy = false; throw e; });
+}
+function reciteSaveAfter(rec, st) {
   /* إغلاق واجب اليوم من نوع هذا التسميع: بدونه يبقى الواجب معلَّقاً
      فيُرحَّل تعويضاً وقد سُمّع فعلاً. */
   try {
@@ -46762,6 +46807,8 @@ function decideDuty(planId, ok) {
   if (!p || !p.pending) { showToast("الطلب غير موجود", "warn"); return; }
 
   const u = (STATE && STATE.user) || {};
+  const _undo = objUndo(p);
+  let _msg;
   if (ok) {
     const d = p.pending;
     ["current","hFromS","hFromA","hToS","hToA","hFaces","start","rFromS","rFromA",
@@ -46773,15 +46820,16 @@ function decideDuty(planId, ok) {
     p.updatedBy = d.by || "";
     p.updatedAt = d.at || Date.now();
     p.pending = null;
-    showToast("اعتُمد واجب " + (p.student || ""));
+    _msg = ["اعتُمد واجب " + (p.student || "")];
   } else {
     p.rejected = { by: u.email || "", at: Date.now(), of: p.pending };
     p.pending = null;
     if (p.status === "بانتظار الاعتماد") p.status = "مرفوضة";
-    showToast("رُفض الواجب وأُبلغ المعلم", "warn");
+    _msg = ["رُفض الواجب وأُبلغ المعلم", "warn"];
   }
-  persistSet("plans", p);
+  /* (٧٢٥) يُعلن القرارُ بعد قبول الحفظ، والمرفوضُ يعود طلباً معلّقاً — كان يُعلن قبل الحفظ */
   mount();
+  return saveOrUndo("plans", p, _undo).then(saved => { if (saved) showToast.apply(null, _msg); return saved; });
 }
 
 function adminDutyApprovals() {
@@ -49819,7 +49867,7 @@ function studentAttendance() {
 
   const c = s => recs.filter(r => r.status === s).length;
   const marked = recs.length;
-  const rate = marked ? Math.round((c("حاضر") + c("متأخر")) / marked * 100) : 0;
+  const rate = attPctCounts(c("حاضر"), c("متأخر"), c("غائب"));
 
   const monthName = new Date(Y, M - 1, 1).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
 
@@ -52969,7 +53017,7 @@ function honorRows() {
     const att = (cur("attendance") || []).filter(a =>
       a && !a.staffId && String(a.studentId) === String(s.id) && String(a.date) >= since);
     const present = att.filter(a => a.status === "حاضر" || a.status === "متأخر").length;
-    const attend = att.length ? Math.round(present * 100 / att.length) : 0;
+    const attend = attPctOf(att);
 
     /* الدرجة العامّة: الحفظ نصفها، والمواظبة والجودة ربعان.
        الحفظ يُقاس بالأوجه، ويُسقَف عند الثلاثين وجهاً في الشهر لئلّا يطغى
@@ -53086,7 +53134,7 @@ function donorDashboard() {
   const att = (cur("attendance") || []).filter(a =>
     a && !a.staffId && sids.indexOf(String(a.studentId)) > -1 && String(a.date) >= since);
   const present = att.filter(a => a.status === "حاضر" || a.status === "متأخر").length;
-  const attPct = att.length ? Math.round(present * 100 / att.length) : 0;
+  const attPct = attPctOf(att);
 
   const circles = (cur("circles") || []).filter(c =>
     mosques.some(m => String(m.id) === String(c.mosqueId)));
@@ -55124,7 +55172,7 @@ function panelStudent(id, keepDraft) {
   const cnt = k => recs.filter(r => r.status === k).length;
   const nPresent = cnt("حاضر"), nLate = cnt("متأخر"), nExc = cnt("مستأذن"), nAbs = cnt("غائب");
   const totalRec = recs.length;
-  const attPct = totalRec ? Math.round((nPresent + nLate) / totalRec * 100) : 0;
+  const attPct = attPctCounts(nPresent, nLate, nAbs);
   const prog = stuPctOf(s);
   /* تاريخُ بداية الخطة: من الخطة إن سُجّل، وإلا يومُ انضمام الطالب */
   const startDate = (s.plan || {}).startDate ||
@@ -59455,9 +59503,15 @@ function attSet(studentId, status, circleId, kind) {
 
   if (!Array.isArray(DB.attendance)) DB.attendance = [];
   const i = DB.attendance.findIndex(function (r) { return String(r.id) === id; });
+  const _old = i > -1 ? DB.attendance[i] : null;
   if (i > -1) DB.attendance[i] = rec; else DB.attendance.push(rec);
 
-  persistSet("attendance", rec);
+  /* (٧٢٥) رُفض الحفظ؟ تعود الحالةُ كما كانت — كانت تبقى في الشاشة «محفوظةً» حتى إعادة التحميل.
+     ورسالةُ الرفض من persistFail أو من الحارس نفسِه */
+  saveOrUndo("attendance", rec, () => {
+    const j = DB.attendance.indexOf(rec);
+    if (j > -1) { if (_old) DB.attendance[j] = _old; else DB.attendance.splice(j, 1); }
+  });
 
   /* اكتمالُ التحضير يعتمد الجلسةَ من تلقائه للمشرف — بلا زرٍّ يُضغط */
   /* أوّلُ طالبٍ يُحضَّر يُثبت حضورَ معلّمه في الحلقة */
@@ -62996,6 +63050,15 @@ function cfgUndo(snap) {
 }
 /* (٥٣٨) يحفظ، فإن رفض الخادمُ نُفِّذ ما يُعيد الحالَ كما كانت وأُعيد الرسمُ وأُرجع false.
    الإعلانُ عن النجاح وما يتبعه يبقى في الدالّة نفسِها — بعد هذا الوعد */
+/* (٧٢٥) لقطةُ سجلٍّ يُعدَّل في مكانه، تُعيده كما كان إن رُفض حفظُه — مع saveOrUndo */
+function objUndo(o) {
+  const snap = JSON.stringify(o || {});
+  return () => {
+    const b = JSON.parse(snap);
+    Object.keys(o).forEach(k => { if (!Object.prototype.hasOwnProperty.call(b, k)) delete o[k]; });
+    Object.assign(o, b);
+  };
+}
 function saveOrUndo(coll, rec, undo) {
   return Promise.resolve(persistSet(coll, rec)).then(ok => {
     if (ok === false) { try { if (undo) undo(); } catch (e) {} mount(); return false; }
@@ -63583,7 +63646,10 @@ function staffAutoIn(circleId, dateISO, manual) {
   };
   if (!Array.isArray(DB.attendance)) DB.attendance = [];
   DB.attendance.push(rec);
-  persistSet("attendance", rec);
+  /* (٧٢٥) والمرفوضُ يُرفع من الذاكرة، ووعدُه لزرّ «تسجيل حضوري» ليعلن بعد القبول */
+  staffAutoIn.last = saveOrUndo("attendance", rec, () => {
+    const j = DB.attendance.indexOf(rec); if (j > -1) DB.attendance.splice(j, 1);
+  });
   return rec;
 }
 
@@ -63591,9 +63657,13 @@ function staffAutoIn(circleId, dateISO, manual) {
 window.staffSelfIn = function (circleId) {
   const rec = staffAutoIn(circleId, todayISO(), true);
   if (!rec) { showToast("حضورك مسجَّلٌ في هذه الحلقة اليوم، أو ليست حلقتك الأصيلة", "info"); return; }
-  showToast("سُجّل حضورك " + rec.inTime + (rec.lateMin ? " — تأخّر " + toArabicDigits(rec.lateMin) + " د" : ""),
-            rec.lateMin ? "warn" : "success");
-  mount();
+  return Promise.resolve(staffAutoIn.last).then(ok => {
+    if (ok === false) return false;
+    showToast("سُجّل حضورك " + rec.inTime + (rec.lateMin ? " — تأخّر " + toArabicDigits(rec.lateMin) + " د" : ""),
+              rec.lateMin ? "warn" : "success");
+    mount();
+    return true;
+  });
 };
 
 /* شريطُ حضور المعلّم في شاشة التحضير */
