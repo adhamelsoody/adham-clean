@@ -54372,8 +54372,9 @@ function panelMosque(id) {
 function panelCircle(id) {
   const c = DB.circles.find(x => x.id == id);
   if (!c) return;
-  /* بالمعرّف أوّلاً — والاسمُ لسجلٍّ قديمٍ بلا معرّف (٤٣٠) */
-  const studs = DB.students.filter(s => s.circleId
+  /* بالمعرّف أوّلاً — والاسمُ لسجلٍّ قديمٍ بلا معرّف (٤٣٠). و(٧٢٧) عبر cur: المؤرشَفُ لا يُعدّ
+     من طلاب الحلقة، كما في جدول الطلاب */
+  const studs = cur("students").filter(s => s.circleId
     ? String(s.circleId) === String(c.id)
     : s.circle === c.name);
   openPanel(`<div class="panel-back" data-action="close-panel"></div>
@@ -55166,9 +55167,10 @@ function panelStudent(id, keepDraft) {
              : (Array.isArray((s.plan || {}).days) ? s.plan.days
                 : String(s.days || "").split("·").map(x => x.trim()).filter(Boolean));
 
-  /* حضورُ الطالب من سجلّاته لا من رقمٍ مكتوب */
-  const recs = (Array.isArray(DB.attendance) ? DB.attendance : [])
-    .filter(r => String(r.studentId) === String(s.id));
+  /* حضورُ الطالب من سجلّاته لا من رقمٍ مكتوب — (٧٢٧) من الفترة المعروضة عبر cur كبطاقة
+     المعلّم وتطبيق الطالب: كانت تجمع الفترات كلَّها فتختلف نسبتُه هنا عنها هناك */
+  const recs = (cur("attendance") || [])
+    .filter(r => r && !r.staffId && String(r.studentId) === String(s.id));
   const cnt = k => recs.filter(r => r.status === k).length;
   const nPresent = cnt("حاضر"), nLate = cnt("متأخر"), nExc = cnt("مستأذن"), nAbs = cnt("غائب");
   const totalRec = recs.length;
@@ -57221,7 +57223,8 @@ window.stuSave = function (id) {
 function panelTeacher(id) {
   const t = DB.teachers.find(x => x.id == id);
   if (!t) { showToast("المعلم غير موجود", "warn"); return; }
-  const studs = DB.students.filter(s => s.teacher === t.name);
+  /* (٧٢٧) عبر cur: المؤرشَفُ لا يُعدّ من طلاب المعلّم */
+  const studs = cur("students").filter(s => s.teacher === t.name);
   openPanel(`<div class="panel-back" data-action="close-panel"></div>
     <aside class="side-panel" data-stop>
       <div class="panel-head"><div style="display:flex;gap:11px;align-items:center"><div class="avatar" style="width:46px;height:46px">${initials(t.name)}</div>
