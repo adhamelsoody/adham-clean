@@ -6330,7 +6330,9 @@ window.stuCreateLogin = async function (sid, quiet) {
     return false;
   }
   st.uid = res.uid;
-  persistSet("students", st);
+  /* (٧٣٢) ربطُ السجلّ بالحساب يُنتظر: إن رُفض بقي الحسابُ عاملاً بملفّه، ويُنبَّه أنّ السجلّ لم يُربط */
+  const _linked = await Promise.resolve(persistSet("students", st));
+  if (_linked === false) showToast("أُنشئ الحساب، ولم يُحفظ ربطُه بسجلّ الطالب — أعد المحاولة من بطاقته", "warn");
   mount();
   showCredentials(res, st.name);
   return true;
@@ -6376,7 +6378,9 @@ window.tchCreateLogin = async function (tid, quiet) {
     return false;
   }
   t.uid = res.uid;
-  persistSet("teachers", t);
+  /* (٧٣٢) ربطُ السجلّ بالحساب يُنتظر: إن رُفض بقي الحسابُ عاملاً بملفّه، ويُنبَّه أنّ السجلّ لم يُربط */
+  const _linked = await Promise.resolve(persistSet("teachers", t));
+  if (_linked === false) showToast("أُنشئ الحساب، ولم يُحفظ ربطُه بسجلّ المعلّم — أعد المحاولة من بطاقته", "warn");
   mount();
   showCredentials(res, t.name);
   return true;
@@ -7338,14 +7342,18 @@ window.userReject = function (id) {
 window.userRejectDo = function (id) {
   const u = (DB.users || []).find(x => String(x.id) === String(id));
   if (!u) return;
+  const _uu = objUndo(u);
   u.active = false;
   u.pending = false;
   u.rejectedAt = Date.now();
   delete u.selfSignup;
-  persistSet("users", u);
-  closeModal();
-  showToast("رُفض الحساب", "info");
-  mount();
+  /* (٧٣٢) «رُفض» بعد قبول الخادم — وإن رُفض الحفظُ عاد الطلبُ معلّقاً */
+  return saveOrUndo("users", u, _uu).then(ok => {
+    if (!ok) return false;
+    closeModal();
+    showToast("رُفض الحساب", "info");
+    mount(); return true;
+  });
 };
 
 window.userView = function (id) {
@@ -19266,13 +19274,14 @@ window.lvxMove = function (id, dir) {
   if (i < 0 || j < 0 || j >= rows.length) return;
 
   const a = rows[i], b = rows[j];
+  const _ua = objUndo(a), _ub = objUndo(b);
   const t = Number(a.order) || i + 1;
   a.order = Number(b.order) || j + 1;
   b.order = t;
 
-  persistSet("levels", a);
-  persistSet("levels", b);
+  /* (٧٣٢) المرفوضُ يعود لترتيبه — كان يبقى مبدَّلاً في الشاشة وحدَها */
   mount();
+  return Promise.all([saveOrUndo("levels", a, _ua), saveOrUndo("levels", b, _ub)]).then(r => r.every(Boolean));
 };
 
 /* اللوحة — تُلحق بشاشة «البرامج والمستويات» */
@@ -25477,14 +25486,18 @@ window.alertDismiss = function (alertId) {
   const u = (STATE && STATE.user) || {};
   const why = String(val("#al_note") || "").trim();
   if (!why) { showToast("اكتب سبب صرف النظر — يُوثَّق باسمك", "warn"); return; }
+  const _ua = objUndo(a);
   a.status = "dismissed";
   a.closedAt = Date.now();
   a.closedBy = u.name || u.email || "";
   a.closeNote = why;
-  persistSet("sysAlerts", a);
-  closeModal();
-  showToast("صُرف النظر عن التنبيه", "info");
-  mount();
+  /* (٧٣٢) بعد قبول الخادم — وإن رُفض بقي التنبيهُ مفتوحاً والنافذة */
+  return saveOrUndo("sysAlerts", a, _ua).then(ok => {
+    if (!ok) return false;
+    closeModal();
+    showToast("صُرف النظر عن التنبيه", "info");
+    mount(); return true;
+  });
 };
 
 /* =========================================================================
@@ -28511,11 +28524,13 @@ function msgFire(kind, ctx) {
 window.msgMarkSent = function (id) {
   const m = (cur("msgOutbox") || []).find(x => String(x.id) === String(id));
   if (!m) return;
+  const _um = objUndo(m);
   m.sent = true;
   m.sentAt = Date.now();
   m.sentBy = ((STATE && STATE.user) || {}).name || "";
-  persistSet("msgOutbox", m);
+  /* (٧٣٢) المرفوضُ يعود غيرَ مُرسَل — كان يبقى «أُرسلت» في الشاشة وحدَها */
   mount();
+  return saveOrUndo("msgOutbox", m, _um);
 };
 
 /* فتح واتساب وتعليم الرسالة مرسَلة معاً */
@@ -60265,13 +60280,25 @@ document.addEventListener("click", (e) => {
       const ecT = ecTRec ? ecTRec.name : "";
       let synced = 0;
       const oldTeacherId = c.teacherId || "";
-      if (ecTEl && ecTRec && ecTId !== String(ecTEl.dataset.orig || "")) {
+      const ecTChg = !!(ecTEl && ecTRec && ecTId !== String(ecTEl.dataset.orig || ""));
+      if (ecTChg) {
         c.teacher = ecT;
         c.teacherId = String(ecTRec.id);
         /* المعلّم الجديد لا يبقى مساعداً لنفسه */
         if (Array.isArray(c.assistants) && c.teacherId) {
           c.assistants = c.assistants.filter(x => String(x) !== String(c.teacherId));
         }
+      }
+      /* =================================================================
+         (٧٣٢) الحلقةُ تُحفظ أوّلاً، ثمّ ما يتبعها
+         -----------------------------------------------------------------
+         كان طلابُ الحلقة وسجلّا المعلّمَين ونطاقُهما يُكتبون قبل الحلقة، فإن رُفضت
+         الحلقةُ بقي الطلابُ منسوبين إلى معلّمٍ لم تُسنَد إليه حلقتُهم. الآن لا
+         يُمسّ شيءٌ تابعٌ حتى يقبل الخادمُ الحلقة، وإن رُفضت عادت كما كانت.
+         ================================================================= */
+      saveOrUndo("circles", c, _uc).then(ok => {
+      if (!ok) return;
+      if (ecTChg) {
         /* وسجلّا المعلّمَين من جهتهما (٤٦٠): كان سجلُّ القديم يبقى على اسم الحلقة
            (circle)، وشاشاتُ المعلّم تنسب الحلقةَ باسمها (myCircles) — فيبقى يراها
            بعد نقلها عنه. القديمُ يُخلى منها إن كانت حلقتَه، والجديدُ يُكتب له إن
@@ -60335,8 +60362,7 @@ document.addEventListener("click", (e) => {
 
       /* (٧٢٩) التنبيهُ و«تم الحفظ» بعد قبول الخادم الحلقةَ — وإن رُفضت عادت الحلقةُ كما كانت
          وبقيت النافذة، ورسالةُ الرفض من persistFail */
-      saveOrUndo("circles", c, _uc).then(ok => {
-        if (!ok) return;
+      {
         /* «تم تعديل أو تحديث بيانات الحلقة» — تنبيهٌ لمعلّمها الحاليّ */
         try {
           if (c.teacherId) notifyUser(c.teacherId, "circleEdited",
@@ -60345,6 +60371,7 @@ document.addEventListener("click", (e) => {
         if (synced) showToast("نُقل " + toArabicDigits(synced) + " طالباً إلى المعلّم الجديد", "info");
         closeModal(); mount();
         showToast("تم حفظ تعديلات الحلقة");
+      }
       });
       break;
     }
@@ -63964,13 +63991,24 @@ window.syncTeacherScope = function (teacherId) {
   const mqChg = !!mqWant && String(rec.mosqueId || "") !== mqWant;
   const cxChg = !!cxWant && String(rec.complexId || "") !== cxWant;
 
+  /* (٧٣٢) القواعدُ منذ ٧٣١ تحصر المعلّمَ في مساجد ملفّه (mosqueId · mosqueIds). فحلقةٌ له في مسجدٍ
+     ليس في ملفّه تُرفض كتاباتُها كلُّها. يُضاف مسجدُ كلِّ حلقةٍ من حلقاته إلى mosqueIds — إضافةً
+     لا حذفاً: لا يُنزع مسجدٌ كتبته الإدارة */
+  const mqHave = [].concat(rec.mosqueId ? [String(rec.mosqueId)] : [], mqWant ? [mqWant] : [],
+    (Array.isArray(rec.mosqueIds) ? rec.mosqueIds : []).map(String)).filter(Boolean);
+  const mqOfCircles = [...new Set((cur("circles") || []).filter(c => c && ids.indexOf(String(c.id)) > -1)
+    .map(c => String(c.mosqueId || "")).filter(Boolean))];
+  const mqAdd = mqOfCircles.filter(m => mqHave.indexOf(m) < 0);
+  const mqIdsChg = mqAdd.length > 0 && mqHave.length > 0;
+
   const before = Array.isArray(rec.circleIds) ? rec.circleIds.slice().sort().join(",") : "";
-  if (before === ids.slice().sort().join(",") && !mqChg && !cxChg) return;
+  if (before === ids.slice().sort().join(",") && !mqChg && !cxChg && !mqIdsChg) return;
 
   rec.circleIds = ids;
   if (mqWant) rec.mosqueId = mqWant;
   if (cxWant) rec.complexId = cxWant;
-  persistSet("users", rec);
+  if (mqIdsChg) rec.mosqueIds = [...new Set(mqHave.concat(mqAdd))];
+  return persistSet("users", rec);
 };
 
 function myCircles() {
