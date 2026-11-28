@@ -507,7 +507,13 @@ service cloud.firestore {
     function mineComplex(v) {
       return v != '' && (v == sv(profile(), 'complexId') || v in profile().get('complexIds', []));
     }
-    function mqBound(d) { return role() == "mosqueManager" && sv(d, 'mosqueId') != ''; }
+    /* (٧٣١) والمعلّمُ كذلك متى كان في ملفّه مسجد: كان يكفيه المجمّعُ فيكتب حضوراً وتسميعاً
+       وواجباتٍ لطلاب مسجدٍ آخر من مجمّعه (ثبت على المحاكي الرسميّ: R25). والمعلّمُ الذي لا مسجدَ
+       في ملفّه يبقى على المجمّع كما كان — لئلّا يُقفل عن كتاباته كلِّها */
+    function mqBound(d) {
+      let r = role();
+      return sv(d, 'mosqueId') != '' && (r == "mosqueManager" || (r == "teacher" && hasMosque()));
+    }
     /* مكافئٌ لصيغة ٤٣٢ بنصف التقييم (٤٣٤): مسجدُ السجلّ إن كان لي كفى، وإلّا
        فالمجمّعُ — إلّا لمدير المسجد في سجلٍّ يحمل مسجداً. */
     function inScope(d) {
