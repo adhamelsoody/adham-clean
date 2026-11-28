@@ -1752,12 +1752,21 @@ window.facBulk = function (kind, coll) {
   }
   var status = kind === "play" ? "نشط" : "متوقف";
   var list = coll === "mosques" ? DB.mosques : DB.complexes;
+  /* (٧٢٩) «تم» بعد قبول الخادم لكلٍّ منها — وما رُفض يعود لحالته */
+  var jobs = [];
   ids.forEach(function (id) {
     var it = list.find(function (x) { return x.id == id; });
-    if (it) { it.status = status; persistSet(coll, it); }
+    if (!it) return;
+    var was = it.status;
+    it.status = status;
+    jobs.push(saveOrUndo(coll, it, function () { it.status = was; }));
   });
-  mount();
-  showToast(kind === "play" ? "تم تشغيل المحدد" : "تم إيقاف المحدد");
+  return Promise.all(jobs).then(function (r) {
+    var bad = r.filter(function (x) { return x === false; }).length;
+    mount();
+    if (!bad) showToast(kind === "play" ? "تم تشغيل المحدد" : "تم إيقاف المحدد");
+    return !bad;
+  });
 };
 window.facBulkDelete = function () {
   var ids = window.__facDelIds || [];
@@ -9544,17 +9553,24 @@ function xsupLoad() {
 }
 function xsupPersist() {
   if (!DB.settings) DB.settings = {};
+  /* (٧٢٩) يُرجَع الوعد، والمرفوضُ يعيد المعتمدين كما كانوا */
+  const _old = Array.isArray(DB.settings.examSupervisorIds) ? DB.settings.examSupervisorIds.slice() : null;
   DB.settings.examSupervisorIds = Object.keys(XSUP.chosen);
-  persistSet("settings", Object.assign({ id: "exams" }, DB.settings));
+  return saveOrUndo("settings", Object.assign({ id: "exams" }, DB.settings), () => {
+    if (_old) DB.settings.examSupervisorIds = _old; else delete DB.settings.examSupervisorIds;
+    XSUP.chosen = {}; (_old || []).forEach(k => { XSUP.chosen[k] = true; });
+  });
 }
 
 window.xsupSearch = function (v) { XSUP.q = String(v || "").trim(); mount(); };
 window.xsupPick = function (id) {
   if (XSUP.chosen[id]) delete XSUP.chosen[id]; else XSUP.chosen[id] = true;
-  xsupPersist();
-  const n = Object.keys(XSUP.chosen).length;
-  showToast(XSUP.chosen[id] ? "أُضيف للمشرفين المعتمدين" : "أُلغي الاعتماد", "success");
-  mount();
+  const on = !!XSUP.chosen[id];
+  return xsupPersist().then(ok => {
+    if (!ok) return false;
+    showToast(on ? "أُضيف للمشرفين المعتمدين" : "أُلغي الاعتماد", "success");
+    mount(); return true;
+  });
 };
 
 /* إضافة مشرف — إمّا من المستخدمين الموجودين أو بإدخال يدوي */
@@ -29348,9 +29364,13 @@ function badgeLibSave(list, extra) {
     note: String((extra && extra.note !== undefined) ? extra.note
           : (cur0.note !== undefined ? cur0.note : (badgeCfg(null).note || "")))
   };
+  const _had = Object.prototype.hasOwnProperty.call(DB.settings, "badgeLib"), _old = DB.settings.badgeLib;
   DB.settings.badgeLib = lib;
-  /* مستندٌ مستقلٌّ بمفتاحه وحدَه — لا كتلةُ الإعدادات كلُّها */
-  persistSet("settings", { id: "badges", badgeLib: lib });
+  /* مستندٌ مستقلٌّ بمفتاحه وحدَه — لا كتلةُ الإعدادات كلُّها.
+     (٧٢٩) والمرفوضُ تعود معه المكتبةُ كما كانت، ويُرجَع الوعدُ ليُعلن النجاحُ بعد القبول */
+  return saveOrUndo("settings", { id: "badges", badgeLib: lib }, () => {
+    if (_had) DB.settings.badgeLib = _old; else delete DB.settings.badgeLib;
+  });
 }
 
 window.badgeAdd = function () {
@@ -29358,9 +29378,11 @@ window.badgeAdd = function () {
   const list = badgeRead();
   list.push(badgeNorm({ id: "bg" + Date.now(), name: "شارة جديدة", req: "",
                         rule: "", days: 8, icon: "trophy", on: true }, list.length));
-  badgeLibSave(list);
-  showToast("أُضيفت شارةٌ جديدة — سمِّها وحدّد متطلّبها", "success");
-  mount();
+  return badgeLibSave(list).then(ok => {
+    if (!ok) return false;
+    showToast("أُضيفت شارةٌ جديدة — سمِّها وحدّد متطلّبها", "success");
+    mount(); return true;
+  });
 };
 
 window.badgeDel = function (i) {
@@ -29375,21 +29397,25 @@ window.badgeDel = function (i) {
 };
 window.badgeDelDo = function (id) {
   if (!badgeMay()) return;
-  badgeLibSave(badgeRead().filter(b => String(b.id) !== String(id)));
-  closeModal();
-  showToast("حُذفت الشارة", "success");
-  mount();
+  return badgeLibSave(badgeRead().filter(b => String(b.id) !== String(id))).then(ok => {
+    if (!ok) return false;
+    closeModal();
+    showToast("حُذفت الشارة", "success");
+    mount(); return true;
+  });
 };
 
 window.badgeCfgSave = function () {
   if (!badgeMay()) { showToast(BADGE_DENY_MSG, "warn"); return; }
   const g = id => (document.getElementById(id) || {});
-  badgeLibSave(badgeRead(), {
+  return badgeLibSave(badgeRead(), {
     on: !!g("bgx_on").checked,
     note: String(g("bgx_note").value || "").trim().slice(0, 90)
+  }).then(ok => {
+    if (!ok) return false;
+    showToast("حُفظت الشارات", "success");
+    mount(); return true;
   });
-  showToast("حُفظت الشارات", "success");
-  mount();
 };
 
 window.spBadges = function (id) {
@@ -33951,12 +33977,17 @@ window.rlbSave = function () {
     at: RLB.id ? ((links.find(x => String(x.id) === RLB.id) || {}).at || Date.now()) : Date.now() });
   const i = links.findIndex(x => String(x.id) === String(rec.id));
   if (i > -1) links[i] = rec; else links.push(rec);
+  /* (٧٢٩) «أُنشئ/حُدِّث» والنشرُ لصفحة التسجيل بعد قبول الخادم — وإن رُفض عادت روابطُ المسجد كما كانت */
+  const _hadL = Object.prototype.hasOwnProperty.call(m, "regLinks"), _oldL = m.regLinks;
   m.regLinks = links;
-  persistSet("mosques", m);
-  rlbPublish(m, rec).then(ok => { if (ok === false) showToast("حُفظ الرابط — وتعذّر نشرُ إعداده لصفحة التسجيل الآن", "warn"); });
-  showToast((RLB.id ? "حُدِّث" : "أُنشئ") + " الرابط «" + rec.name + "»", "success");
-  RLB.cfg = null;
-  mount();
+  return saveOrUndo("mosques", m, () => { if (_hadL) m.regLinks = _oldL; else delete m.regLinks; }).then(ok => {
+    if (!ok) return false;
+    rlbPublish(m, rec).then(ok2 => { if (ok2 === false) showToast("حُفظ الرابط — وتعذّر نشرُ إعداده لصفحة التسجيل الآن", "warn"); });
+    showToast((RLB.id ? "حُدِّث" : "أُنشئ") + " الرابط «" + rec.name + "»", "success");
+    RLB.cfg = null;
+    mount();
+    return true;
+  });
 };
 
 function rlbPage() {
@@ -40113,12 +40144,17 @@ window.tstuQtySave = function (id) {
   }
   const q = Number(val("#tsd_qty") || 0);
   if (!(q > 0)) { showToast("المقدار غير صحيح", "warn"); return; }
+  /* (٧٢٩) «عُدِّل» بعد قبول الخادم — وإن رُفض عاد المقدارُ وبقيت النافذة */
+  const _undo = objUndo(a);
   a.qty = q;
   a.shortQty = typeof asgRemain === "function" ? asgRemain(a) : 0;
-  persistSet("assignments", a);
-  closeModal();
-  showToast("عُدِّل مقدارُ الواجب", "success");
-  mount();
+  return saveOrUndo("assignments", a, _undo).then(ok => {
+    if (!ok) return false;
+    closeModal();
+    showToast("عُدِّل مقدارُ الواجب", "success");
+    mount();
+    return true;
+  });
 };
 
 /* =========================================================================
@@ -55609,12 +55645,19 @@ window.spNum = function (id, delta) {
    الكتابةُ فوق العدد تُرَدُّ إلى آخر آيةٍ في السورة، و«+» لا يتجاوزها،
    و«−» لا ينزل دون الأولى. وتبديلُ السورة يُعيد الحدَّ ويَقصُر ما زاد.
    ========================================================================= */
+/* (٧٢٩) عددُ آيات كلّ سورة — ثابتٌ منقولٌ من quran/surahs.json. كان ayahCountOf يُرجع صفراً
+   قبل أن يُحمَّل جدولُ السور، فيعجز حدُّ المراجعة (revPriorSpan) عن معرفة آخر المحفوظ، فتُولَّد
+   مراجعةٌ تبدأ من موضع الحفظ الجديد (ما لم يُحفظ بعد) في أوّل فتحٍ للصفحة. */
+const AYAH_COUNTS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 function ayahCountOf(v) {
   const s = String(v == null ? "" : v).trim();
   if (!s) return 0;
   const from = (typeof SP_SURAHS !== "undefined" && SP_SURAHS) ? SP_SURAHS
              : (typeof QSURAHS !== "undefined" && QSURAHS) ? QSURAHS : null;
-  if (!from || !from.length) return 0;
+  if (!from || !from.length) {
+    const k = Number(s);
+    return (isFinite(k) && k >= 1 && k <= 114) ? AYAH_COUNTS[k - 1] : 0;
+  }
   const n = Number(s);
   const rec = (isFinite(n) && n > 0)
     ? from.find(x => x && Number(x.i) === n)      /* قائمةٌ بأرقام السور */
@@ -59969,10 +60012,14 @@ document.addEventListener("click", (e) => {
         phone: val("#cx_phone", "—"),
         status: val("#cx_status", "نشط")
       };
-      DB.complexes.push(o); persistSet("complexes", o);
-      if (!STATE.complexId) STATE.complexId = o.id;
-      closeModal(); renderComplexSelect(); renderNav(); mount();
-      showToast("تمت إضافة المجمع وحفظه في قاعدة البيانات");
+      DB.complexes.push(o);
+      /* (٧٢٩) «أُضيف» بعد قبول الخادم — وإن رُفض لا يبقى في القائمة وتبقى النافذة */
+      saveOrUndo("complexes", o, () => { const k = DB.complexes.indexOf(o); if (k > -1) DB.complexes.splice(k, 1); }).then(ok => {
+        if (!ok) return;
+        if (!STATE.complexId) STATE.complexId = o.id;
+        closeModal(); renderComplexSelect(); renderNav(); mount();
+        showToast("تمت إضافة المجمع وحفظه في قاعدة البيانات");
+      });
       break;
     }
     case "edit-complex": {
@@ -59985,6 +60032,7 @@ document.addEventListener("click", (e) => {
       if (!mayEditComplex(cx)) { showToast("تعديلُ المجمّع لمدير النظام ومدير المجمّع", "warn"); break; }
       const name = val("#ecx_name", cx.name);
       if (!name) { showToast("اسم المجمع مطلوب", "warn"); break; }
+      const _ucx = objUndo(cx);
       cx.name = name;
       cx.manager = val("#ecx_manager", cx.manager || "");
       cx.facType = val("#ecx_factype", cx.facType || "");
@@ -59994,19 +60042,26 @@ document.addEventListener("click", (e) => {
       cx.region = val("#ecx_region", cx.region || "");
       cx.phone = val("#ecx_phone", cx.phone || "");
       cx.status = val("#ecx_status", cx.status);
-      persistSet("complexes", cx);
-      closeModal(); renderComplexSelect(); mount();
-      showToast("تم حفظ تعديلات المجمع");
+      /* (٧٢٩) «تم الحفظ» بعد قبول الخادم — وإن رُفض عاد المجمّعُ وبقيت النافذة */
+      saveOrUndo("complexes", cx, _ucx).then(ok => {
+        if (!ok) return;
+        closeModal(); renderComplexSelect(); mount();
+        showToast("تم حفظ تعديلات المجمع");
+      });
       break;
     }
     case "toggle-complex": {
       const cx = DB.complexes.find(x => x.id == t.dataset.id);
       if (!cx) { showToast("المجمع غير موجود", "warn"); break; }
       if (!mayEditComplex(cx)) { showToast("تعديلُ المجمّع لمدير النظام ومدير المجمّع", "warn"); break; }
+      const _ucx = objUndo(cx);
       cx.status = cx.status === "نشط" ? "متوقف" : "نشط";
-      persistSet("complexes", cx);
-      mount();
-      showToast(cx.status === "نشط" ? "تم تشغيل المجمع" : "تم إيقاف المجمع");
+      /* (٧٢٩) بعد قبول الخادم — وإن رُفض عادت الحالة */
+      saveOrUndo("complexes", cx, _ucx).then(ok => {
+        if (!ok) return;
+        mount();
+        showToast(cx.status === "نشط" ? "تم تشغيل المجمع" : "تم إيقاف المجمع");
+      });
       break;
     }
     case "switch-complex": {
@@ -60064,12 +60119,16 @@ document.addEventListener("click", (e) => {
     case "toggle-mosque": {
       const m = DB.mosques.find(x => x.id == t.dataset.id);
       if (!m) { showToast("المسجد غير موجود", "warn"); break; }
+      const _um = objUndo(m);
       m.status = m.status === "نشط" ? "متوقف مؤقت" : "نشط";
-      persistSet("mosques", m);
-      /* الفهرسُ العلنيّ يتبع الحالة فوراً (٤٣٢) — كان لا يُحدَّث إلا مع حفظ النموذج */
-      if (typeof window.pubMosqueIndexSync === "function") window.pubMosqueIndexSync();
-      mount();
-      showToast(m.status === "نشط" ? "تم تشغيل المسجد" : "تم إيقاف المسجد مؤقتاً");
+      /* (٧٢٩) الفهرسُ والإعلانُ بعد قبول الخادم — وإن رُفض عادت الحالة */
+      saveOrUndo("mosques", m, _um).then(ok => {
+        if (!ok) return;
+        /* الفهرسُ العلنيّ يتبع الحالة فوراً (٤٣٢) — كان لا يُحدَّث إلا مع حفظ النموذج */
+        if (typeof window.pubMosqueIndexSync === "function") window.pubMosqueIndexSync();
+        mount();
+        showToast(m.status === "نشط" ? "تم تشغيل المسجد" : "تم إيقاف المسجد مؤقتاً");
+      });
       break;
     }
     case "edit-mosque": modalEditMosque(t.dataset.id); break;
@@ -60079,6 +60138,7 @@ document.addEventListener("click", (e) => {
       const name = val("#ecx_name", m.name);
       if (!name) { showToast("اسم المسجد مطلوب", "warn"); break; }
       const emOldName = m.name;
+      const _um = objUndo(m);
       m.name = name;
       m.manager = val("#ecx_manager", m.manager || "");
       m.facType = val("#ecx_factype", m.facType || "");
@@ -60088,7 +60148,10 @@ document.addEventListener("click", (e) => {
       m.region = val("#ecx_region", m.region || "");
       m.phone = val("#ecx_phone", m.phone || "");
       m.status = val("#ecx_status", m.status);
-      persistSet("mosques", m);
+      /* (٧٢٩) المسجدُ يُحفظ أوّلاً؛ ونقلُ اسمه إلى ما يتبعه والفهرسُ و«تم الحفظ» بعد قبول
+         الخادم — وإن رُفض عاد المسجدُ كما كان وبقيت النافذة */
+      saveOrUndo("mosques", m, _um).then(ok => {
+      if (!ok) return;
       /* =================================================================
          الاسمُ المكرَّرُ يتبع الأصل (٤٣٠)
          -----------------------------------------------------------------
@@ -60112,6 +60175,7 @@ document.addEventListener("click", (e) => {
       try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
       closeModal(); mount();
       showToast("تم حفظ تعديلات المسجد");
+      });
       break;
     }
 
@@ -60147,6 +60211,7 @@ document.addEventListener("click", (e) => {
     case "edit-circle": modalEditCircle(t.dataset.id); break;
     case "save-edit-circle": {
       const c = DB.circles.find(x => x.id == t.dataset.id);
+      const _uc = c ? objUndo(c) : null;
       if (!c) { showToast("الحلقة غير موجودة", "warn"); break; }
       const name = val("#ec_name", c.name);
       if (!name) { showToast("اسم الحلقة مطلوب", "warn"); break; }
@@ -60268,15 +60333,19 @@ document.addEventListener("click", (e) => {
         });
       }
 
-      persistSet("circles", c);
-      /* «تم تعديل أو تحديث بيانات الحلقة» — تنبيهٌ لمعلّمها الحاليّ */
-      try {
-        if (c.teacherId) notifyUser(c.teacherId, "circleEdited",
-          "حُدِّثت بياناتُ حلقة «" + (c.name || "") + "».");
-      } catch (e) {}
-      if (synced) showToast("نُقل " + toArabicDigits(synced) + " طالباً إلى المعلّم الجديد", "info");
-      closeModal(); mount();
-      showToast("تم حفظ تعديلات الحلقة");
+      /* (٧٢٩) التنبيهُ و«تم الحفظ» بعد قبول الخادم الحلقةَ — وإن رُفضت عادت الحلقةُ كما كانت
+         وبقيت النافذة، ورسالةُ الرفض من persistFail */
+      saveOrUndo("circles", c, _uc).then(ok => {
+        if (!ok) return;
+        /* «تم تعديل أو تحديث بيانات الحلقة» — تنبيهٌ لمعلّمها الحاليّ */
+        try {
+          if (c.teacherId) notifyUser(c.teacherId, "circleEdited",
+            "حُدِّثت بياناتُ حلقة «" + (c.name || "") + "».");
+        } catch (e) {}
+        if (synced) showToast("نُقل " + toArabicDigits(synced) + " طالباً إلى المعلّم الجديد", "info");
+        closeModal(); mount();
+        showToast("تم حفظ تعديلات الحلقة");
+      });
       break;
     }
     case "delete-circle": {
@@ -60576,10 +60645,14 @@ document.addEventListener("click", (e) => {
     case "toggle-program": {
       const p = DB.programs.find(x => x.id == t.dataset.id);
       if (!p) { showToast("البرنامج غير موجود", "warn"); break; }
+      const _up = objUndo(p);
       p.status = p.status === "نشط" ? "متوقف" : "نشط";
-      persistSet("programs", p);
-      closePanel(); mount();
-      showToast(p.status === "نشط" ? "تم تشغيل البرنامج" : "تم إيقاف البرنامج");
+      /* (٧٢٩) بعد قبول الخادم — وإن رُفض عادت الحالة */
+      saveOrUndo("programs", p, _up).then(ok => {
+        if (!ok) return;
+        closePanel(); mount();
+        showToast(p.status === "نشط" ? "تم تشغيل البرنامج" : "تم إيقاف البرنامج");
+      });
       break;
     }
     case "delete-program": {
@@ -60726,10 +60799,14 @@ document.addEventListener("click", (e) => {
         manager: val("#m_manager", "—"), phone: val("#m_phone", "—"),
         /* لا تُخزَّن أعداد: كانت أصفاراً جامدة تُفضَّل على الحساب فتحجبه */
         status: val("#m_status", "نشط"), attendance: 0, plan: 0 };
-      DB.mosques.push(o); persistSet("mosques", o);
-      try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
-      closeModal(); renderNav(); mount();
-      showToast(mCx ? "أُضيف المسجد إلى " + complexName(mCx) : "أُضيف المسجد كمسجد مستقل");
+      DB.mosques.push(o);
+      /* (٧٢٩) «أُضيف» والفهرسُ بعد قبول الخادم — وإن رُفض لا يبقى في القائمة وتبقى النافذة */
+      saveOrUndo("mosques", o, () => { const k = DB.mosques.indexOf(o); if (k > -1) DB.mosques.splice(k, 1); }).then(ok => {
+        if (!ok) return;
+        try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
+        closeModal(); renderNav(); mount();
+        showToast(mCx ? "أُضيف المسجد إلى " + complexName(mCx) : "أُضيف المسجد كمسجد مستقل");
+      });
       break;
     }
     case "save-circle": {
@@ -60764,8 +60841,13 @@ document.addEventListener("click", (e) => {
       photoReset("c_photo");
       /* students لم يعد يُخزَّن: كان يُكتب صفراً ولا يُحدَّث أبداً بينما
          الطلاب مرتبطون بـ circleId — يُحسب الآن بـ circleCount. */
-      DB.circles.push(o); persistSet("circles", o);
-      closeModal(); renderNav(); mount(); showToast("تمت إضافة الحلقة"); break;
+      DB.circles.push(o);
+      /* (٧٢٩) «أُضيفت» بعد قبول الخادم — وإن رُفضت لا تبقى في القائمة وتبقى النافذة */
+      saveOrUndo("circles", o, () => { const k = DB.circles.indexOf(o); if (k > -1) DB.circles.splice(k, 1); }).then(ok => {
+        if (!ok) return;
+        closeModal(); renderNav(); mount(); showToast("تمت إضافة الحلقة");
+      });
+      break;
     }
     case "save-student": {
       const name = val("#s_name");
@@ -60921,8 +61003,13 @@ document.addEventListener("click", (e) => {
         order: Number(val("#d_order")) || (DB.dutyTypes.length + 1),
         needsId: val("#d_needs", ""),
         _o: DB.dutyTypes.length };
-      DB.dutyTypes.push(o); persistSet("dutyTypes", o);
-      closeModal(); mount(); showToast("تمت إضافة نوع الواجب"); break;
+      DB.dutyTypes.push(o);
+      /* (٧٢٩) بعد قبول الخادم — وإن رُفض لا يبقى في القائمة */
+      saveOrUndo("dutyTypes", o, () => { const k = DB.dutyTypes.indexOf(o); if (k > -1) DB.dutyTypes.splice(k, 1); }).then(ok => {
+        if (!ok) return;
+        closeModal(); mount(); showToast("تمت إضافة نوع الواجب");
+      });
+      break;
     }
 
     /* ---- Plan Builder ---- */
@@ -61097,6 +61184,7 @@ document.addEventListener("click", (e) => {
       if (!p || !pl) { showToast("الخطة غير موجودة", "warn"); break; }
       const ext = PLAN_EXTRA[id] || (PLAN_EXTRA[id] = pl.ext);
       const reason = val("#fz_reason", "—");
+      const _upl = objUndo(p), _uext = objUndo(ext);
       const wasFrozen = ext.health === "frozen";
       ext.health = wasFrozen ? "healthy" : "frozen";
       ext.healthReason = wasFrozen ? "أُعيد تفعيل الخطة." : "الخطة مجمّدة بقرار إداري.";
@@ -61107,9 +61195,12 @@ document.addEventListener("click", (e) => {
       p.frozen = !wasFrozen;
       if (!wasFrozen) { p.frozenAt = Date.now(); p.freezeReason = reason; }
       else { p.unfrozenAt = Date.now(); }
-      persistSet("plans", p);
       ext.history.unshift({ by: USER_NAME[STATE.iface], role: "مدير النظام", dt: "الآن", field: "حالة الخطة", before: wasFrozen ? "مجمدة" : "نشطة", after: wasFrozen ? "نشطة" : "مجمدة", reason });
-      persistPlan(id); closeModal(); mount(); showToast(wasFrozen ? "تم إعادة تفعيل الخطة" : "تم تجميد الخطة");
+      /* (٧٢٩) «جُمّدت/أُعيدت» بعد قبول الخادم — وإن رُفض عادت الخطةُ وسجلُّها كما كانا */
+      saveOrUndo("plans", p, () => { _upl(); _uext(); }).then(ok => {
+        if (!ok) return;
+        persistPlan(id); closeModal(); mount(); showToast(wasFrozen ? "تم إعادة تفعيل الخطة" : "تم تجميد الخطة");
+      });
       break;
     }
     case "comp-save": {
