@@ -5160,13 +5160,17 @@ window.ptAct = function (kind) {
      الإدارة إلى تسليم حسابٍ ضاعت كلمتُه: تعيينُ جديدةٍ تُعرض مرّةً
      واحدةً ثمّ تُسلَّم لصاحبها. */
   if (kind === "pwd") {
-    if (!isTopAdmin()) { showToast("تعيين كلمة المرور لمدير النظام وحده", "warn"); return; }
+    if (!isTopAdmin() && ["mosqueManager", "complexManager"].indexOf(myRoleNow()) < 0) {
+      showToast("تعيين كلمة المرور للإدارة ومدير المنشأة", "warn"); return;
+    }
     if (ids.length !== 1) { showToast("حدّد صفاً واحداً لتعيين كلمة مروره", "warn"); return; }
     const acc = ptAcctOf(ids[0]);
     if (!acc) {
       showToast("لا حساب دخولٍ لهذا السجلّ — أنشئ له حساباً أوّلاً", "warn");
       return;
     }
+    /* (٧٣٣) ومديرُ المنشأة لحسابات منشأته وحدها */
+    if (!mgrMayAccount(acc)) { showToast("هذا الحسابُ خارج منشأتك أو في دورٍ لا تملك إدارتَه", "warn"); return; }
     const uid0 = String(acc.uid || acc.id || "");
     if (!uid0) { showToast("لم يُعرف معرّفُ حساب الدخول", "warn"); return; }
     window.__ptPwdUid  = uid0;
@@ -5354,7 +5358,9 @@ window.ptDelete = async function () {
   if (!ids.length) { showToast("لم يُحدَّد مستخدمٌ للحذف", "warn"); return; }
 
   const me = (STATE && STATE.user) || {};
-  const canFn = (me.role === "admin" || me.role === "owner") && typeof spCallFn === "function";
+  /* (٧٣٣) ومديرُ المنشأة: الدالّةُ تحذف حسابَ الدخول لحسابات منشأته (requireAdminOrScopedManager) */
+  const canFn = (me.role === "admin" || me.role === "owner" || me.role === "mosqueManager" ||
+                 me.role === "complexManager") && typeof spCallFn === "function";
   let full = 0, docOnly = 0;
   const refused = [];
 
@@ -12534,7 +12540,11 @@ function selfSignupRequests() {
     .filter(u => {
       if (typeof isTopAdmin === "function" && isTopAdmin()) return true;
       const rk = String(u.requestedRole || u.role || "student");
-      return rk === "student" || rk === "parent";
+      /* (٧٣٣) بطلب صاحب المشروع: «إذا طلب معلّمٌ أو طالبٌ الانضمامَ لمسجد النور يعتمده مديرُ
+         مسجد النور لا مديرُ النظام» — فيرى مديرُ المنشأة كلَّ طلبٍ بدورٍ يملك منحَه (GRANTABLE)،
+         لا الطالبَ ووليَّ الأمر وحدَهما. وطلباتُ مديري المساجد تبقى لمن فوقهم */
+      return rk === "student" || rk === "parent" ||
+             (typeof canGrantRole === "function" && canGrantRole(rk));
     })
     .map(u => {
       const roleAr = (USER_ROLES.find(x => x.k === (u.requestedRole || u.role)) || {}).h ||
@@ -25082,7 +25092,8 @@ window.planPromoteDo = function (planId, levelId) {
      كان يُتجاوز بنقرةٍ كغيره. والمالك يتجاوزه استثناءً موثَّقاً. */
   const gate = promoteGate(p);
   if (gate && !gate.open) {
-    if (!isTopAdmin()) {
+    /* (٧٣٣) ومديرُ المنشأة يملك التجاوزَ الموثَّقَ في منشأته — بلا رجوعٍ إلى مدير النظام */
+    if (!isTopAdmin() && ["mosqueManager", "complexManager"].indexOf(myRoleNow()) < 0) {
       showToast("انتقال هذا المستوى " + gate.typeAr + " — " + gate.waiting, "warn");
       return;
     }
@@ -50891,6 +50902,21 @@ function canGrantRole(target, actor) {
   const a = actor || (STATE && STATE.user) || {};
   const list = GRANTABLE[String(a.role || "")] || [];
   return list.indexOf(String(target || "")) > -1;
+}
+
+/* (٧٣٣) مديرُ المنشأة يدير حسابَ منشأته بلا رجوعٍ إلى مدير النظام — كشرط الخادم
+   (requireAdminOrScopedManager في functions/index.js): دورٌ يملك منحَه، وحسابٌ في مسجده
+   (أو في مجمّعه لمدير المجمّع). ومديرُ النظام يدير الجميع. */
+function mgrMayAccount(acc, actor) {
+  const a = actor || (STATE && STATE.user) || {};
+  if (isTopAdmin(a)) return true;
+  if (!acc || ["mosqueManager", "complexManager"].indexOf(String(a.role || "")) < 0) return false;
+  if (!canGrantRole(String(acc.role || acc.requestedRole || ""), a)) return false;
+  const ls = (p, one, many) => [].concat(p && p[one] ? [String(p[one])] : [],
+    (p && Array.isArray(p[many]) ? p[many] : []).map(String)).filter(Boolean);
+  const myMq = ls(a, "mosqueId", "mosqueIds"), myCx = ls(a, "complexId", "complexIds");
+  if (ls(acc, "mosqueId", "mosqueIds").some(m => myMq.indexOf(m) > -1)) return true;
+  return a.role === "complexManager" && ls(acc, "complexId", "complexIds").some(c => myCx.indexOf(c) > -1);
 }
 
 /* =========================================================================

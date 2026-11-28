@@ -47,6 +47,37 @@ async function requireAdmin(req) {
   return { uid, profile: p };
 }
 
+/* (٧٣٣) مديرُ المسجد ومديرُ المجمّع يديران حساباتِ منشأتهما بلا رجوعٍ إلى مدير النظام:
+   تعيينُ كلمة المرور وحذفُ الحساب — للأدوار التي يملكان منحَها (كـ grantableRoles في
+   firestore.rules و GRANTABLE في app.js)، ولحسابٍ داخل منشأتهما وحدَها. */
+const MGR_GRANTABLE = {
+  complexManager: ["mosqueManager", "supervisor", "teacher", "parent", "student", "donor"],
+  mosqueManager:  ["supervisor", "teacher", "parent", "student"]
+};
+function listOf(p, one, many) {
+  return [].concat(p && p[one] ? [String(p[one])] : [], (p && Array.isArray(p[many]) ? p[many] : []).map(String))
+    .filter(Boolean);
+}
+/** المنادي مديرُ نظامٍ، أو مديرُ منشأةٍ والحسابُ المستهدَف من منشأته وفي دورٍ يملك منحَه؟ */
+async function requireAdminOrScopedManager(req, target) {
+  const uid = req.auth && req.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "سجّل الدخول أولاً.");
+  const p = await profileOf(uid);
+  if (!p || p.active === false) throw new HttpsError("permission-denied", "حسابك موقوف.");
+  if (p.role === "admin" || p.role === "owner") return { uid, profile: p, isAdmin: true };
+  const may = MGR_GRANTABLE[p.role];
+  if (!may) throw new HttpsError("permission-denied", "هذه العملية للإدارة وحدها.");
+  if (!target) throw new HttpsError("not-found", "المستخدم غير موجود.");
+  const role = String(target.role || target.requestedRole || "");
+  if (may.indexOf(role) === -1) throw new HttpsError("permission-denied", "لا تملك إدارةَ حسابٍ بدور «" + role + "».");
+  const myMq = listOf(p, "mosqueId", "mosqueIds"), myCx = listOf(p, "complexId", "complexIds");
+  const tMq = listOf(target, "mosqueId", "mosqueIds"), tCx = listOf(target, "complexId", "complexIds");
+  const inMq = tMq.some(m => myMq.indexOf(m) > -1);
+  const inCx = p.role === "complexManager" && tCx.some(c => myCx.indexOf(c) > -1);
+  if (!inMq && !inCx) throw new HttpsError("permission-denied", "هذا الحسابُ خارج منشأتك.");
+  return { uid, profile: p, isAdmin: false };
+}
+
 /** سجل تدقيق — يُكتب مع كل عملية حساسة */
 async function audit(actorUid, actorName, action, target, detail) {
   try {
@@ -85,12 +116,12 @@ async function countryCode() {
    ١) حذف المستخدم كاملاً
    ========================================================================= */
 exports.deleteUserFully = onCall(opts, async (req) => {
-  const me = await requireAdmin(req);
   const uid = String((req.data && req.data.uid) || "").trim();
   if (!uid) throw new HttpsError("invalid-argument", "معرّف المستخدم مطلوب.");
-  if (uid === me.uid) throw new HttpsError("failed-precondition", "لا تحذف حسابك أنت.");
-
   const target = await profileOf(uid);
+  /* (٧٣٣) والمديرُ لحسابات منشأته */
+  const me = await requireAdminOrScopedManager(req, target);
+  if (uid === me.uid) throw new HttpsError("failed-precondition", "لا تحذف حسابك أنت.");
 
   /* آخر مدير لا يُحذف — وإلا بقي النظام بلا مالك */
   if (target && (target.role === "admin" || target.role === "owner")) {
@@ -125,12 +156,16 @@ exports.updateUserLogin = onCall(opts, async (req) => {
 
   const isAdmin = caller.role === "admin" || caller.role === "owner";
   const isSelf  = callerUid === uid;
-  if (!isAdmin && !isSelf) {
-    throw new HttpsError("permission-denied", "لا تعدّل بيانات دخول غيرك.");
-  }
 
   const target = await profileOf(uid);
   if (!target) throw new HttpsError("not-found", "المستخدم غير موجود.");
+
+  /* (٧٣٣) ومديرُ المنشأة لحساباتها — بالشرط نفسِه الذي يحذف به (requireAdminOrScopedManager) */
+  let isMgr = false;
+  if (!isAdmin && !isSelf) {
+    await requireAdminOrScopedManager(req, target);
+    isMgr = true;
+  }
 
   let email    = String((req.data && req.data.email) || "").trim().toLowerCase();
   let username = String((req.data && req.data.username) || "").replace(/\D/g, "");
@@ -144,7 +179,7 @@ exports.updateUserLogin = onCall(opts, async (req) => {
   if (!email && !username && !password)
     throw new HttpsError("invalid-argument", "لا جديد للحفظ.");
   if (password) {
-    if (!isAdmin) throw new HttpsError("permission-denied", "تعيينُ كلمة المرور لمدير النظام وحده.");
+    if (!isAdmin && !isMgr) throw new HttpsError("permission-denied", "تعيينُ كلمة المرور للإدارة وحدها.");
     if (password.length < 8)
       throw new HttpsError("invalid-argument", "كلمة المرور ثمانية أحرف على الأقل.");
   }
