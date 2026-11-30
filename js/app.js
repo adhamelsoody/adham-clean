@@ -6475,7 +6475,7 @@ function facPickField(id, u) {
   const row = (kind, f) => {
     const k = facKey(kind, f.id);
     const on = sel.indexOf(k) > -1;
-    return `<label class="fp-item ${on ? "on" : ""}">
+    return `<label class="fp-item ${on ? "on" : ""}${kind === "complex" ? " fp-cx" : ""}">
       <input type="checkbox" value="${esc(k)}" ${on ? "checked" : ""}
         onchange="window.facPickToggle(this)">
       <span class="fp-ico">${ic(kind === "mosque" ? "mosque" : "building", 15)}</span>
@@ -6489,7 +6489,7 @@ function facPickField(id, u) {
   }
 
   return `<div class="fp-box" id="${id}">
-    ${cx.length ? `<div class="fp-group">المجمعات</div>${cx.map(f => row("complex", f)).join("")}` : ""}
+    ${cx.length ? `<div class="fp-group fp-cx">المجمعات</div>${cx.map(f => row("complex", f)).join("")}` : ""}
     ${mq.length ? `<div class="fp-group">المساجد</div>${mq.map(f => row("mosque", f)).join("")}` : ""}
   </div>`;
 }
@@ -6673,6 +6673,17 @@ function permsValue() {
 window.roleChanged = function (selEl) {
   const wrap = document.querySelector(".perm-wrap");
   if (wrap) wrap.style.display = selEl.value === "teacher" ? "" : "none";
+  /* (٧٣٥) عنوانُ حقل المنشآت يتبع الدور: «مسجد المعلّم» للمعلّم، و«أماكن الإشراف» لغيره */
+  try {
+    const t = selEl.value === "teacher";
+    const fw = document.getElementById("usFacWrap");
+    if (fw) fw.classList.toggle("us-fac-tch", t);
+    const fl = document.getElementById("usFacLbl");
+    if (fl) fl.textContent = t ? "مسجد المعلّم" : "أماكن الإشراف";
+    const fh = document.getElementById("usFacHint");
+    if (fh) fh.innerHTML = t ? "المسجد الذي يعمل فيه المعلّم — ومنه يرى حلقاته وطلابه."
+                             : "اختر منشأة أو أكثر. ترك الاختيار فارغاً يعني <strong>كل المنشآت</strong>.";
+  } catch (e) { console.warn("roleChanged/fac:", e); }
 
   /* حقلُ «الأبناء» يحلّ محلّ «أماكن الإشراف» لوليّ الأمر، وهما يُبنيان
      مع النموذج. فتبديلُ الدور يستلزم إعادةَ بنائه — وإلا بقي الحقلُ
@@ -6794,9 +6805,12 @@ window.userForm = function (id, presetRole) {
           u.kidsRequested.map(k => esc(k.name) + (k.idNo ? " · " + esc(k.idNo) : "")).join(" · "))}
       </div>` : ""}
       ` : `
-      <div class="field full"><label>أماكن الإشراف</label>
+      <!-- (٧٣٥) «المعلّم عند انضمامه يظهر لي أنه مشرف»: الحقلُ عنوانُه «أماكن الإشراف» ومجمّعُ مسجده
+           مؤشَّرٌ فيه — فيبدو المعلّمُ مشرفاً على المجمّع. للمعلّم: «مسجد المعلّم»، ويُخفى قسمُ المجمّعات
+           عرضاً فقط (يبقى ما فيه مختاراً ويُحفظ كما كان، فلا يتغيّر نطاقُه) -->
+      <div class="field full${role === "teacher" ? " us-fac-tch" : ""}" id="usFacWrap"><label id="usFacLbl">${role === "teacher" ? "مسجد المعلّم" : "أماكن الإشراف"}</label>
         ${facPickField("usFacs", u)}
-        <div class="hint">اختر منشأة أو أكثر. ترك الاختيار فارغاً يعني <strong>كل المنشآت</strong>.</div>
+        <div class="hint" id="usFacHint">${role === "teacher" ? "المسجد الذي يعمل فيه المعلّم — ومنه يرى حلقاته وطلابه." : "اختر منشأة أو أكثر. ترك الاختيار فارغاً يعني <strong>كل المنشآت</strong>."}</div>
       </div>`}
       <div class="field full">
         <div class="toggle-row"><div class="tr-text"><strong>الحساب فعّال</strong>
