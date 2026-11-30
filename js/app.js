@@ -15128,6 +15128,11 @@ const MOSQUE_CFG_KEYS = [
 
 let CFG_BASE = null;        /* الإعدادات العامة كما في السحابة — بلا طبقة */
 let CFG_MOSQUE = "";        /* المسجد الذي دُمجت طبقته في هذه الجلسة */
+/* (٧٣٥) مفاتيحُ طبقة المسجد من خارج MOSQUE_CFG_KEYS — «مديرُ المسجد له كلُّ الصلاحيات في مسجده»:
+   ما يعدّله من الإعدادات يُكتب في طبقة مسجده كائناً ما كان، فتُدمج كلُّ مفاتيح m.cfg */
+let CFG_EXTRA = [];
+const cfgKeysOf = m => MOSQUE_CFG_KEYS.concat(Object.keys((m && m.cfg) || {})
+  .filter(k => MOSQUE_CFG_KEYS.indexOf(k) < 0 && k !== "id" && k !== "_o"));
 
 const cfgClone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -15144,14 +15149,17 @@ function cfgApplyOverlay(fresh) {
   /* fresh: الإعداداتُ جاءت للتوّ من السحابة فهي العامّ الخالص */
   if (fresh || CFG_BASE === null) CFG_BASE = cfgClone(DB.settings) || {};
   /* الرجوعُ إلى العامّ ثمّ دمجُ الطبقة — فلا تتراكم طبقتان */
-  MOSQUE_CFG_KEYS.forEach(k => {
+  MOSQUE_CFG_KEYS.concat(CFG_EXTRA).forEach(k => {
     if (CFG_BASE[k] === undefined) delete DB.settings[k];
     else DB.settings[k] = cfgClone(CFG_BASE[k]);
   });
   CFG_MOSQUE = "";
+  CFG_EXTRA = [];
   const m = cfgOwnMosque();
   if (!m || !m.cfg) return;
-  MOSQUE_CFG_KEYS.forEach(k => { if (m.cfg[k] !== undefined) DB.settings[k] = cfgClone(m.cfg[k]); });
+  const _keys = cfgKeysOf(m);
+  CFG_EXTRA = _keys.filter(k => MOSQUE_CFG_KEYS.indexOf(k) < 0);
+  _keys.forEach(k => { if (m.cfg[k] !== undefined) DB.settings[k] = cfgClone(m.cfg[k]); });
   CFG_MOSQUE = String(m.id);
 }
 
@@ -15165,7 +15173,7 @@ function cfgFor(mid) {
   const c = CFG_FOR_CACHE[String(mid)];
   if (c && c.cfg === m.cfg && c.base === base) return c.out;
   const out = Object.assign({}, base);
-  MOSQUE_CFG_KEYS.forEach(k => { if (m.cfg[k] !== undefined) out[k] = m.cfg[k]; });
+  cfgKeysOf(m).forEach(k => { if (m.cfg[k] !== undefined) out[k] = m.cfg[k]; });
   CFG_FOR_CACHE[String(mid)] = { cfg: m.cfg, base, out };
   return out;
 }
@@ -15201,21 +15209,35 @@ function cfgRouteSave(obj) {
     if (nrm(v) === nrm(base[k])) delete cfg[k];      /* كالعامّ: لا طبقة */
     else cfg[k] = cfgClone(v);
   });
-  /* ما ليس من إعدادات المسجد لا يُكتب — ويُعاد في الذاكرة إلى العامّ */
-  let foreign = 0;
+  /* (٧٣٥) «مديرُ المسجد له كلُّ الصلاحيات دون الرجوع إلى مدير النظام»: كان ما ليس من
+     MOSQUE_CFG_KEYS يُعاد إلى العامّ مع رسالة «بعض ما عدّلته إعداداتٌ عامّة للنظام — تعديلها
+     للإدارة العليا» (درجةُ الالتزام · آليةُ الخصم …). فصار يُكتب في طبقة مسجده ويسري عليه وحدَه.
+     وخطةُ البرنامج المثبَّت (sysPrgCfg) طبقتُها planCfg — حيث تقرؤها sysPrgCfg() لطلاب المسجد. */
+  const prevPlan = m.planCfg;
   Object.keys(obj).forEach(k => {
     if (k === "id" || k === "_o" || MOSQUE_CFG_KEYS.indexOf(k) > -1) return;
-    if (JSON.stringify(obj[k]) !== JSON.stringify(base[k])) {
-      foreign++;
+    if (JSON.stringify(obj[k]) === JSON.stringify(base[k])) { delete cfg[k]; return; }
+    if (k === "sysPrgCfg") {
+      const nv = obj[k] || {}, bv = base[k] || {};
+      Object.keys(nv).forEach(pid => {
+        const a = nv[pid] || {}, b = bv[pid] || {};
+        /* ما تغيّر وحدَه — فلا تُنسخ الخطةُ المثبَّتة كلُّها إلى المسجد فتحجب ما يُعدَّل فيها لاحقاً */
+        const d = {};
+        Object.keys(a).forEach(f => { if (JSON.stringify(a[f]) !== JSON.stringify(b[f])) d[f] = cfgClone(a[f]); });
+        if (!Object.keys(d).length) return;
+        m.planCfg = Object.assign({}, m.planCfg || {});
+        m.planCfg[pid] = Object.assign({}, m.planCfg[pid] || {}, d);
+      });
       if (base[k] === undefined) delete DB.settings[k]; else DB.settings[k] = cfgClone(base[k]);
+      return;
     }
+    cfg[k] = cfgClone(obj[k]);
   });
-  if (foreign) showToast("بعض ما عدّلته إعداداتٌ عامّة للنظام — تعديلها للإدارة العليا", "info");
 
   const prev = m.cfg;
   m.cfg = cfg;
   return Promise.resolve(persistSet("mosques", m)).then(ok => {
-    if (ok === false) m.cfg = prev;
+    if (ok === false) { m.cfg = prev; if (prevPlan === undefined) delete m.planCfg; else m.planCfg = prevPlan; }
     cfgApplyOverlay();
     return ok;
   });
@@ -17553,8 +17575,8 @@ window.dedCommitSet = function (pid, value) {
     DB.settings.sysPrgCfg[String(pid)] = Object.assign({}, raw, { commit: value });
     dedPersistSettings().then(ok => {
       if (ok === false) {
-        const r2 = DB.settings.sysPrgCfg[String(pid)];
-        if (prev == null) delete r2.commit; else r2.commit = prev;
+        const r2 = (DB.settings.sysPrgCfg || {})[String(pid)];
+        if (r2) { if (prev == null) delete r2.commit; else r2.commit = prev; }
         showToast("تعذّر حفظ درجة الالتزام", "warn");
       } else showToast("حُفظت درجة الالتزام", "success");
       dedRefreshView(pid);
