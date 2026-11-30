@@ -22607,6 +22607,32 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     });
     return lo && hi ? { fromS: lo.s, fromA: lo.a, toS: hi.s, toA: hi.a } : null;
   };
+  /* (٧٣٥) «في اليوم التالي يكون التثبيتُ هو ما سمعه أمس — الحفظُ الجديدُ الخاصُّ بيوم أمس يكون تاني
+     يوم تثبيت». كان التثبيتُ يبدأ من السورة التي قبل سورة الحفظ، فإن كان حفظُ الأمس في سورة الحفظ
+     نفسِها (النبأ ١–٥ والحفظُ اليومَ من النبأ ٦) لم يُوجد درسٌ هناك فأُعطي بالمقدار من سورةٍ لم تُدرس
+     في البرنامج (المرسلات كلُّها). فالتثبيتُ الآن آخرُ الدروس المنجزة في البرنامج قبل اليوم — بعددها
+     المحدَّد — ولا يبلغ موضعَ حفظ اليوم. ومن لا درسَ له في البرنامج بعدُ يبقى على الحكم السابق. */
+  {
+    const _pl2 = (cur("plans") || []).find(p => p && p.superseded !== true && String(p.studentId) === String(studentId));
+    const _since2 = _pl2 && _pl2.programSince ? String(_pl2.programSince) : "";
+    const _day2 = String(beforeDate || (typeof todayISO === "function" ? todayISO() : ""));
+    const recent = lastLessons(studentId, want, a =>
+      (!_since2 || String(a.date || "") >= _since2) && (!_day2 || String(a.date || "") < _day2));
+    const r = recent.length ? spanP(recent) : null;
+    /* والدروسُ متّصلةٌ بموضع الحفظ: منتهاها في سورة الحفظ أو التي قبلها. فإن نُقل الحفظُ إلى سورةٍ
+       أخرى بقي الحكمُ السابق: «التثبيتُ على حسب مقداره قبل الحفظ مباشرةً» */
+    const _adj = r && (Number(r.toS) === Number(up.s) || Number(r.toS) === (back ? Number(up.s) + 1 : Number(up.s) - 1));
+    if (r && _adj) {
+      let okR = true;
+      if (pr(r.toS, r.toA) >= pr(up.s, up.a)) {
+        const pv = fixPrevAyah(up.s, up.a, back);
+        if (pv && Number(pv.s) > 0 && Number(pv.a) > 0 && pr(pv.s, pv.a) >= pr(r.fromS, r.fromA)) { r.toS = pv.s; r.toA = pv.a; }
+        else okR = false;
+      }
+      if (okR) return Object.assign(r, { lessons: new Set(recent.map(x => String(x.date))).size });
+    }
+  }
+
   let P = fixSurahBefore(up.s, back);
   if (!P) return null;
 
