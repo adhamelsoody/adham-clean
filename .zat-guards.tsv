@@ -324,3 +324,4 @@ js/app.js	function mgrMayAccount(acc, actor) {	مدير المسجد يدير ح
 js/app.js	      if (_userAct) LINK_ACT = Date.now();	حارس الارتباط لا يُسقط ما يتبع الحفظ (٧٣٤)
 firestore.rules	      return sv(d, 'mosqueId') != '' && (r == "mosqueManager" || (r == "teacher" && hasMosque()));	المعلّم محصور في مسجده (٧٣١)
 functions/index.js	async function requireAdminOrScopedManager(req, target) {	الدوال: المدير لحسابات منشأته (٧٣٣)
+zat-deploy.ps1	# (٧٣٠) يُحفظ هذا الملفُّ بترميز UTF-8 مع BOM	بوابة النشر تعمل في Windows PowerShell 5 (٧٣٠)
