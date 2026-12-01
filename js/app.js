@@ -22699,35 +22699,24 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     }
   }
 
-  let P = fixSurahBefore(up.s, back);
-  if (!P) return null;
-
-  /* ١) الدروسُ المنجزةُ المتّصلةُ بالحفظ إلى الوراء */
-  const pool = lastLessons(studentId, 100000);
-  const used = new Set(), days = new Set(), picked = [];
-  let guard = 0;
-  while (P && days.size < want && guard++ < 400) {
-    const pp = pr(P.s, P.a);
-    const L = pool.find(x => {
-      if (!x || used.has(x) || !(Number(x.fromS) > 0) || !(Number(x.toS) > 0)) return false;
-      const a = pr(x.fromS, x.fromA), b = pr(x.toS, x.toA);
-      return Math.min(a, b) <= pp && pp <= Math.max(a, b);
-    });
-    if (!L) break;
-    used.add(L); picked.push(L); days.add(String(L.date));
-    const fa = pr(L.fromS, L.fromA) <= pr(L.toS, L.toA)
-      ? { s: L.fromS, a: L.fromA } : { s: L.toS, a: L.toA };     /* أوّلُه في جهة السير */
-    P = fixPrevAyah(fa.s, fa.a, back);
+  /* =======================================================================
+     (٧٣٩) معاييرُ التثبيت الثابتة — «لا أريد أن تختلف المعايير مرّةً أخرى»
+     -----------------------------------------------------------------------
+     ثلاثةُ أحكامٍ لا رابعَ لها، لكلّ الطلاب (موثّقةٌ في CLAUDE.md ومقفلةٌ باختبار t-criteria):
+       ١) أوّلُ يومٍ في البرنامج: لا تثبيت (أعلاه).
+       ٢) له دروسُ حفظٍ ناجحةٌ قبل اليوم في البرنامج، بعد آخر نقلٍ يدويٍّ لموضعه، متّصلةٌ بموضع
+          الحفظ: التثبيتُ آخرُ N منها، ولا يبلغ حفظَ اليوم (أعلاه).
+       ٣) وإلّا: N × مقدارِ الحفظ «قبل الحفظ مباشرةً» — من الآية التي تسبق موضعَ الحفظ في جهة
+          السير، إلى الوراء (اختيارُ صاحب المشروع: سلوم في الكافرون ٢ ← تثبيتُه الكافرون ١ فما قبلها).
+     وكان بين (٢) و(٣) حكمٌ رابع — دروسٌ قديمةٌ متّصلةٌ بما «قبل سورة الحفظ» ومن أيّ برنامج — وكان
+     الحكمُ (٣) يبدأ من السورة التي قبل سورة الحفظ لا من الآية التي قبله؛ فاختلفت النتيجةُ من طالبٍ
+     لآخر بحسب تاريخه. أُزيلا. */
+  let start = fixPrevAyah(up.s, up.a, back);
+  if (start && Number(start.s) > 0 && !(Number(start.a) > 0)) {
+    const _c = Number(ayahCountOf(start.s)) || 0;
+    start = _c > 0 ? { s: Number(start.s), a: _c } : null;
   }
-  const start = fixSurahBefore(up.s, back);
-  if (picked.length) {
-    const r = spanP(picked);
-    if (r) {
-      /* ولا يتجاوز ما قبل سورة الحفظ: درسٌ يمتدّ إلى ما بعده يُقصّ عنده */
-      if (pr(r.toS, r.toA) > pr(start.s, start.a)) { r.toS = start.s; r.toA = start.a; }
-      return Object.assign(r, { lessons: days.size });
-    }
-  }
+  if (!start || !(Number(start.s) > 0) || !(Number(start.a) > 0)) return null;
 
   /* ٢) لا درسَ متّصلٌ بالحفظ: بالمقدار — الدروسُ × مقدارِ الحفظ، قبل الحفظ مباشرةً */
   const total = want * (Number(up.qty) || 1);
