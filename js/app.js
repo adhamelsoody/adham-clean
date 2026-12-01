@@ -21782,14 +21782,17 @@ function asgCapToSurah(a, end) {
    كما ضبطتها الإدارة (طالبٌ ملتحقٌ بمحفوظٍ سابق). ولا تُكتب بياناتٌ هنا
    ولا يُمَسُّ ارتباط: حسابٌ محض.
    ========================================================================= */
-function hifzSpanOf(studentId, dir) {
+function hifzSpanOf(studentId, dir, beforeDate) {
   const list = (typeof asgOf === "function") ? asgOf(studentId) : [];
+  /* (٧٣٥) ما حُفظ قبل يوم الواجب وحدَه — حفظُ اليوم نفسِه لم يُحفظ بعدُ فلا يُراجَع فيه */
+  const _bd = beforeDate ? String(beforeDate) : "";
   let lo = null, hi = null;
   /* الطرفان في جهة السير: «من الناس» السورُ تنازلاً والآياتُ تصاعداً */
   const R = p => progRank(p[0], p[1], dir || "forward");
   (list || []).forEach(function (a) {
     if (!a || String(a.kind || "").replace("_makeup", "") !== "hifz") return;
     if (a.status !== "done") return;
+    if (_bd && a.date && String(a.date) >= _bd) return;
     const fS = Number(a.fromS) || 0, fA = Number(a.fromA) || 1;
     const tS = Number(a.toS) || fS,  tA = Number(a.toA) || fA;
     [[fS, fA], [tS, tA]].forEach(function (p) {
@@ -21882,7 +21885,10 @@ function revPriorSpan(a, dir) {
 
 function hifzLimitFor(a) {
   const dir = dirOf(a && a.direction) === "backward" ? "backward" : "forward";
-  let sp = hifzSpanOf(a && a.studentId, dir);
+  /* (٧٣٥) «في اليوم الأوّل لا يكون له مراجعة — كيف يسمّع مرّتين نفسَ الكمّ؟»: كان حفظُ اليوم
+     المنجَزُ يُعدّ محفوظاً فتُعطى المراجعةُ مداه نفسَه (حفظ: الناس ١–الإخلاص ٣، ومراجعة: الناس ١–
+     الفلق ٥). فالمحفوظُ ما سُمِّع قبل يوم الواجب. */
+  let sp = hifzSpanOf(a && a.studentId, dir, a && a.date);
   if (!sp) {
     const pr = revPriorSpan(a, dir);
     if (pr === "none") return { none: true, dir: dir, back: dir === "backward" };
@@ -21931,7 +21937,11 @@ function hifzLimitFor(a) {
        المحفوظَ كلَّه بقيت المراجعةُ على المحفوظ من أوّله بمقدارها، ولا تسقط. وكان سقوطُها هنا
        هو ما يُري المعلّمَ ثلاثةَ واجباتٍ ثمّ اثنين: التثبيتُ بالمقدار يُحسب بعد لحظة، فإذا وصل
        وغطّى المحفوظَ سقطت المراجعة. */
-    else if (nearer && !room) { /* يبقى الحدُّ منتهى الحفظ */ }
+    /* (٧٣٥) «المراجعةُ من المحفوظ خارجَ التثبيت، وإن لم يبقَ شيءٌ فلا مراجعة»: وهو أحدثُ من (٦٩٠).
+       كان التثبيتُ إذا غطّى المحفوظَ كلَّه تُعطى المراجعةُ المدى نفسَه — أو ما بعده في غير ترتيب
+       السير («مراجعة: من الشمس ٨ إلى الفلق ٥» والطالبُ لم يحفظ إلّا الناسَ إلى الإخلاص). فلا
+       مراجعة حتى يتجاوز المحفوظُ مدى التثبيت، وتبقى بعدها في جهة الخطة نفسِها. */
+    else if (nearer && !room) return { none: true, dir: dir, back: back };
   }
   return { lim: lim, excl: excl, home: sp.lo, back: back, dir: dir };
 }
