@@ -25191,6 +25191,8 @@ window.planPromoteDo = function (planId, levelId) {
     closeModal();
     showToast("رُقّي إلى " + lv.name, "success");
     mount();
+    /* (٧٣٥) بطاقةُ الطالب المفتوحة تُعاد بالمستوى الجديد — mount لا يرسمها فبقيت على القديم */
+    try { if (st && document.querySelector(".sp-page") && typeof panelStudent === "function") panelStudent(st.id, true); } catch (e) {}
     return true;
   });
 };
@@ -55510,6 +55512,23 @@ function panelStudent(id, keepDraft) {
           <div class="sp-box"><small>المستوى</small><strong>${esc(stuLevelName(s) || "—")}</strong></div>
           <button class="btn btn-ghost btn-sm"
             onclick="window.spProgLevel('${jsAttr(s.id)}')">${ic("edit", 14)} تغيير</button>
+          ${(() => {
+            /* (٧٣٥) «زرّ لنقل الطالب إلى المستوى الآخر عند انتهائه من مرحلته»: كانت الترقيةُ في صفحة
+               الخطط و«قرارات الانتقال» وحدهما. هنا الزرُّ نفسُه (planPromote ← planPromoteDo) بحارسه
+               وشرطِ المستوى؛ يظهر لمن يملك الترقية (المشرف ومدير المسجد/المجمّع والإدارة) متى كان
+               للطالب مستوى تالٍ، ويُبرَز حين يُتمّ مستواه. */
+            try {
+              if (!canPromoteLevel()) return "";
+              const _pl = planOfStudent(s);
+              const _nx = _pl && _pl.levelId ? nextLevelOf(_pl) : null;
+              if (!_nx) return "";
+              const _pg = levelProgress(_pl);
+              const _done = !!((_pg && _pg.complete) || _pl.awaitingPromotion);
+              return `<button class="btn ${_done ? "btn-primary" : "btn-ghost"} btn-sm sp-promote"
+                onclick="window.planPromote('${jsAttr(_pl.id)}')"
+                title="ينتقل إلى ${esc(_nx.name)}">${ic("swap", 14)} ${_done ? "أنهى المستوى — " : ""}نقل إلى ${esc(_nx.name)}</button>`;
+            } catch (e) { console.warn("sp-promote:", e); return ""; }
+          })()}
         </div>
       </div>
     </section>
