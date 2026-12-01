@@ -22637,7 +22637,21 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     return r ? Object.assign(r, { lessons: lessons.length }) : null;
   }
 
-  const back = dirOf(up.dir) === "backward";
+  let back = dirOf(up.dir) === "backward";
+  /* (٧٣٥) «التثبيتُ هنا تجاوز الحفظ» (حفظ: الليل ١–١٦، وتثبيت: الشمس ٣–١٣): الطالبُ يحفظ من الناس
+     نزولاً (الضحى ثمّ الليل) واتجاهُ الخطة المسجَّلُ تصاعديّ، فحُسب «ما قبل الحفظ» في الجهة الأخرى —
+     الشمس، ولم يحفظها. فجهةُ التثبيت من سير الطالب نفسِه: آخرُ درس حفظٍ منجزٍ قبل اليوم في سورةٍ
+     بعد سورة الحفظ في المصحف = تنازليّ، وقبلها = تصاعديّ. وإن كان في سورة الحفظ بقيت جهةُ الخطة. */
+  try {
+    const _d3 = String(beforeDate || (typeof todayISO === "function" ? todayISO() : ""));
+    const _lh = asgOf(studentId).filter(a => a && String(a.kind || "").indexOf("hifz") === 0 &&
+        a.status === "done" && Number(a.toS) > 0 && (!_d3 || String(a.date || "") < _d3))
+      .sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")) || (Number(y.ts) || 0) - (Number(x.ts) || 0))[0];
+    if (_lh) {
+      const _ls = Number(_lh.toS), _us = Number(up.s);
+      if (_ls > _us) back = true; else if (_ls < _us) back = false;
+    }
+  } catch (e) { console.warn("جهة التثبيت:", e); }
   /* ترتيبُ السير (progRank): «من الناس» السورُ تنازلاً والآياتُ تصاعداً */
   const pr = (sv, av) => progRank(sv, av, back ? "backward" : "forward");
   /* المدى من أوّله في جهة السير إلى آخره */
