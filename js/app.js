@@ -22638,6 +22638,12 @@ function fixRangeFor(studentId, upTo, beforeDate) {
   }
 
   let back = dirOf(up.dir) === "backward";
+  /* (٧٣٨) «في التثبيت بعض الطلاب تُضبط معهم وبعضهم لا» (حماده: الحفظ الليل ١، والتثبيت الشمس ٣–١٣ —
+     درسٌ من أسبوعٍ قبل أن يُنقل موضعُ حفظه): الدرسُ الذي سبق نقلَ موضع الحفظ يدويّاً (hifzPosTs) ليس
+     «ما سمعه أمس» ولا يدلّ على جهة السير — فلا يُبنى عليه التثبيت، ويبقى حكمُ النقل: قبل الحفظ مباشرةً. */
+  const _plM = (typeof planOfStudent === "function") ? planOfStudent({ id: studentId }) : null;
+  const _movedTs = Number(_plM && _plM.hifzPosTs) || 0;
+  const _afterMove = a => !_movedTs || (Number(a && (a.closedAt || a.ts)) || 0) > _movedTs;
   /* (٧٣٥) «التثبيتُ هنا تجاوز الحفظ» (حفظ: الليل ١–١٦، وتثبيت: الشمس ٣–١٣): الطالبُ يحفظ من الناس
      نزولاً (الضحى ثمّ الليل) واتجاهُ الخطة المسجَّلُ تصاعديّ، فحُسب «ما قبل الحفظ» في الجهة الأخرى —
      الشمس، ولم يحفظها. فجهةُ التثبيت من سير الطالب نفسِه: آخرُ درس حفظٍ منجزٍ قبل اليوم في سورةٍ
@@ -22645,7 +22651,7 @@ function fixRangeFor(studentId, upTo, beforeDate) {
   try {
     const _d3 = String(beforeDate || (typeof todayISO === "function" ? todayISO() : ""));
     const _lh = asgOf(studentId).filter(a => a && String(a.kind || "").indexOf("hifz") === 0 &&
-        a.status === "done" && Number(a.toS) > 0 && (!_d3 || String(a.date || "") < _d3))
+        a.status === "done" && Number(a.toS) > 0 && (!_d3 || String(a.date || "") < _d3) && _afterMove(a))
       .sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")) || (Number(y.ts) || 0) - (Number(x.ts) || 0))[0];
     if (_lh) {
       const _ls = Number(_lh.toS), _us = Number(up.s);
@@ -22677,7 +22683,7 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     const _since2 = _pl2 && _pl2.programSince ? String(_pl2.programSince) : "";
     const _day2 = String(beforeDate || (typeof todayISO === "function" ? todayISO() : ""));
     const recent = lastLessons(studentId, want, a =>
-      (!_since2 || String(a.date || "") >= _since2) && (!_day2 || String(a.date || "") < _day2));
+      (!_since2 || String(a.date || "") >= _since2) && (!_day2 || String(a.date || "") < _day2) && _afterMove(a));
     const r = recent.length ? spanP(recent) : null;
     /* والدروسُ متّصلةٌ بموضع الحفظ: منتهاها في سورة الحفظ أو التي قبلها. فإن نُقل الحفظُ إلى سورةٍ
        أخرى بقي الحكمُ السابق: «التثبيتُ على حسب مقداره قبل الحفظ مباشرةً» */
