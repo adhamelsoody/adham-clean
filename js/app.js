@@ -19822,15 +19822,18 @@ fixLessonsFor = (function (orig) {
 })(fixLessonsFor);
 
 function fixLessonsFor(studentId) {
-  const pl = (cur("plans") || []).find(p => String(p.studentId) === String(studentId));
-  const n = pl && pl.fixLessons != null ? Number(pl.fixLessons) : NaN;
-  if (isFinite(n) && n > 0) return n;
-
-  /* ثمّ ما ضُبط في بطاقة الطالب أو المحرّر الجماعي (tatCount): كان يُكتب
-     في سجلّ الطالب ولا يقرؤه المحرّك، فيغيّره المعلّم ولا يتغيّر شيء. */
+  /* (٧٤٠) «عددُ أيام التثبيت يُقرأ من الإعدادات الفعلية لخطة الطالب»: كان يُقرأ أوّلاً fixLessons من
+     أوّل خطةٍ تُوجد للطالب — وقالبُ الخطط يكتبه ٥ افتراضاً — فما يضبطه المعلّمُ أو الإدارةُ في بطاقة
+     الطالب (tatCount، وإليه يكتب المستوى عددَه) لا يصل المحرّكَ أبداً لمن أُنشئت خطتُه من القالب:
+     يُضبط يومان فيبقى التثبيتُ خمسة. فالترتيبُ الآن: عددُ بطاقة الطالب، ثمّ عددُ خطته الحاليّة
+     (planOfStudent لا أوّلُ خطةٍ قديمة)، ثمّ ركنُ التثبيت في الخطة الافتراضية، ثمّ الافتراضيّ العام. */
   const st = (cur("students") || []).find(x => String(x.id) === String(studentId));
   const tc = st && st.plan ? Number(st.plan.tatCount) : NaN;
   if (isFinite(tc) && tc > 0) return tc;
+  const pl = (typeof planOfStudent === "function" ? planOfStudent(st || { id: studentId }) : null) ||
+             (cur("plans") || []).find(p => String(p.studentId) === String(studentId));
+  const n = pl && pl.fixLessons != null ? Number(pl.fixLessons) : NaN;
+  if (isFinite(n) && n > 0) return n;
   /* ثمّ ما ضُبط لركن التثبيت في الخطة الافتراضية — كان يُتخطّى إلى
      الافتراضيّ العام فلا أثر لعدد الدروس المضبوط. */
   const pv = typeof defPillar === "function" ? defPillar("fix") : null;
@@ -22687,8 +22690,11 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     const r = recent.length ? spanP(recent) : null;
     /* والدروسُ متّصلةٌ بموضع الحفظ: منتهاها في سورة الحفظ أو التي قبلها. فإن نُقل الحفظُ إلى سورةٍ
        أخرى بقي الحكمُ السابق: «التثبيتُ على حسب مقداره قبل الحفظ مباشرةً» */
-    const _adj = r && (Number(r.toS) === Number(up.s) || Number(r.toS) === (back ? Number(up.s) + 1 : Number(up.s) - 1));
-    if (r && _adj) {
+    /* (٧٤٠) «التثبيتُ يعتمد على آخر N أيام حفظٍ مكتملة قبل اليوم»: كان يُشترط أن تتّصل الدروسُ بموضع
+       الحفظ (منتهاها في سورته أو التي قبلها)، فإن لم يُنجز الطالبُ حفظَ يومٍ (الإخلاص) انقطع الاتّصالُ
+       وحُسب التثبيتُ بالمقدار فدخله ما لم يُحفظ. ونقلُ الموضع يدويّاً يحكمه الآن _afterMove (٧٣٨)، فلا
+       حاجةَ إلى شرط الاتّصال: آخرُ N أيامٍ منجزةٍ هي التثبيت. */
+    if (r) {
       let okR = true;
       if (pr(r.toS, r.toA) >= pr(up.s, up.a)) {
         const pv = fixPrevAyah(up.s, up.a, back);
@@ -23776,6 +23782,61 @@ function generateAssignments(studentId, dateISO) {
   /* تلاوةُ الدرس الجديد — تتبع حفظَ هذا اليوم وتسبقه بمقداره */
   try { asgTilNew(out, plan, st, studentId, dateISO); } catch (e) { console.warn("asgTilNew:", e); }
 
+  /* (٧٤٠) «لا يجوز إدراجُ الدرس نفسِه في أكثر من واجبٍ في اليوم الواحد تحت أيّ ظرف» */
+  try { asgNoOverlap(out); } catch (e) { console.warn("asgNoOverlap:", e); }
+
+  return out;
+}
+
+/* =========================================================================
+   (٧٤٠) منعُ التداخل بين الحفظ الجديد والتثبيت والمراجعة — بنطاق الآيات لا باسم السورة
+   -------------------------------------------------------------------------
+   المحرّكُ يحدّ التثبيتَ بما قبل الحفظ (fixRangeFor) والمراجعةَ بما قبل التثبيت (hifzLimitFor)،
+   وهذا حارسٌ أخير على الناتج نفسِه: الأولويةُ للحفظ ثمّ التثبيت ثمّ المراجعة؛ فالواجبُ الأدنى إن
+   دخل نطاقَ أعلى منه قُصّ عند الآية التي تسبقه في جهة سيره، وإن بدأ داخلَه سقط. ولا يُمسّ واجبٌ
+   سمّعه المعلّمُ أو عدّله أو بدأه — ذاك سجلٌّ لا توزيع.
+   ========================================================================= */
+function asgNoOverlap(out) {
+  if (!Array.isArray(out) || out.length < 2) return out;
+  const ORDER = ["hifz", "fix", "rev"];
+  const base = a => String((a && a.kind) || "").replace("_makeup", "");
+  const has = a => a && Number(a.fromS) > 0;
+  const dirK = a => (typeof dirOf === "function" ? dirOf(a.direction) : String(a.direction || "forward"));
+  /* النطاقُ متّصلٌ في ترتيب جهة سيره لا في ترتيب المصحف: «الناس ١ ← الإخلاص ٣» تنازلاً يضمّ الناس
+     كلَّها والفلق كلَّها ومطلعَ الإخلاص — فيُقاس بالرتبة في الجهة نفسِها */
+  const span = (a, dir) => {
+    const f = progRank(a.fromS, a.fromA || 1, dir);
+    const t = Number(a.toS) > 0 ? progRank(a.toS, a.toA || 1, dir) : f;
+    return [Math.min(f, t), Math.max(f, t)];
+  };
+  const free = a => a.status === "pending" && !a.edited && !(Array.isArray(a.parts) && a.parts.length);
+  const drop = new Set();
+  ORDER.forEach((k, i) => {
+    out.filter(a => base(a) === k && has(a) && free(a)).forEach(a => {
+      const dir = dirK(a);
+      for (const hk of ORDER.slice(0, i)) {
+        for (const o of out) {
+          if (drop.has(o) || base(o) !== hk || !has(o)) continue;
+          if (dirK(o) !== dir) continue;          /* جهتان مختلفتان: لا يُقاس بالرتبة — يبقى على حدود المحرّك */
+          const A = span(a, dir), O = span(o, dir);
+          if (A[1] < O[0] || O[1] < A[0]) continue;                       /* لا تداخل */
+          if (A[0] < O[0]) {
+            const f0 = progRank(o.fromS, o.fromA || 1, dir) === O[0] ? [o.fromS, o.fromA || 1] : [o.toS, o.toA || 1];
+            const pv = typeof progPrev === "function" ? progPrev(f0[0], f0[1], dir) : null;
+            if (pv && Number(pv.s) > 0 && Number(pv.a) > 0 && progRank(pv.s, pv.a, dir) >= A[0]) {
+              console.warn("(٧٤٠) قُصّ «" + k + "» عند تداخله مع «" + hk + "»", a.fromS + ":" + a.fromA, "→", pv.s + ":" + pv.a);
+              a.toS = pv.s; a.toA = pv.a; a.ovTrim = true;
+              continue;
+            }
+          }
+          console.warn("(٧٤٠) سقط «" + k + "» لدخوله نطاقَ «" + hk + "»", a.fromS + ":" + a.fromA);
+          drop.add(a);
+          return;
+        }
+      }
+    });
+  });
+  if (drop.size) for (let i = out.length - 1; i >= 0; i--) if (drop.has(out[i])) out.splice(i, 1);
   return out;
 }
 
