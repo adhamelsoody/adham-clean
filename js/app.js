@@ -11102,19 +11102,7 @@ function bplOf(st) {
   let p = p0;
   try {
     if (typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
-      const cfg = (typeof planForStudent === "function") ? planForStudent(st.id, () => sysPrgCfg("sys_default")) : sysPrgCfg("sys_default");
-      const P = (cfg && cfg.pillars) || {}, h = P.hifz || {}, r = P.review || {}, t = P.tathbit || {}, l = P.tilawah || {};
-      const d = {};
-      if (h.on != null) d.hifzOn = h.on === true;
-      if (h.qty) { d.hifzQty = String(h.qty); if (h.qtyType) d.hifzType = String(h.qtyType); }
-      const dT = v => spDirKey(v) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
-      if (h.dir) d.hifzDir = dT(h.dir);
-      if (r.on != null) d.revOn = r.on === true;
-      if (r.qty) { d.revQty = String(r.qty); if (r.qtyType) d.revType = String(r.qtyType); }
-      if (r.dirRev) d.revDir = dT(r.dirRev);
-      if (t.on != null) d.tatOn = t.on === true;
-      if (Number(t.lessons) > 0) d.tatCount = Number(t.lessons);
-      if (l.on != null) d.tilOn = l.on === true;
+      const d = sysDefaultPlanVals(st);
       p = Object.assign({}, d, Object.keys(p0).reduce((o, k) => { if (p0[k] !== undefined && p0[k] !== "") o[k] = p0[k]; return o; }, {}));
     }
   } catch (e) { console.warn("bplOf/default:", e); }
@@ -16258,29 +16246,38 @@ function stuOnDefaultPlan(st) {
   const d = (typeof SYS_PROGRAMS !== "undefined" ? SYS_PROGRAMS : []).find(x => String(x.id) === "sys_default");
   return !!(d && String(d.name) === p);
 }
+/* (٧٤٣) قيمُ الخطة الافتراضية لبطاقة طالبٍ — من خطة مسجده إن كانت (planForStudent) أو من cfg مُعطًى.
+   مصدرٌ واحدٌ لثلاثة مواضع: سريانُ الخطة على طلابها، ونسبُ طالبٍ إليها من صفحته، وعرضُ بطاقته. */
+function sysDefaultPlanVals(cfgOrSt) {
+  let cfg = cfgOrSt;
+  if (cfgOrSt && cfgOrSt.id != null && !cfgOrSt.pillars) {
+    try { cfg = (typeof planForStudent === "function") ? planForStudent(cfgOrSt.id, () => sysPrgCfg("sys_default")) : sysPrgCfg("sys_default"); }
+    catch (e) { cfg = sysPrgCfg("sys_default"); }
+  }
+  const dTxt = v => spDirKey(v) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
+  const P = (cfg && cfg.pillars) || {};
+  const h = P.hifz || {}, r = P.review || {}, t = P.tathbit || {}, l = P.tilawah || {};
+  const ch = {};
+  if (h.on != null) ch.hifzOn = h.on === true;
+  if (h.qty) { ch.hifzQty = String(h.qty); if (h.qtyType) ch.hifzType = String(h.qtyType); }
+  if (h.dir) ch.hifzDir = dTxt(h.dir);
+  if (r.on != null) ch.revOn = r.on === true;
+  if (r.qty) { ch.revQty = String(r.qty); if (r.qtyType) ch.revType = String(r.qtyType); }
+  if (r.dirRev && String(r.dirRev) !== "تخصيص") ch.revDir = dTxt(r.dirRev);
+  if (t.on != null) ch.tatOn = t.on === true;
+  if (Number(t.lessons) > 0) ch.tatCount = Number(t.lessons);
+  if (l.on != null) ch.tilOn = l.on === true;
+  return ch;
+}
+window.sysDefaultPlanVals = sysDefaultPlanVals;
+
 function sysDefaultQtySpread(prev, out, on) {
   if (!on) return Promise.resolve(0);
   /* (٧٤١) «إذا التزم الطالبُ بالخطة الافتراضية يكون عنده نفسُ بياناتها — لا أقلّ ولا أكثر»: كان يسري
      المقدارُ وحدَه (ومن «الخيارات» وحدَها)، فيبقى للطالب عددُ تثبيتٍ واتجاهٌ وأركانٌ قديمة. فيسري الآن
      كلُّ ما في الخطة: تشغيلُ الأركان ونوعُ الكمية ومقدارُها واتجاهُها، والتثبيتُ وعددُ دروسه،
      والتلاوة — من خطة مسجد الطالب نفسِه إن كانت له (planForStudent). وموضعُ كلّ طالبٍ لا يُمسّ. */
-  /* اتجاهُ الركن مفتاحٌ (backward/forward) أو نصّ — والبطاقةُ نصُّ PLAN_DIR */
-  const dTxt = v => spDirKey(v) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
-  const chOf = cfg => {
-    const P = (cfg && cfg.pillars) || {};
-    const h = P.hifz || {}, r = P.review || {}, t = P.tathbit || {}, l = P.tilawah || {};
-    const ch = {};
-    if (h.on != null) ch.hifzOn = h.on === true;
-    if (h.qty) { ch.hifzQty = String(h.qty); if (h.qtyType) ch.hifzType = String(h.qtyType); }
-    if (h.dir) ch.hifzDir = dTxt(h.dir);
-    if (r.on != null) ch.revOn = r.on === true;
-    if (r.qty) { ch.revQty = String(r.qty); if (r.qtyType) ch.revType = String(r.qtyType); }
-    if (r.dirRev) ch.revDir = dTxt(r.dirRev);
-    if (t.on != null) ch.tatOn = t.on === true;
-    if (Number(t.lessons) > 0) ch.tatCount = Number(t.lessons);
-    if (l.on != null) ch.tilOn = l.on === true;
-    return ch;
-  };
+  const chOf = sysDefaultPlanVals;
   const effOf = st => {
     try { if (typeof planForStudent === "function") return planForStudent(st.id, () => sysPrgCfg("sys_default")); } catch (e) {}
     return out;
@@ -16289,14 +16286,17 @@ function sysDefaultQtySpread(prev, out, on) {
   (cur("students") || []).filter(stuOnDefaultPlan).forEach(st => {
     const ch = chOf(effOf(st) || out);
     const keys = Object.keys(ch).filter(k => JSON.stringify((st.plan || {})[k]) !== JSON.stringify(ch[k]));
-    if (!keys.length) return;          /* من بطاقتُه على الخطة نفسِها لا يُكتب له شيء */
-    jobs.push({ st, ch, keys });
+    /* (٧٤٣) ودرجةُ الالتزام تتبع الخطةَ: ما اختير في البطاقة («حسب البرنامج» فراغ) يُعاد إلى الخطة */
+    const cm = !!st.commit;
+    if (!keys.length && !cm) return;          /* من بطاقتُه على الخطة نفسِها لا يُكتب له شيء */
+    jobs.push({ st, ch, keys, cm });
   });
-  return Promise.all(jobs.map(({ st, ch, keys }) => {
-    const prevP = st.plan;
+  return Promise.all(jobs.map(({ st, ch, keys, cm }) => {
+    const prevP = st.plan, prevC = st.commit;
     st.plan = Object.assign({}, st.plan || {}, ch);
+    if (cm) delete st.commit;
     return Promise.resolve(persistSet("students", st)).then(ok => {
-      if (ok === false) { st.plan = prevP; return 0; }
+      if (ok === false) { st.plan = prevP; if (prevC !== undefined) st.commit = prevC; return 0; }
       try { if (typeof spSyncEnginePlan === "function") spSyncEnginePlan(st, { keys }); } catch (e) { console.warn("sysDefaultQtySpread:", e); }
       return 1;
     });
@@ -17435,8 +17435,15 @@ function dedCommitOf(p2) {
 /* (٦٥٥) درجةُ الالتزام لطالبٍ بعينه: ما اختير له في بطاقته، وإلّا ما في خيارات برنامجه */
 function stuCommitOf(st) {
   if (st && st.commit) return String(st.commit);
-  const pg = st ? (cur("programs") || []).concat(typeof sysPrograms === "function" ? sysPrograms() : [])
+  let pg = st ? (cur("programs") || []).concat(typeof sysPrograms === "function" ? sysPrograms() : [])
     .find(x => String(x.name) === String(st.program)) : null;
+  /* (٧٤٣) طالبُ الخطة الافتراضية (بلا برنامج) كان لا يُوجد له برنامجٌ فيُحسب «حضور وغياب» دائماً،
+     مهما ضُبطت درجةُ الالتزام في الخطة. وتُقرأ من خطة مسجد الطالب لا من مسجد مَن يعرض. */
+  try {
+    if (!pg && st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st))
+      pg = (typeof sysPrograms === "function" ? sysPrograms() : []).find(x => String(x.id) === "sys_default") || null;
+    if (pg && st && typeof planForStudent === "function") return planForStudent(st.id, () => dedCommitOf(pg));
+  } catch (e) { console.warn("stuCommitOf:", e); }
   return dedCommitOf(pg);
 }
 window.stuCommitOf = stuCommitOf;
@@ -21939,6 +21946,42 @@ function revPriorSpan(a, dir) {
 
 function hifzLimitFor(a) {
   const dir = dirOf(a && a.direction) === "backward" ? "backward" : "forward";
+  /* =======================================================================
+     (٧٤٣) «اتجاهُ المراجعة»: المراجعةُ في اتجاهٍ غيرِ اتجاه الحفظ (يحفظ من الناس ويراجع من الفاتحة)
+     كانت تُقاس حدودُها بترتيب اتجاهها هي، فأوّلُ المحفوظ في ذلك الترتيب هو أحدثُه — أي التثبيت —
+     فتبدأ المراجعةُ داخل التثبيت (الكافرون) وحدُّها فيما لم يُحفظ بعد (الماعون). فتُحسب حدودُ المحفوظ
+     خارجَ التثبيت بترتيب الحفظ نفسِه، ثمّ يُقرأ هذا المدى نفسُه بترتيب اتجاه المراجعة: من طرفه الأقرب
+     في اتجاهها إلى الأبعد — «الإخلاص ← الناس» تصاعداً لمن حفظ الناسَ إلى الإخلاص.
+     ======================================================================= */
+  if (a && !a._revConv) {
+    let hd = "";
+    try {
+      const pl = typeof planOfStudent === "function" ? planOfStudent({ id: a.studentId }) : null;
+      hd = pl && typeof planDirOf === "function" ? planDirOf(pl, "hifz") : "";
+    } catch (e) { hd = ""; }
+    if (hd && hd !== dir) {
+      const Lh = hifzLimitFor(Object.assign({}, a, { direction: hd, _revConv: true }));
+      const back0 = dir === "backward";
+      if (!Lh) return null;
+      if (Lh.none) return { none: true, dir: dir, back: back0 };
+      const A = { s: Number(Lh.home.s), a: Number(Lh.home.a) || 1 };
+      let B = { s: Number(Lh.lim.s), a: Number(Lh.lim.a) || 1 };
+      if (Lh.excl) {
+        const pv = typeof progPrev === "function" ? progPrev(B.s, B.a, hd) : null;
+        if (!pv || !(Number(pv.s) > 0) || !(Number(pv.a) > 0) ||
+            progRank(pv.s, pv.a, hd) < progRank(A.s, A.a, hd)) return { none: true, dir: dir, back: back0 };
+        B = { s: Number(pv.s), a: Number(pv.a) };
+      }
+      let home, lim;
+      if (A.s === B.s) { home = { s: A.s, a: Math.min(A.a, B.a) }; lim = { s: A.s, a: Math.max(A.a, B.a) }; }
+      else {
+        const c = Number(typeof ayahCountOf === "function" ? ayahCountOf(A.s) : 0) || 0;
+        home = { s: B.s, a: 1 };
+        lim = { s: A.s, a: c > 0 ? c : A.a };
+      }
+      return { lim: lim, excl: false, home: home, back: back0, dir: dir };
+    }
+  }
   /* (٧٣٥) «في اليوم الأوّل لا يكون له مراجعة — كيف يسمّع مرّتين نفسَ الكمّ؟»: كان حفظُ اليوم
      المنجَزُ يُعدّ محفوظاً فتُعطى المراجعةُ مداه نفسَه (حفظ: الناس ١–الإخلاص ٣، ومراجعة: الناس ١–
      الفلق ٥). فالمحفوظُ ما سُمِّع قبل يوم الواجب. */
@@ -22054,11 +22097,15 @@ function revClampStart(rec, plan) {
   if (L.none) { rec._noRev = true; return rec; }
   const s = Number(rec.fromS) || 0, a = Number(rec.fromA) || 1;
   if (!s) return rec;
-  if (!revPastLimit(L, s, a)) return rec;
+  /* (٧٤٣) ومبتدأٌ قبل أوّل المحفوظ في اتجاه المراجعة (الفاتحةُ لمن حفظ من الناس) خارجُه كذلك */
+  const _beforeHome = !!(L.home && L.dir && progRank(s, a, L.dir) < progRank(L.home.s, L.home.a, L.dir));
+  const _wrap = rec._wrapHome === true; delete rec._wrapHome;
+  if (!_wrap && !_beforeHome && !revPastLimit(L, s, a)) return rec;
   /* ابتداءُ المراجعة الذي اختارته الإدارةُ أولى — إن كان داخلَ المحفوظ */
   const rS = Number(plan && plan.revFromS) || 0;
   const rA = Number(plan && plan.revFromA) || 1;
-  const inSpan = rS > 0 && !revPastLimit(L, rS, rA);
+  const inSpan = rS > 0 && !revPastLimit(L, rS, rA) &&
+    !(L.home && L.dir && progRank(rS, rA, L.dir) < progRank(L.home.s, L.home.a, L.dir));
   rec.fromS = inSpan ? rS : L.home.s;
   rec.fromA = inSpan ? rA : L.home.a;
   rec.toS = null; rec.toA = null;        /* يُعاد حسابُ المنتهى من المبتدإ الجديد */
@@ -23799,6 +23846,8 @@ function generateAssignments(studentId, dateISO) {
       } else if (last) {
         const nx = stepFrom(last.toS, last.toA, rec.direction);
         rec.fromS = nx.s; rec.fromA = nx.a;
+        /* (٧٤٣) آخرُ المصحف في اتجاه المراجعة لا بعدَه شيء (stepFrom يقف عنده): تعود إلى أوّل المحفوظ */
+        if (t.k === "rev" && Number(nx.s) === Number(last.toS) && Number(nx.a) === Number(last.toA)) rec._wrapHome = true;
       } else {
         /* أوّلُ واجبٍ من نوعه: سورةُ بداية ركنه هو. وكان يبدأ من
            hifzFromS — بدايةِ الحفظ — فتُنسخ بدايةُ ركنٍ على ركن.
@@ -23817,6 +23866,7 @@ function generateAssignments(studentId, dateISO) {
         else if (plan.hifzFromS) { rec.fromS = plan.hifzFromS; rec.fromA = plan.hifzFromA || 1; }
       }
       revClampStart(rec, plan);            /* لا تتجاوز المراجعةُ ما حُفظ */
+      delete rec._wrapHome;
     }
 
     /* لا محفوظَ يُراجَع بعد (٤٦٥): لا مراجعة — إلّا ما مسّه المعلّمُ اليوم فيبقى */
@@ -24497,6 +24547,18 @@ function rollForward(studentId, fromDate, toDate) {
      والخطةُ تحمله: الحفظُ يبدأ غداً من آخر ما سُمّع. */
   const _noMk = !!(stRec && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(stRec));
 
+  /* (٧٤٣) «درجةُ الالتزام تعمل بالشكل المطلوب»: كانت تُضبط في الخطة وفي بطاقة الطالب ولا يقرؤها شيء
+     (stuCommitOf بلا مستدعٍ) — فيُطالَب الجميعُ بالشيء نفسِه أيّاً كانت. وهي «متى يُطالَب الطالبُ بما فاته»
+     (SYS_COMMIT)، فتحكم هنا قبل غيرها:
+       none           لا مطالبةَ بعجز: ما فاته معفًى ولا يُحسب عجزاً
+       present        يُطالَب حالَ الحضور وحدَه: الغيابُ والاستئذانُ معفَيان
+       presentAbsent  حالَ الحضور والغياب: الاستئذانُ معفًى (الافتراضيّ — كما كان)
+       withExcuse     حالَ الحضور والغياب والاستئذان: الاستئذانُ لا يُعفي
+       short          حالَ تسميعِ أقلَّ من المطلوب: الغيابُ والاستئذانُ معفَيان، والناقصُ يُرحَّل */
+  let _cm = "presentAbsent";
+  try { if (stRec && typeof stuCommitOf === "function") _cm = String(stuCommitOf(stRec) || "presentAbsent"); } catch (e) {}
+  const _cmExempt = (a, why) => { a.status = "excused"; a.settled = true; a.note = "درجة الالتزام: " + why; persistSet("assignments", a); };
+
   /* قواعد هذه الخطة: المعطَّلة منها لا تعمل — كانت تُعرض ولا تُقرأ */
   const plan = (cur("plans") || []).find(p => String(p.studentId) === String(studentId));
   const rules = plan ? planRulesOf(plan.id) : {};
@@ -24509,7 +24571,7 @@ function rollForward(studentId, fromDate, toDate) {
      القادمة» بلا أثر. يُنشأ له تعويضٌ بمقدار الفارق وحدَه، ويُسوَّى
      الأصلُ فلا يُحسب العجزُ مرّتين.
      ===================================================================== */
-  if (cfg.onPartial === "carry" && rules.partial !== false && !_noMk) {
+  if (cfg.onPartial === "carry" && rules.partial !== false && !_noMk && _cm !== "none") {
     (cur("assignments") || []).forEach(a => {
       if (String(a.studentId) !== String(studentId)) return;
       if (String(a.date) !== String(fromDate)) return;
@@ -24615,8 +24677,13 @@ function rollForward(studentId, fromDate, toDate) {
       return;
     }
 
+    /* (٧٤٣) درجةُ الالتزام أوّلاً */
+    if (_cm === "none") { _cmExempt(a, "عدم المطالبة بعجز"); return; }
+    if (status === "غائب" && (_cm === "present" || _cm === "short")) { _cmExempt(a, "لا مطالبةَ حالَ الغياب"); return; }
+    if (status === "مستأذن" && _cm !== "withExcuse") { _cmExempt(a, "لا مطالبةَ حالَ الاستئذان"); return; }
+
     /* الاستئذان يُعفي — والإعفاء قرارٌ لا إهمال */
-    if (status === "مستأذن" && cfg.onExcuse === "exempt" && rules.excuse !== false) {
+    if (status === "مستأذن" && _cm !== "withExcuse" && cfg.onExcuse === "exempt" && rules.excuse !== false) {
       a.status = "excused"; a.settled = true;
       persistSet("assignments", a);
       return;
@@ -57100,6 +57167,15 @@ window.spProgLevelSave = function () {
                (lvId && String(s.levelId || "") !== String(lvId));
   s.program = prog;
   if (lvId) { s.levelId = lvId; s.level = lvName; }
+  /* (٧٤٣) «عند وضع الطالب في الخطة الافتراضية من صفحته تنتقل إعداداتُها إلى صفحته»: كان النسبُ يكتب
+     اسمَ البرنامج وحدَه، فتبقى بطاقتُه على مقدارها وتثبيتها القديمين. فتُكتب قيمُ الخطة الافتراضية
+     (خطة مسجده إن كانت) في بطاقته عند النسب إليها، وتتبعها درجةُ الالتزام. وموضعُه لا يُمسّ. */
+  try {
+    if (typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(s)) {
+      s.plan = Object.assign({}, s.plan || {}, sysDefaultPlanVals(s));
+      delete s.commit;
+    }
+  } catch (e) { console.warn("spProgLevel/default:", e); }
   const _lv = lvId ? (DB.levels || []).find(x => String(x.id) === String(lvId)) : null;
   const _applied = _lv ? lvApplyToStudent(s, _lv) : false;
   /* برنامجٌ مقدارُه في اسمه: مقدارُ حفظ الطالب يتبعه */
