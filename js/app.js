@@ -41048,7 +41048,7 @@ function tsdReactSheet(cfg) {
       try { window.ayahCapAll(document.getElementById("modalRoot") || document); } catch (e) {}
       try {
         const tAm = document.getElementById("tsd_tA");
-        if (a.edited && Number(a.toS) > 0 && tAm && tAm.dataset &&
+        if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
             tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
       } catch (e) {}
       try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) {}
@@ -41334,6 +41334,8 @@ window.tstuDuty = function (id) {
   /* العرضُ من مصدر القائمة نفسِه — والكتابةُ في tstuDutySave على السجلّ */
   const a = tstuAsgShown(id);
   if (!a) { showToast("الواجب غير موجود", "warn"); return; }
+  /* (٧٤٤) الواجبُ المعروضُ يُحفظ ليقرأ منه حاسبُ المدى حدَّ الحفظ */
+  window.__tsdA = a;
   if (typeof reciteLoadSurahs === "function") reciteLoadSurahs();
   TSPL.id = String(id); TSPL.rows = 1;
   const t = typeof hwType === "function" ? hwType(String(a.kind || "").replace("_makeup", "")) : {};
@@ -41628,7 +41630,7 @@ window.tstuDuty = function (id) {
        ------------------------------------------------------------------- */
     try {
       const tAm = document.getElementById("tsd_tA");
-      if (a.edited && Number(a.toS) > 0 && tAm && tAm.dataset &&
+      if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
           tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
     } catch (e) {}
     try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) {}
@@ -56187,6 +56189,37 @@ window.calculateHomeworkEnd = function (startSurah, startAyah, amountInPages, mu
   });
 };
 
+/* =========================================================================
+   (٧٤٤) «في الخارج من الإخلاص ١ إلى الإخلاص ٣، وعندما أدخل على الطالب تتغيّر»
+   -------------------------------------------------------------------------
+   بطاقةُ الواجب تعرض المدى بعد قصّه عند حدّ الحفظ (asgCapToHifz)، أمّا
+   صحيفةُ التفاصيل فكانت تُعيد حسابَ «إلى» من المقدار وحدَه عند الفتح، فتعبر
+   ما لم يُحفظ (الإخلاص ١ ← العاديات ٢). فصار:
+   • المدى المقصوصُ يُوسَم يدويّاً عند الفتح كالمُعدَّل — يُعرض كما في البطاقة؛
+   • وكلُّ إعادةِ حسابٍ (تبديل «من» أو الاتجاه) تمرّ بالقصّ نفسِه.
+   ========================================================================= */
+function tsdCappedShown(a) {
+  if (!a) return false;
+  if (a.capped) return true;
+  return /^وقف (عند حدّ الحفظ|قبل التثبيت)/.test(String(a.note || ""));
+}
+function tsdCapEnd(r, fS, fA, dir) {
+  const a = window.__tsdA;
+  if (!r || r.error || !a || typeof asgCapToHifz !== "function") return r;
+  if (String(a.kind || "").replace("_makeup", "") !== "rev") return r;
+  const probe = Object.assign({}, a, { fromS: fS, fromA: fA, direction: dir });
+  delete probe.capped; delete probe.note;
+  return Promise.resolve(asgCapToHifz(probe, { surah: r.surah, ayah: r.ayah }))
+    .then(function (e) {
+      if (!e || !e.surah) return r;
+      return Object.assign({}, r, { surah: Number(e.surah), ayah: Number(e.ayah) || 1 });
+    })
+    .catch(function (err) {
+      console.warn("tsdCapEnd: تعذّر قصُّ المدى عند حدّ الحفظ", err);
+      return r;
+    });
+}
+
 window.tsdQtyRange = function (force) {
   const fSel = document.getElementById("tsd_fS");
   const fAEl = document.getElementById("tsd_fA");
@@ -56210,6 +56243,8 @@ window.tsdQtyRange = function (force) {
   const dir = dEl && dEl.value ? dirOf(dEl.value) : "forward";
 
   window.calculateHomeworkEnd(fS, fA, q, "madinah-hafs", dir).then(function (r) {
+    return tsdCapEnd(r, fS, fA, dir);
+  }).then(function (r) {
     if (!r || r.error) {
       /* «أظهر خطأً واضحاً إن نقصت البيانات، بدل نهايةٍ خاطئة» */
       if (r && r.error && typeof showToast === "function") showToast(r.error, "warn");
