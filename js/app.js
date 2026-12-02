@@ -24492,6 +24492,11 @@ function rollForward(studentId, fromDate, toDate) {
 
   let carried = 0;
 
+  /* (٧٤٢) «في الخطة الافتراضية لا حفظَ بتعويض — إذا كان له واجبان لا يزيد عن واجبين»: طالبُ الخطة
+     الافتراضية لا يُرحَّل إليه تعويضٌ ولا فارق. ما فاته يُحسب فائتاً (يدخل العجزَ في التقارير)
+     والخطةُ تحمله: الحفظُ يبدأ غداً من آخر ما سُمّع. */
+  const _noMk = !!(stRec && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(stRec));
+
   /* قواعد هذه الخطة: المعطَّلة منها لا تعمل — كانت تُعرض ولا تُقرأ */
   const plan = (cur("plans") || []).find(p => String(p.studentId) === String(studentId));
   const rules = plan ? planRulesOf(plan.id) : {};
@@ -24504,7 +24509,7 @@ function rollForward(studentId, fromDate, toDate) {
      القادمة» بلا أثر. يُنشأ له تعويضٌ بمقدار الفارق وحدَه، ويُسوَّى
      الأصلُ فلا يُحسب العجزُ مرّتين.
      ===================================================================== */
-  if (cfg.onPartial === "carry" && rules.partial !== false) {
+  if (cfg.onPartial === "carry" && rules.partial !== false && !_noMk) {
     (cur("assignments") || []).forEach(a => {
       if (String(a.studentId) !== String(studentId)) return;
       if (String(a.date) !== String(fromDate)) return;
@@ -24625,6 +24630,7 @@ function rollForward(studentId, fromDate, toDate) {
     }
 
     a.status = "missed";
+    if (_noMk) { a.settled = true; persistSet("assignments", a); return; }
     persistSet("assignments", a);
 
     /* يُنشأ واجب تعويض في اليوم التالي */
@@ -38111,6 +38117,13 @@ function asgMkStale(a, sid) {
 }
 function asgBasicOne(list, sid) {
   if (!Array.isArray(list) || !list.length) return list;
+  /* (٧٤٢) طالبُ الخطة الافتراضية لا تعويضَ له: ما رُحّل إليه قبلُ لا يُعرض ولا يُعدّ (يبقى في السجلّ) —
+     فواجباتُ يومه ما في خطته لا أكثر */
+  try {
+    const _st = (cur("students") || []).find(x => String(x.id) === String(sid));
+    if (_st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(_st))
+      list = list.filter(a => !(asgIsMakeup(a) && a.status !== "done"));
+  } catch (e) { console.warn("asgBasicOne/noMakeup:", e); }
   const pick = {};
   ASG_BASIC.forEach(function (k) {
     const xs = list.filter(a => String(a.kind || "").replace("_makeup", "") === k);
@@ -63263,7 +63276,10 @@ function teacherPastBlock(coll, obj, quiet) {
   if (!d || !T || d >= T) return false;
   /* (٦٨٤) «إذا رجع ليوم أمس يرى فقط بياناتٍ دون أن يعدّل أيَّ شيء»: لا استثناءَ
      بعد اليوم — حتى الواجبُ المتأخّرُ غيرُ المسمَّع لا يُكتب بتاريخه الماضي. */
-  if (!quiet) showToast("لا يُعدَّل ما مضى من الأيام (" + d + ") — التعديل من المشرف أو الإدارة", "warn");
+  /* (٧٤٢) «ألغِ الرسائل الهائلة التي تظهر عندما أقيّم الطالب»: كانت تظهر رسالةٌ لكلّ يومٍ مضى تمرّ به
+     الحساباتُ الآليّة عند التقييم (خمسُ رسائل وأكثر). المنعُ باقٍ كما هو، والرسالةُ في الكونسول وحدَه —
+     وما يحاول المعلّمُ تعديلَه بيده في يومٍ مضى تمنعه الشاشةُ قبل ذلك («عرضٌ فقط»). */
+  if (!quiet) console.info("لا يُعدَّل ما مضى من الأيام (" + d + ") — التعديل من المشرف أو الإدارة");
   return true;
 }
 window.teacherPastBlock = teacherPastBlock;
