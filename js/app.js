@@ -11096,7 +11096,28 @@ function spTilToggle(on) {
 }
 
 function bplOf(st) {
-  const p = st.plan || {};
+  const p0 = st.plan || {};
+  /* (٧٤١) طالبُ الخطة الافتراضية: ما لم يُحفظ في بطاقته يُعرض من الخطة الافتراضية (خطة مسجده إن كانت)،
+     لا «نصف وجه» ثابتاً في الكود — فكان حفظُ البطاقة يكتبه فيخالف الخطةَ أبداً */
+  let p = p0;
+  try {
+    if (typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
+      const cfg = (typeof planForStudent === "function") ? planForStudent(st.id, () => sysPrgCfg("sys_default")) : sysPrgCfg("sys_default");
+      const P = (cfg && cfg.pillars) || {}, h = P.hifz || {}, r = P.review || {}, t = P.tathbit || {}, l = P.tilawah || {};
+      const d = {};
+      if (h.on != null) d.hifzOn = h.on === true;
+      if (h.qty) { d.hifzQty = String(h.qty); if (h.qtyType) d.hifzType = String(h.qtyType); }
+      const dT = v => spDirKey(v) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
+      if (h.dir) d.hifzDir = dT(h.dir);
+      if (r.on != null) d.revOn = r.on === true;
+      if (r.qty) { d.revQty = String(r.qty); if (r.qtyType) d.revType = String(r.qtyType); }
+      if (r.dirRev) d.revDir = dT(r.dirRev);
+      if (t.on != null) d.tatOn = t.on === true;
+      if (Number(t.lessons) > 0) d.tatCount = Number(t.lessons);
+      if (l.on != null) d.tilOn = l.on === true;
+      p = Object.assign({}, d, Object.keys(p0).reduce((o, k) => { if (p0[k] !== undefined && p0[k] !== "") o[k] = p0[k]; return o; }, {}));
+    }
+  } catch (e) { console.warn("bplOf/default:", e); }
   return {
     hifzOn:   p.hifzOn   !== false,
     hifzType: p.hifzType || PLAN_QTY_TYPE[0],
@@ -15408,11 +15429,15 @@ window.plSave = function (pid) {
     m.planCfg[String(pid)] = out;
     Promise.resolve(persistSet("mosques", m)).then(function (ok) {
       closePanel();
-      showToast(ok === false ? "تعذّر حفظ خطة المسجد" : "حُفظت خطة المسجد — غير مثبتة",
-                ok === false ? "warn" : "success");
-      mount();
-      /* فُتحت من بطاقة طالب: تعود إليها */
-      if (PL_RETURN) window.plBackStu();
+      /* (٧٤١) الخطةُ الافتراضية تسري على طلابها كما في «الخيارات» */
+      const _sp = ok !== false && String(pid) === "sys_default" ? sysDefaultQtySpread(prev, out, true) : Promise.resolve(0);
+      _sp.then(n => {
+        showToast(ok === false ? "تعذّر حفظ خطة المسجد" : "حُفظت خطة المسجد — غير مثبتة" +
+                  (n ? " · وطُبّقت على " + toArabicDigits(n) + " طالباً" : ""), ok === false ? "warn" : "success");
+        mount();
+        /* فُتحت من بطاقة طالب: تعود إليها */
+        if (PL_RETURN) window.plBackStu();
+      });
     });
     return;
   }
@@ -15426,10 +15451,13 @@ window.plSave = function (pid) {
   return Promise.resolve(persistSet("settings", DB.settings)).then(ok => {
     if (ok === false) { cfgUndo(_snap); mount(); return false; }
     closePanel();
-    showToast("حُفظت خطة التسميع المثبتة", "success");
-    mount();
-    if (PL_RETURN) window.plBackStu();
-    return true;
+    const _sp = String(pid) === "sys_default" ? sysDefaultQtySpread(prev, out, true) : Promise.resolve(0);
+    return _sp.then(n => {
+      showToast("حُفظت خطة التسميع المثبتة" + (n ? " · وطُبّقت على " + toArabicDigits(n) + " طالباً" : ""), "success");
+      mount();
+      if (PL_RETURN) window.plBackStu();
+      return true;
+    });
   });
 };
 
@@ -16197,7 +16225,7 @@ window.sysPrgEmpty = function (pid) {
           const n = (cur("students") || []).filter(stuOnDefaultPlan).length;
           return n ? `<label class="po-spread" style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px;margin-inline-end:auto">
             <input type="checkbox" id="poSpread" checked>
-            تطبيق مقدار الحفظ والمراجعة على طلاب الخطة الافتراضية (${toArabicDigits(n)})</label>` : "";
+            تطبيق الخطة (المقدار والاتجاه والتثبيت والأركان) على طلابها (${toArabicDigits(n)})</label>` : "";
         })() : ""}
         <button class="btn btn-primary sp-save" id="poSave" onclick="window.sysOptSave('${jsAttr(pid)}')">
           ${ic("check", 16)} حفظ الخيارات</button>
@@ -16232,16 +16260,39 @@ function stuOnDefaultPlan(st) {
 }
 function sysDefaultQtySpread(prev, out, on) {
   if (!on) return Promise.resolve(0);
-  const ch = {};
-  const nh = (out.pillars || {}).hifz || {}, nr = (out.pillars || {}).review || {};
-  if (nh.qty) { ch.hifzQty = String(nh.qty); if (nh.qtyType) ch.hifzType = String(nh.qtyType); }
-  if (nr.qty) { ch.revQty = String(nr.qty); if (nr.qtyType) ch.revType = String(nr.qtyType); }
-  const keys = Object.keys(ch);
-  if (!keys.length) return Promise.resolve(0);
-  /* من بطاقتُه على المقدار نفسِه لا يُكتب له شيء */
-  const studs = (cur("students") || []).filter(stuOnDefaultPlan)
-    .filter(st => keys.some(k => String((st.plan || {})[k] || "") !== ch[k]));
-  return Promise.all(studs.map(st => {
+  /* (٧٤١) «إذا التزم الطالبُ بالخطة الافتراضية يكون عنده نفسُ بياناتها — لا أقلّ ولا أكثر»: كان يسري
+     المقدارُ وحدَه (ومن «الخيارات» وحدَها)، فيبقى للطالب عددُ تثبيتٍ واتجاهٌ وأركانٌ قديمة. فيسري الآن
+     كلُّ ما في الخطة: تشغيلُ الأركان ونوعُ الكمية ومقدارُها واتجاهُها، والتثبيتُ وعددُ دروسه،
+     والتلاوة — من خطة مسجد الطالب نفسِه إن كانت له (planForStudent). وموضعُ كلّ طالبٍ لا يُمسّ. */
+  /* اتجاهُ الركن مفتاحٌ (backward/forward) أو نصّ — والبطاقةُ نصُّ PLAN_DIR */
+  const dTxt = v => spDirKey(v) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
+  const chOf = cfg => {
+    const P = (cfg && cfg.pillars) || {};
+    const h = P.hifz || {}, r = P.review || {}, t = P.tathbit || {}, l = P.tilawah || {};
+    const ch = {};
+    if (h.on != null) ch.hifzOn = h.on === true;
+    if (h.qty) { ch.hifzQty = String(h.qty); if (h.qtyType) ch.hifzType = String(h.qtyType); }
+    if (h.dir) ch.hifzDir = dTxt(h.dir);
+    if (r.on != null) ch.revOn = r.on === true;
+    if (r.qty) { ch.revQty = String(r.qty); if (r.qtyType) ch.revType = String(r.qtyType); }
+    if (r.dirRev) ch.revDir = dTxt(r.dirRev);
+    if (t.on != null) ch.tatOn = t.on === true;
+    if (Number(t.lessons) > 0) ch.tatCount = Number(t.lessons);
+    if (l.on != null) ch.tilOn = l.on === true;
+    return ch;
+  };
+  const effOf = st => {
+    try { if (typeof planForStudent === "function") return planForStudent(st.id, () => sysPrgCfg("sys_default")); } catch (e) {}
+    return out;
+  };
+  const jobs = [];
+  (cur("students") || []).filter(stuOnDefaultPlan).forEach(st => {
+    const ch = chOf(effOf(st) || out);
+    const keys = Object.keys(ch).filter(k => JSON.stringify((st.plan || {})[k]) !== JSON.stringify(ch[k]));
+    if (!keys.length) return;          /* من بطاقتُه على الخطة نفسِها لا يُكتب له شيء */
+    jobs.push({ st, ch, keys });
+  });
+  return Promise.all(jobs.map(({ st, ch, keys }) => {
     const prevP = st.plan;
     st.plan = Object.assign({}, st.plan || {}, ch);
     return Promise.resolve(persistSet("students", st)).then(ok => {
