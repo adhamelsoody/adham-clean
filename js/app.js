@@ -24488,6 +24488,8 @@ window.asgClose = (function (orig) {
     const self = this, args = arguments;
     const a = (Array.isArray(DB.assignments) ? DB.assignments : [])
       .find(x => x && String(x.id) === String(asgIdStr));
+    /* (٧٤٥) واجباتُ اليوم تثبت عند أوّل اعتمادٍ فيه — لا يظهر بعده واجبٌ جديد */
+    try { if (a && a.daySnap !== true) asgDaySnap(a); } catch (e) { console.warn("asgDaySnap:", e); }
     return planForStudent(a && a.studentId, () => orig.apply(self, args));
   };
 })(window.asgClose);
@@ -38229,7 +38231,38 @@ function dutiesOfDay(sid, d) {
      بينهما من أيّام ركنه — للعرض وحدَه، بلا كتابةٍ في السجلّ. */
   try { asgProjectStarts(out, sid, day, saved); } catch (e) { console.warn("asgProjectStarts:", e); }
   try { asgTilFollow(out); } catch (e) {}
-  return asgFixBeforeRev(asgBasicOne(out, sid));
+  return asgFixBeforeRev(asgDayFrozen(asgBasicOne(out, sid), saved));
+}
+
+/* =========================================================================
+   (٧٤٥) «الواجباتُ تتغيّر في نفس اليوم»
+   -------------------------------------------------------------------------
+   واجباتُ اليوم تُولَّد من الخطة عند كلّ عرض، والاعتمادُ يغيّر ما يُبنى عليه
+   التوليد (موضعُ الحفظ يتقدّم، ويُكتب التسميع) — فكان يظهر بعد اعتماد واجبٍ
+   واجبٌ لم يكن في القائمة (علامةٌ رماديّةٌ ثالثة بعد صحَّين).
+   فعند أوّل اعتمادٍ في اليوم تُثبَّت واجباتُ ذلك اليوم المعروضةُ سجلّاتٍ كما
+   هي (asgEnsure — ما يفعله فتحُ الواجب نفسُه)، ويُوسَم المعتمَدُ بـ daySnap.
+   ومن بعدها لا يُضاف إلى ذلك اليوم ركنٌ أساسيٌّ (حفظ · تثبيت · مراجعة) لم
+   يكن فيه. ولا يُحذف شيءٌ من السجلّ، ولا يُمسّ يومٌ لم يُعتمد فيه شيءٌ بعد،
+   ولا ما سوى الأركان الثلاثة (السرد والتلاوة والتعويض المحفوظ).
+   ========================================================================= */
+function asgDayFrozen(list, saved) {
+  if (!Array.isArray(list) || !list.length) return list;
+  if (!(saved || []).some(a => a && a.daySnap === true)) return list;
+  const ids = {};
+  (saved || []).forEach(a => { if (a && a.id != null) ids[String(a.id)] = 1; });
+  return list.filter(a => !(a && ASG_BASIC.indexOf(String(a.kind || "").replace("_makeup", "")) > -1 &&
+                            !ids[String(a.id)]));
+}
+function asgDaySnap(a) {
+  if (!a || !a.studentId || String(a.date) !== String(todayISO())) return;
+  if (typeof dutiesOfDay !== "function" || typeof asgEnsure !== "function") return;
+  (dutiesOfDay(a.studentId, a.date) || []).forEach(x => {
+    if (!x || x.id == null || x === a || x.status !== "pending") return;
+    if (ASG_BASIC.indexOf(String(x.kind || "").replace("_makeup", "")) < 0) return;
+    asgEnsure(x);
+  });
+  a.daySnap = true;                     /* يُكتب مع إغلاقه في asgClose */
 }
 
 /* (٤٦٩ب) «التثبيتُ يسبق المراجعة»: في العرض يأتي التثبيتُ قبل المراجعة —

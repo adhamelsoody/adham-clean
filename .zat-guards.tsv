@@ -353,3 +353,5 @@ js/app.js	function sysDefaultPlanVals(cfgOrSt) {	(٧٤٣) مصدر قيم الخ
 js/app.js	(٧٤٣) طالبُ الخطة الافتراضية (بلا برنامج) كان لا يُوجد له برنامجٌ	(٧٤٣) التزام طالب الخطة الافتراضية
 js/app.js	function tsdCapEnd(r, fS, fA, dir) {	(٧٤٤) قص مدى المراجعة في صحيفة التفاصيل
 js/app.js	(a.edited || tsdCappedShown(a)) && Number(a.toS) > 0	(٧٤٤) المدى المقصوص يعرض كما في البطاقة
+js/app.js	function asgDayFrozen(list, saved) {	(٧٤٥) واجبات اليوم لا تتغير بعد أول اعتماد
+js/app.js	try { if (a && a.daySnap !== true) asgDaySnap(a); }	(٧٤٥) تثبيت واجبات اليوم عند أول اعتماد
