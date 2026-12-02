@@ -21569,6 +21569,7 @@ function progPrev(s, a, dir) {
 
 /* أسطرُ كلّ سورةٍ بترتيبها في المصحف — تُبنى مرّةً من quran/lines.json */
 let QL_BY_SURAH = null;
+let QL_HDR = null;               /* (٧٤٦) أسطرُ العنوان والبسملة لكلّ سورة */
 function qlBySurah() {
   if (QL_BY_SURAH) return QL_BY_SURAH;
   if (typeof QLINES === "undefined" || !QLINES || !Object.keys(QLINES).length) return null;
@@ -21628,9 +21629,29 @@ function descWalk(fromS, fromA, n, u, back) {
     if (!by) return null;
     /* تيّارُ الأسطر في جهة المشي: سورةُ الابتداء من سطر آيتها، ثمّ ما يليها */
     const flat = [];
+    /* (٧٤٦) «الخطةُ وجهٌ ويظهر للطالب وجهان»: الوجهُ خمسةَ عشرَ سطراً من سطور الصفحة، وكان يُعدّ
+       من أسطر الآيات وحدَها — فعنوانُ السورة وبسملتُها لا يُحسبان، وفي قصار السور (صفحةُ ٦٠٣ تسعةُ
+       أسطرِ آياتٍ وستّةُ عناوين) يمتدّ «الوجه» إلى وجهين تقريباً. فتُحسب أسطرُ العنوان والبسملة
+       لكلّ سورةٍ يعبرها المشيُ (لا لسورة الابتداء إذا كانت قبل موضعه). ووحدةُ «السطر» على حالها. */
+    const hdr = per === 1 ? 0 : -1;
+    const hdrN = function (sv) {
+      if (hdr === 0 || typeof QLINES === "undefined" || !QLINES) return 0;
+      if (!QL_HDR) {
+        QL_HDR = {};
+        Object.keys(QLINES).forEach(function (pg) {
+          (QLINES[pg] || []).forEach(function (l) {
+            if (l && (l[0] === "h" || l[0] === "b")) QL_HDR[Number(l[1])] = (QL_HDR[Number(l[1])] || 0) + 1;
+          });
+        });
+      }
+      return QL_HDR[Number(sv)] || 0;
+    };
     let s = s0, first = true;
     while (s >= 1 && s <= 114 && flat.length < want + 60) {
       const L = (by[s] || []).slice();
+      /* وسورةُ الابتداء من أوّلها: عنوانُها من وجهها كما في المصحف («وجهٌ من الناس ١» = الصفحةُ كلُّها) */
+      const H = (!first || back || a0 === 1) ? hdrN(s) : 0;
+      if (!back) for (let h = 0; h < H; h++) flat.push({ segs: [], p: 0 });
       if (back) L.reverse();
       let k0 = 0;
       if (first) {
@@ -21644,6 +21665,7 @@ function descWalk(fromS, fromA, n, u, back) {
           : L[i].segs;
         flat.push({ segs: segs, p: L[i].p });
       }
+      if (back) for (let h = 0; h < H; h++) flat.push({ segs: [], p: 0 });
       first = false;
       s = back ? s + 1 : s - 1;
     }
@@ -21654,7 +21676,9 @@ function descWalk(fromS, fromA, n, u, back) {
     flat.forEach(function (ln, i) { ln.segs.forEach(function (g) { endAt[g[0] + ":" + g[1]] = i; }); });
     let pre = null, post = null;
     flat.forEach(function (ln, i) {
-      ln.segs.forEach(function (g) {
+      /* (٧٤٦) وإلى الوراء: أبعدُ آيات السطر في جهة المشي أصغرُها — فيُقرأ السطرُ معكوساً (كان المدى يقف
+         عند «الناس ٣» والسطرُ يبدأ بـ«الناس ١») */
+      (back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {
         const e = endAt[g[0] + ":" + g[1]];
         if (e !== i) return;
         if (i <= last) { if (!pre || i >= pre.at) pre = { surah: Number(g[0]), ayah: Number(g[1]), at: i }; }
@@ -23419,6 +23443,22 @@ function pillarQtyOf(hwKey) {
 function planQtyOf(plan, hwKey) {
   if (!plan) return 0;
   const k = String(hwKey || "");
+  /* (٧٤٦) «الخطةُ الافتراضية وجهٌ ويظهر للطالب وجهان»: سجلُّ خطة الطالب قد يحمل مقداراً قديماً
+     (lvQty من مستوى برنامجٍ سابق، أو hifzQtyNum لم يُزامَن لأنّ بطاقتَه كانت على قيم الخطة فلم يُكتب
+     لها شيءٌ عند السريان) — والبطاقةُ تعرض مقدارَ الخطة الافتراضية. فطالبُ الخطة الافتراضية مقدارُ حفظه
+     ومراجعته منها هي (خطة مسجده إن كانت — sysDefaultPlanVals)، وما لم يُترجَم إلى أوجهٍ يبقى كما كان. */
+  if (k === "hifz" || k === "rev") {
+    try {
+      const st1 = (Array.isArray(DB.students) ? DB.students : [])
+        .find(x => x && String(x.id) === String(plan.studentId));
+      if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&
+          typeof sysDefaultPlanVals === "function") {
+        const dv = sysDefaultPlanVals(st1) || {};
+        const dn = Number(PLAN_QTY_NUM[String(k === "hifz" ? dv.hifzQty : dv.revQty || "")]) || 0;
+        if (dn > 0) return dn;
+      }
+    } catch (e) { console.warn("planQtyOf/default:", e); }
+  }
   /* واجبُ برنامجٍ مضاف: مقدارُه من مستوى الطالب */
   if (plan.lvQty && Number(plan.lvQty[k]) > 0) return Number(plan.lvQty[k]);
   /* مقدارُ البرنامج الثابت يعلو ما في البطاقة لركن الحفظ */
@@ -38121,6 +38161,8 @@ function asgMergeByKind0(saved, gen) {
   g.forEach(function (a) { byId[String(a.id)] = a; });
   /* المحفوظُ أولى بنوعه، و«نفسُه بعد الخطة» أولى بموضعه */
   const out = (saved || []).map(function (a) {
+    /* (٧٤٦) ما ثُبّت لليوم يُعرض كما حُفظ — لا يُعاد توليدُه بمقدارٍ آخر عند التحديث */
+    if (typeof asgSnapFrozen === "function" && asgSnapFrozen(a)) return a;
     return byId[String(a.id)] || a;
   });
   /* (٦٨٨) «أرى للطالب ثلاثةَ واجباتٍ ثمّ أخرج وأدخل فأجد اثنين»: التعويضُ يُكتب بنوع أصله
@@ -38231,7 +38273,9 @@ function dutiesOfDay(sid, d) {
      بينهما من أيّام ركنه — للعرض وحدَه، بلا كتابةٍ في السجلّ. */
   try { asgProjectStarts(out, sid, day, saved); } catch (e) { console.warn("asgProjectStarts:", e); }
   try { asgTilFollow(out); } catch (e) {}
-  return asgFixBeforeRev(asgDayFrozen(asgBasicOne(out, sid), saved));
+  const res = asgFixBeforeRev(asgDayFrozen(asgBasicOne(out, sid), saved));
+  try { asgDaySnapView(sid, day, saved); } catch (e) { console.warn("asgDaySnapView:", e); }
+  return res;
 }
 
 /* =========================================================================
@@ -38257,12 +38301,99 @@ function asgDayFrozen(list, saved) {
 function asgDaySnap(a) {
   if (!a || !a.studentId || String(a.date) !== String(todayISO())) return;
   if (typeof dutiesOfDay !== "function" || typeof asgEnsure !== "function") return;
-  (dutiesOfDay(a.studentId, a.date) || []).forEach(x => {
+  const _L = dutiesOfDay(a.studentId, a.date) || [];
+  /* (٧٤٦) ومنتهى المدى المحسوبُ للعرض يُكتب معه — فيُعرض بعد التحديث كما رُئي */
+  try { if (typeof tstuPreEnds === "function") tstuPreEnds(_L); } catch (e) {}
+  _L.forEach(x => {
     if (!x || x.id == null || x === a || x.status !== "pending") return;
     if (ASG_BASIC.indexOf(String(x.kind || "").replace("_makeup", "")) < 0) return;
+    /* (٧٤٦) وما يُثبَّت أوّلَ مرّةٍ يُوسَم كذلك: يُعرض بعدها كما حُفظ */
+    if (!(DB.assignments || []).some(r => r && String(r.id) === String(x.id))) { x.daySnap = true; x.snapAt = Date.now(); }
     asgEnsure(x);
   });
   a.daySnap = true;                     /* يُكتب مع إغلاقه في asgClose */
+}
+
+/* =========================================================================
+   (٧٤٦) «إذا كان للطالب واجبان وحدّثتُ الصفحة أجد واجباً واحداً»
+   -------------------------------------------------------------------------
+   واجباتُ اليوم كانت تُولَّد عند كلّ تحميلٍ ولا تُكتب حتى يُعمل عليها، وبعضُ ما يُبنى عليه التوليد
+   يصل بعد لحظة (مدى التثبيت بالمقدار، ومنتهى المدى من جدول المصحف) — فيختلف ما يُرى من تحميلٍ
+   لآخر: واجبٌ يغيب أو يتبدّل مقدارُه. فواجباتُ اليوم تُكتب في السجلّ أوّلَ ما تُعرض على من يعمل في
+   الحلقة (المعلّم · مديرُ المسجد · المشرف) بعد أن تستقرّ — حسابان متتاليان متطابقان ولا حسابَ معلَّق —
+   وتُوسَم daySnap. ومن بعدها تُعرض كما حُفظت (asgMergeByKind0) ولا يُضاف إلى اليوم ركنٌ لم يكن فيه
+   (asgDayFrozen)، في كلّ الواجهات. ولا يُكتب فوق سجلٍّ قائم ولا يُحذف شيء، ويومٌ مضى لا يُمسّ.
+   وإن نقلت الإدارةُ موضعَ الحفظ أو المراجعة أو أسندت خطةً بعد ذلك (asgSnapStale) تبع الواجبُ الخطةَ كما كان.
+   ========================================================================= */
+const ASG_SNAP_Q = {};
+const ASG_SNAP_ROLES = ["teacher", "mosqueManager", "supervisor"];
+function asgSnapStale(a) {
+  try {
+    const pl = typeof planOfStudent === "function" ? planOfStudent({ id: a.studentId }) : null;
+    if (!pl) return false;
+    const k = String(a.kind || "").replace("_makeup", "");
+    const t = Math.max(Number(pl.assignedAt) || 0,
+      k === "rev" ? (Number(pl.revPosTs) || 0) : (Number(pl.hifzPosTs) || 0));
+    return t > (Number(a.snapAt) || Number(a.ts) || 0);
+  } catch (e) { console.warn("asgSnapStale:", e); return false; }
+}
+function asgSnapFrozen(a) {
+  return !!(a && a.daySnap === true && a.status === "pending" && !asgSnapStale(a));
+}
+function asgDaySnapView(sid, day, saved) {
+  if (String(day) !== String(todayISO())) return;
+  if (ASG_SNAP_ROLES.indexOf(typeof myRoleNow === "function" ? myRoleNow() : "") < 0) return;
+  const key = String(sid) + "|" + day;
+  if (ASG_SNAP_Q[key]) return;
+  if ((saved || []).some(a => a && a.daySnap === true)) { ASG_SNAP_Q[key] = "done"; return; }
+  ASG_SNAP_Q[key] = "wait";
+  const basic = a => a && ASG_BASIC.indexOf(String(a.kind || "").replace("_makeup", "")) > -1;
+  const now = () => {
+    const L = (dutiesOfDay(sid, day) || []).filter(basic);
+    try { if (typeof tstuPreEnds === "function") tstuPreEnds(L); } catch (e) {}
+    return L;
+  };
+  const sigOf = L => L.map(a => [a.id, a.kind, a.status, a.fromS, a.fromA, a.toS || 0, a.toA || 0, a.qty].join(",")).join("|");
+  const busy = () => Object.keys(FIX_BY_AMOUNT).some(x => FIX_BY_AMOUNT[x] === null) ||
+                     Object.keys(TSTU_PRE_END).some(x => TSTU_PRE_END[x] === null) ||
+                     !(typeof qlBySurah === "function" && qlBySurah());
+  let last = null, tries = 0;
+  const tick = () => {
+    tries++;
+    let L;
+    try { L = now(); } catch (e) { console.warn("asgDaySnapView:", e); delete ASG_SNAP_Q[key]; return; }
+    const sg = sigOf(L);
+    if (!L.length || busy() || sg !== last ||
+        L.some(a => a.status === "pending" && String(a.kind).replace("_makeup", "") !== "fix" && !(Number(a.toS) > 0))) {
+      last = sg;
+      if (tries < 10) setTimeout(tick, 1200); else delete ASG_SNAP_Q[key];
+      return;
+    }
+    if (!Array.isArray(DB.assignments)) DB.assignments = [];
+    const at = Date.now();
+    L.filter(a => a.status === "pending" && a.id != null).forEach(a => {
+      const has = DB.assignments.find(x => x && String(x.id) === String(a.id));
+      if (has) {
+        /* السجلُّ القائم يُوسَم وحدَه — لا يُكتب فوقه مدًى */
+        if (has.daySnap === true || has.status !== "pending") return;
+        const undo = typeof objUndo === "function" ? objUndo(has) : null;
+        if (!has.edited && !(Array.isArray(has.parts) && has.parts.length)) {
+          Object.assign(has, { fromS: a.fromS, fromA: a.fromA, toS: a.toS, toA: a.toA, qty: a.qty, unit: a.unit,
+                               direction: a.direction });
+        }
+        Object.assign(has, { daySnap: true, snapAt: at });
+        saveOrUndo("assignments", has, undo);
+        return;
+      }
+      const rec = Object.assign({}, a, { daySnap: true, snapAt: at });
+      DB.assignments.push(rec);
+      saveOrUndo("assignments", rec, () => {
+        const i = DB.assignments.indexOf(rec); if (i > -1) DB.assignments.splice(i, 1);
+      });
+    });
+    ASG_SNAP_Q[key] = "done";
+  };
+  setTimeout(tick, 600);
 }
 
 /* (٤٦٩ب) «التثبيتُ يسبق المراجعة»: في العرض يأتي التثبيتُ قبل المراجعة —

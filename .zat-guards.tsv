@@ -355,3 +355,8 @@ js/app.js	function tsdCapEnd(r, fS, fA, dir) {	(٧٤٤) قص مدى المراج
 js/app.js	(a.edited || tsdCappedShown(a)) && Number(a.toS) > 0	(٧٤٤) المدى المقصوص يعرض كما في البطاقة
 js/app.js	function asgDayFrozen(list, saved) {	(٧٤٥) واجبات اليوم لا تتغير بعد أول اعتماد
 js/app.js	try { if (a && a.daySnap !== true) asgDaySnap(a); }	(٧٤٥) تثبيت واجبات اليوم عند أول اعتماد
+js/app.js	let QL_HDR = null;	(٧٤٦) أسطر عناوين السور في الوجه التنازلي
+js/app.js	(back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {	(٧٤٦) طرف المدى إلى الوراء
+js/app.js	if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&	(٧٤٦) مقدار طالب الخطة الافتراضية منها
+js/app.js	function asgDaySnapView(sid, day, saved) {	(٧٤٦) حفظ واجبات اليوم عند عرضها
+js/app.js	if (typeof asgSnapFrozen === "function" && asgSnapFrozen(a)) return a;	(٧٤٦) المحفوظ يعرض كما حفظ
