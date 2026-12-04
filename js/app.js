@@ -11103,6 +11103,8 @@ function bplOf(st) {
   try {
     if (typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
       const d = sysDefaultPlanVals(st);
+      /* (٧٤٧) اتجاهُ المراجعة من الخطة الافتراضية إن ضُبط فيها فعلاً، وإلّا ما تُولَّد به (bplRevDirShown) */
+      if (typeof defRevDirStored === "function" && !defRevDirStored(st)) delete d.revDir;
       p = Object.assign({}, d, Object.keys(p0).reduce((o, k) => { if (p0[k] !== undefined && p0[k] !== "") o[k] = p0[k]; return o; }, {}));
     }
   } catch (e) { console.warn("bplOf/default:", e); }
@@ -11114,7 +11116,9 @@ function bplOf(st) {
     revOn:    p.revOn    !== false,
     revType:  p.revType  || PLAN_QTY_TYPE[0],
     revQty:   p.revQty   || "وجه",
-    revDir:   spDirText(p.revDir || PLAN_DIR[0]),
+    /* (٧٤٧) وما لم يُحدَّد يُعرض بالاتجاه الذي تُولَّد به المراجعةُ فعلاً (revDirFor) — كان يُعرض «من الفاتحة»
+       والمراجعةُ تُولَّد باتجاه الحفظ */
+    revDir:   spDirText(p.revDir || bplRevDirShown(st) || PLAN_DIR[0]),
     tatOn:    !!p.tatOn,
     tatCount: Number(p.tatCount) || 0,
     /* تلاوةُ الدرس الجديد: ركنٌ متفرّعٌ من الحفظ يسبقه بمقداره */
@@ -11123,6 +11127,15 @@ function bplOf(st) {
     hifzSura: p.hifzSura || "", hifzAyah: Number(p.hifzAyah) || 1,
     revSura:  p.revSura  || "", revAyah:  Number(p.revAyah)  || 1
   };
+}
+
+function bplRevDirShown(st) {
+  try {
+    if (!st || st.id == null || typeof revDirFor !== "function") return "";
+    const pl = typeof planOfStudent === "function" ? planOfStudent(st) : null;
+    if (!pl) return "";
+    return revDirFor(pl, st) === "backward" ? PLAN_DIR[1] : PLAN_DIR[0];
+  } catch (e) { console.warn("bplRevDirShown:", e); return ""; }
 }
 
 function bplTouch(id) {
@@ -23374,6 +23387,59 @@ function defPillar(hwKey) {
    بغيرها. والافتراضُ لمن لا اتجاهَ له أصلاً. ولا تُكتب بياناتٌ ولا
    تُرحَّل: الترجيحُ عند القراءة وحدَها.
    ========================================================================= */
+/* =========================================================================
+   (٧٤٧) «خطةُ الطالب تصاعديّة، وتفاصيلُ واجب المراجعة تقول: من الناس إلى الفاتحة»
+   -------------------------------------------------------------------------
+   بطاقةُ الطالب تعرض اتجاهَ المراجعة من bplOf: ما حُفظ في بطاقته، ولطالب الخطة الافتراضية
+   ما في الخطة، وإلّا «من الفاتحة». والمحرّكُ كان يقرأ planDirOf: revDirection في سجلّ الخطة،
+   فإن غاب (لم تُحفظ البطاقةُ قطّ، أو أخذ الطالبُ قيمَها من الخطة الافتراضية) فاتجاهُ **الحفظ** —
+   فطالبٌ يحفظ «من الناس» تُولَّد مراجعتُه تنازليّةً والبطاقةُ تقول تصاعديّة.
+   فاتجاهُ المراجعة: ما اختير في البطاقة، ثمّ ما في الخطة الافتراضية لطالبها، وإلّا كما كان (planDirOf) —
+   والبطاقةُ تعرض ما لم يُحدَّد بالاتجاه نفسِه (bplRevDirShown). خاصٌّ بالمراجعة: planDirOf على حاله.
+   ========================================================================= */
+function revDirFor(plan, st) {
+  try {
+    const p0 = (st && st.plan) || {};
+    /* ما اختير في بطاقته صراحةً */
+    if (String(p0.revDir || "").trim()) return dirOf(p0.revDir);
+    /* وطالبُ الخطة الافتراضية: اتجاهُ مراجعتها إن حُدّد فيها فعلاً (خطة مسجده إن كانت) — لا الافتراضيُّ
+       المبنيُّ في sysPrgCfg («من الفاتحة») الذي لم يختره أحد */
+    if (st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
+      const d = defRevDirStored(st);
+      if (d) return dirOf(d);
+    }
+    /* وما لم يُحدَّد فكما كان (مثالُ القبول: «من الناس» يراجع من الناس) */
+    return planDirOf(plan, "rev");
+  } catch (e) {
+    console.warn("revDirFor:", e);
+    return planDirOf(plan, "rev");
+  }
+}
+/* اتجاهُ المراجعة كما حُفظ في الخطة الافتراضية (العامّة ثمّ طبقةُ مسجد الطالب) — فراغٌ إن لم يُضبط */
+function defRevDirStored(st) {
+  try {
+    const pick = c => { const v = ((((c || {}).sys_default || {}).pillars || {}).review || {}).dirRev;
+                        return v && String(v) !== "تخصيص" && String(v) !== "تخصيصي" ? String(v) : ""; };
+    let v = pick((DB.settings || {}).sysPrgCfg);
+    const mv = typeof planForStudent === "function" && typeof planCfgMosque === "function"
+      ? planForStudent(st && st.id, () => { const mq = planCfgMosque(); return mq ? pick(mq.planCfg) : ""; }) : "";
+    return mv || v;
+  } catch (e) { console.warn("defRevDirStored:", e); return ""; }
+}
+/* ومقدارُها: لطالب الخطة الافتراضية ما في بطاقته فوق الخطة — كان يُؤخذ من الخطة وحدَها
+   (٧٤٦) فيُستبدل مقدارُ الطالب. وغيرُه على حاله (planQtyOf). */
+function revQtyFor(st, q0) {
+  try {
+    if (st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
+      /* ما في بطاقته، ثمّ ما ضُبط في الخطة — بلا «وجه» مفترضٍ لم يضبطه أحد */
+      const dv = (typeof sysDefaultPlanVals === "function" ? sysDefaultPlanVals(st) : null) || {};
+      const n = Number(PLAN_QTY_NUM[String(((st.plan || {}).revQty) || dv.revQty || "")]) || 0;
+      if (n > 0) return n;
+    }
+  } catch (e) { console.warn("revQtyFor:", e); }
+  return q0;
+}
+
 function planDirOf(plan, hwKey) {
   if (!plan) return "forward";
   /* واجبُ برنامجٍ مضاف: اتجاهُه من مستوى الطالب */
@@ -23827,7 +23893,8 @@ function generateAssignments(studentId, dateISO) {
     } else {
       /* النطاق أوّلاً: مراجعةٌ تدور في مدى تعود إلى أوّله إذا بلغت آخره */
       /* واجبُ البرنامج المضاف يمشي باتجاه مستواه (plan.lvDir)، وما عداه كما كان */
-      const planDir = plan.lvDir && plan.lvDir[t.k] ? dirOf(plan.lvDir[t.k]) : dirOf(plan.direction);
+      const planDir = t.k === "rev" ? revDirFor(plan, st)          /* (٧٤٧) اتجاهُ مراجعة الطالب من خطته */
+        : plan.lvDir && plan.lvDir[t.k] ? dirOf(plan.lvDir[t.k]) : dirOf(plan.direction);
       const scNext = scopeNext(t.k, null, null, planDir) ? (function () {
         const lastSc = asgTermOf(studentId)
           .filter(a => String(a.kind).replace("_makeup", "") === t.k &&
@@ -23843,6 +23910,7 @@ function generateAssignments(studentId, dateISO) {
       if (jump) {
         rec.fromS = jump.surah; rec.fromA = jump.ayah;
         rec.direction = planDir;
+        if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
         if (jump.looped) rec.note = "عاد من بداية نطاقه";
         revClampStart(rec, plan);          /* لا تتجاوز المراجعةُ ما حُفظ */
         if (rec._noRev) {                  /* (٤٦٥) لا محفوظَ يُراجَع بعد */
@@ -23857,7 +23925,9 @@ function generateAssignments(studentId, dateISO) {
 
       /* الاتجاهُ يُحسم قبل التقدّم لا بعده: كان يُسنَد في آخر السطور،
          و stepFrom تقرؤه قبل إسناده فتمضي تصاعداً دائماً. */
-      rec.direction = planDirOf(plan, t.k);
+      rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);
+      /* (٧٤٧) ومقدارُ مراجعته ما في بطاقته — لطالب الخطة الافتراضية: بطاقتُه فوق الخطة */
+      if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
 
       /* المراجعة والتلاوة تبدآن من حيث انتهى آخرُ ما سُمّع من نوعها —
          والفارقُ من نوعها كذلك، كما في الحفظ سواءً بسواء */
@@ -38338,14 +38408,49 @@ function asgSnapStale(a) {
   } catch (e) { console.warn("asgSnapStale:", e); return false; }
 }
 function asgSnapFrozen(a) {
-  return !!(a && a.daySnap === true && a.status === "pending" && !asgSnapStale(a));
+  return !!(a && a.daySnap === true && a.status === "pending" && !asgSnapStale(a) && !asgRevSnapOff(a));
+}
+/* (٧٤٧) مراجعةٌ ثُبّتت لليوم باتجاهٍ أو مقدارٍ غير ما في خطة الطالب (ثُبّتت قبل الإصلاح) ولم يمسّها
+   المعلّم: لا تُجمَّد — تُعرض كما تولّدها الخطة، ويُصحَّح سجلُّها (asgRevResync). خاصٌّ بالمراجعة. */
+function asgRevSnapOff(a) {
+  if (!a || String(a.kind || "") !== "rev" || a.edited || (Array.isArray(a.parts) && a.parts.length)) return false;
+  try {
+    const st = (DB.students || []).find(x => x && String(x.id) === String(a.studentId));
+    const pl = typeof planOfStudent === "function" ? planOfStudent(st || { id: a.studentId }) : null;
+    if (!st || !pl) return false;
+    if (dirOf(a.direction) !== revDirFor(pl, st)) return true;
+    const q = revQtyFor(st, 0);
+    return q > 0 && Number(a.qty) !== q;
+  } catch (e) { console.warn("asgRevSnapOff:", e); return false; }
+}
+function asgRevResync(sid, day, saved) {
+  const a = (saved || []).find(x => x && x.daySnap === true && x.status === "pending" && asgRevSnapOff(x));
+  if (!a) return;
+  const g = (generateAssignments(sid, day) || []).find(x => x && x.kind === "rev");
+  if (!g || !(Number(g.fromS) > 0)) return;
+  const c = Object.assign({}, g);
+  Promise.resolve(rangeEnd(Number(g.fromS), Number(g.fromA) || 1, Number(g.qty) || 1, g.unit, g.direction))
+    .then(e => (e && e.surah) ? Promise.resolve(asgCapToHifz(c, { surah: e.surah, ayah: e.ayah })) : null)
+    .then(e => {
+      if (!e || !e.surah || !asgRevSnapOff(a)) return;
+      const undo = typeof objUndo === "function" ? objUndo(a) : null;
+      Object.assign(a, { fromS: g.fromS, fromA: g.fromA, toS: Number(e.surah), toA: Number(e.ayah) || 1,
+                         qty: g.qty, unit: g.unit, direction: g.direction, snapAt: Date.now() });
+      if (c.note) a.note = c.note; else delete a.note;
+      saveOrUndo("assignments", a, undo);
+    })
+    .catch(err => console.warn("asgRevResync:", err));
 }
 function asgDaySnapView(sid, day, saved) {
   if (String(day) !== String(todayISO())) return;
   if (ASG_SNAP_ROLES.indexOf(typeof myRoleNow === "function" ? myRoleNow() : "") < 0) return;
   const key = String(sid) + "|" + day;
   if (ASG_SNAP_Q[key]) return;
-  if ((saved || []).some(a => a && a.daySnap === true)) { ASG_SNAP_Q[key] = "done"; return; }
+  if ((saved || []).some(a => a && a.daySnap === true)) {
+    ASG_SNAP_Q[key] = "done";
+    try { asgRevResync(sid, day, saved); } catch (e) { console.warn("asgRevResync:", e); }
+    return;
+  }
   ASG_SNAP_Q[key] = "wait";
   const basic = a => a && ASG_BASIC.indexOf(String(a.kind || "").replace("_makeup", "")) > -1;
   const now = () => {

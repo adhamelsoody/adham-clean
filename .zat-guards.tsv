@@ -360,3 +360,8 @@ js/app.js	(back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {	(�
 js/app.js	if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&	(٧٤٦) مقدار طالب الخطة الافتراضية منها
 js/app.js	function asgDaySnapView(sid, day, saved) {	(٧٤٦) حفظ واجبات اليوم عند عرضها
 js/app.js	if (typeof asgSnapFrozen === "function" && asgSnapFrozen(a)) return a;	(٧٤٦) المحفوظ يعرض كما حفظ
+js/app.js	function revDirFor(plan, st) {	(٧٤٧) اتجاه المراجعة من خطة الطالب
+js/app.js	rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);	(٧٤٧) المحرك يولد المراجعة باتجاه الطالب
+js/app.js	function defRevDirStored(st) {	(٧٤٧) اتجاه مراجعة الخطة الافتراضية المضبوط فعلا
+js/app.js	function asgRevResync(sid, day, saved) {	(٧٤٧) تصحيح المراجعة المثبتة باتجاه خاطئ
+js/app.js	if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);	(٧٤٧) مقدار مراجعة الطالب من بطاقته
