@@ -365,3 +365,5 @@ js/app.js	rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, 
 js/app.js	function defRevDirStored(st) {	(٧٤٧) اتجاه مراجعة الخطة الافتراضية المضبوط فعلا
 js/app.js	function asgRevResync(sid, day, saved) {	(٧٤٧) تصحيح المراجعة المثبتة باتجاه خاطئ
 js/app.js	if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);	(٧٤٧) مقدار مراجعة الطالب من بطاقته
+js/app.js	function revProjectStart(a, plan, baseS, baseA, n, dir) {	(٧٤٨) مراجعة الأيام القادمة بقواعدها يوما يوما
+js/app.js	revProjectStart(a, plan, baseS, baseA, n, dir)	(٧٤٨) التقدير يمر بقواعد المراجعة

@@ -38663,6 +38663,17 @@ function asgProjectStarts(list, sid, dateISO, saved) {
     }
     TSTU_PRE_START[key] = null;        /* قيدَ الحساب */
 
+    /* (٧٤٨) المراجعةُ تُقدَّر يوماً يوماً بقواعدها — انظر revProjectStart */
+    if (k === "rev") {
+      revProjectStart(a, plan, baseS, baseA, n, dir)
+        .then(function (v) {
+          TSTU_PRE_START[key] = v || 0;
+          if (v && typeof mount === "function") mount();
+        })
+        .catch(function (err) { console.warn("revProjectStart:", err); TSTU_PRE_START[key] = 0; });
+      return;
+    }
+
     Promise.resolve(rangeEnd(baseS, baseA, (Number(a.qty) || 0) * n, a.unit, dir))
       .then(function (e) {
         if (!e || !(Number(e.surah) > 0)) { TSTU_PRE_START[key] = 0; return; }
@@ -38696,6 +38707,60 @@ function asgProjectStarts(list, sid, dateISO, saved) {
       })
       .catch(function () { TSTU_PRE_START[key] = 0; });
   });
+}
+
+/* =========================================================================
+   (٧٤٨) «في اليوم هي مضبوطة، لكن في الأيام القادمة تكون المشكلة — القواعد ليست ثابتة»
+   -------------------------------------------------------------------------
+   مراجعةُ الأيام القادمة كانت تُقدَّر قفزةً واحدة: مقدارُ يومٍ × عددِ الأيام من آخر ما سُمّع، بلا
+   قواعد المراجعة — فتدخل التثبيتَ وما لم يُحفظ (من الناس: «١٠٦:٢» ثمّ «١٠٣:١» والتثبيتُ ١٠٦–١٠٥)،
+   ولا تعود إلى أوّل المحفوظ إذا بلغت حدَّه (من الفاتحة: تقف على «الناس ٦» كلَّ يوم). أمّا يومُ اليوم
+   فيُولَّد بقواعدها (revClampStart · asgCapToHifz) فيختلفان.
+   فتُقدَّر يوماً يوماً بالقواعد نفسِها: كلُّ يومٍ يبدأ حيث انتهى الذي قبله، ويُقصّ عند حدّ المحفوظ خارجَ
+   التثبيت، ويعود إلى أوّل المحفوظ إذا بلغه — كما يفعل المحرّكُ حين يأتي ذلك اليوم. خاصٌّ بالمراجعة.
+   ========================================================================= */
+function revProjectStart(a, plan, baseS, baseA, n, dir) {
+  const qty = Number(a.qty) || 0;
+  if (!(qty > 0) || typeof revClampStart !== "function") return Promise.resolve(0);
+  const probe = (s0, a0, wrap) => {
+    const p = Object.assign({}, a, { kind: "rev", fromS: s0, fromA: a0, toS: null, toA: null, direction: dir });
+    delete p.note; delete p.capped;
+    if (wrap) p._wrapHome = true;
+    revClampStart(p, plan);
+    delete p._wrapHome;
+    return p;
+  };
+  const nextOf = (e) => {
+    const nx = stepFrom(Number(e.surah), Number(e.ayah), dir);
+    if (!nx || !(Number(nx.s) > 0)) return Promise.resolve(null);
+    if (Number(nx.s) === Number(e.surah) && Number(nx.a) === Number(e.ayah)) return Promise.resolve({ s: nx.s, a: nx.a, wrap: true });
+    if (Number(nx.a) > 0) return Promise.resolve({ s: Number(nx.s), a: Number(nx.a), wrap: false });
+    if (typeof Quran === "undefined" || !Quran.ayahCount) return Promise.resolve(null);
+    return Promise.resolve(Quran.ayahCount(Number(nx.s)))
+      .then(c => (Number(c) > 0 ? { s: Number(nx.s), a: Number(c), wrap: false } : null));
+  };
+  let s = Number(baseS), aa = Number(baseA) || 1, wrap = false, i = 0;
+  const step = () => {
+    if (i >= n) {
+      const p = probe(s, aa, wrap);
+      if (p._noRev) return 0;
+      return [Number(p.fromS), Number(p.fromA) || 1];
+    }
+    i++;
+    const p = probe(s, aa, wrap);
+    if (p._noRev) return 0;
+    return Promise.resolve(rangeEnd(Number(p.fromS), Number(p.fromA) || 1, qty, a.unit, dir))
+      .then(e => (e && Number(e.surah) > 0)
+        ? Promise.resolve(typeof asgCapToHifz === "function" ? asgCapToHifz(p, { surah: e.surah, ayah: e.ayah }) : e)
+        : null)
+      .then(e => (e && Number(e.surah) > 0) ? nextOf(e) : null)
+      .then(nx => {
+        if (!nx) return 0;
+        s = nx.s; aa = nx.a; wrap = !!nx.wrap;
+        return step();
+      });
+  };
+  return Promise.resolve(step());
 }
 
 function tcrcDuties(sid) {
