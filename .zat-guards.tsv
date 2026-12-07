@@ -372,3 +372,7 @@ js/app.js	return saveOrUndo("circles", c, undo).then(ok => ok ? circleTeacherFol
 js/app.js	function stuTeacherFromCircle(st, c) {	(٧٥٠) معلم الطالب هو معلم حلقته — وحلقة بلا معلم = طالب بلا معلم
 js/app.js	function circleStudentsFollow(c) {	(٧٥٠) طلاب الحلقة يتبعون معلمها بعد قبولها
 js/app.js	return saveOrUndo("circles", c, undo).then(ok => { if (ok) circleStudentsFollow(c); return ok; });	(٧٥٠) إفراغ الحلقة وإسنادها يمسان طلابها بعد القبول
+js/app.js	function persistDiff(base, data) {	(٧٥١) الحفظ يكتب ما تغيّر وحده عن آخر لقطة من الخادم
+js/app.js	const _w = !_df ? _ref.set(data) : (_df.keys.length ? _ref.update(_df.patch) : Promise.resolve());	(٧٥١) update بالفرق لا set بالسجل كله
+js/app.js	if (_df && err && String(err.code || "").replace(/^firestore\//, "") === "not-found") return false;	(٧٥١) المستند المحذوف لا يحيا بنصفه
+js/app.js	else if (x.op === "patch") {	(٧٥١) الطابور يرفع الفرق ويبقي ما غيره غيرك أثناء الانقطاع

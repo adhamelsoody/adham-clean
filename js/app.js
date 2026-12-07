@@ -63110,8 +63110,20 @@ function offqPush(op, coll, obj) {
   /* قيدٌ سابقٌ معلَّقٌ للمستند نفسِه يُدمج فيه الجديد لا يُستبدل به: حفظُ
      حقلٍ واحد (persistPatch) لا يمحو تعديلاً كاملاً لم يُرفع بعد (٤٣٠) */
   const prevSet = i > -1 && list[i].op === "set" && op === "set" ? list[i].data : null;
-  const rec = { op, coll, id, data: op === "set" ? (prevSet ? Object.assign({}, prevSet, obj) : obj) : null,
+  let rec = { op, coll, id, data: op === "set" ? (prevSet ? Object.assign({}, prevSet, obj) : obj) : null,
                 ts: Date.now(), uid };
+  /* (٧٥١) قيدُ «patch»: الحقولُ التي تغيّرت وحدَها، ومع كلٍّ قيمتُه على الخادم حين عُدّل
+     (base) — ليُعرف عند الرفع هل غيّره غيرُك أثناء الانقطاع. قيدان للمستند نفسِه يُدمجان:
+     الأحدثُ قيمةً، والأقدمُ أساساً. وقيدٌ كاملٌ سابقٌ (set) يُدمج فيه الفرقُ كما كان */
+  if (op === "patch") {
+    const prev = i > -1 ? list[i] : null;
+    const d = (obj && obj.data) || {}, bs = (obj && obj.base) || {};
+    if (prev && prev.op === "patch")
+      rec = { op, coll, id, data: Object.assign({}, prev.data, d), base: Object.assign({}, bs, prev.base), ts: Date.now(), uid };
+    else if (prev && prev.op === "set" && prev.data)
+      rec = { op: "set", coll, id, data: Object.assign({}, prev.data, d), ts: Date.now(), uid };
+    else rec = { op, coll, id, data: d, base: bs, ts: Date.now(), uid };
+  }
 
   if (i > -1) list[i] = rec; else list.push(rec);
   offqWrite(list);
@@ -63137,6 +63149,7 @@ window.offqFlush = function () {
   OFFQ_BUSY = true;
   const left = [];
   const rejected = [];
+  const conflicts = [];   /* (٧٥١) حقولٌ غيّرها غيرُك أثناء الانقطاع — بقيت قيمتُه */
   let done = 0;
 
   /* الرفضُ الدائم لا يُعاد أبداً: كان يبقى في الطابور يُحاوَل بلا نهاية */
@@ -63153,6 +63166,11 @@ window.offqFlush = function () {
         .map(x => (!x.uid ? Object.assign({}, x, { uid }) : x));
       offqWrite(now);
       offqReject(rejected);
+      offqReject(conflicts);
+      if (conflicts.length) {
+        showToast("أثناء انقطاعك عدّل غيرُك " + toArabicDigits(conflicts.length) +
+                  " سجلّاً في الحقول نفسِها — أُبقيت قيمتُه الأحدث، وما سواها رُفع", "warn");
+      }
       OFFQ_BUSY = false;
       try { offqBadge(); } catch (e) {}
       if (done) {
@@ -63172,7 +63190,30 @@ window.offqFlush = function () {
        أضافه غيرُك إلى المستند في أثناء الانقطاع من حقولٍ لم تلمسها. */
     let body = x.data;
     if (body && body.__patch) { body = Object.assign({}, body); delete body.__patch; delete body.id; }
-    const p = x.op === "delete" ? ref.delete() : ref.set(body, { merge: true });
+    /* (٧٥١) الحذفُ المحفوظ {__del:1} يُرفع حذفاً حقيقياً (FieldValue.delete) */
+    const _FV = typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue;
+    const _isDel = v => !!v && typeof v === "object" && v.__del === 1 && Object.keys(v).length === 1;
+    const _isAbs = v => v === undefined || (!!v && typeof v === "object" && v.__abs === 1 && Object.keys(v).length === 1);
+    const _val = v => (_isDel(v) || _isAbs(v)) ? undefined : v;
+    const _fv = o => { const r = {}; Object.keys(o || {}).forEach(k => { r[k] = _isDel(o[k]) && _FV ? _FV.delete() : o[k]; }); return r; };
+    let p;
+    if (x.op === "delete") p = ref.delete();
+    else if (x.op === "patch") {
+      /* يُقرأ المستندُ الآن: الحقلُ الذي بقي على الخادم كما كان حين عُدّل يُكتب؛ والذي غيّره
+         غيرُك أثناء الانقطاع تبقى قيمتُه ويُبلَّغ بها (تعارض). والمحذوفُ من الخادم لا يُحيا */
+      p = ref.get().then(sn => {
+        if (!sn || !sn.exists) { const e = new Error("not-found"); e.code = "not-found"; throw e; }
+        const srv = sn.data() || {}, up = {}, lost = [];
+        Object.keys(x.data || {}).forEach(k => {
+          const mine = x.data[k], was = (x.base || {})[k], now = srv[k];
+          if (persistEq(_val(now), _val(was))) up[k] = mine;
+          else if (!persistEq(_val(now), _val(mine))) lost.push(k);
+        });
+        if (lost.length) conflicts.push({ coll: x.coll, id: x.id, op: "patch", uid: x.uid, ts: x.ts, _code: "conflict:" + lost.join(",") });
+        return Object.keys(up).length ? ref.update(_fv(up)) : null;
+      });
+    }
+    else p = ref.set(_fv(body), { merge: true });
 
     return p.then(() => { done++; })
             .catch(err => {
@@ -63867,7 +63908,12 @@ function persistSet(coll, obj) {
   });
   /* والظلُّ يتبعه، فلا يحسب حارسُ الارتباط الختمَ تغييراً في الحفظ التالي */
   if (_stamped) { try { if (typeof auditKeep === "function") auditKeep(coll, obj); } catch (e) {} }
-  if (data._o == null) data._o = Date.now();
+  /* (٧٥١) ترتيبُ الإنشاء (_o) يُؤخذ من الخادم إن كان له — كان يُختم من جديد في كلّ حفظٍ
+     لسجلٍّ لا يحمله في الذاكرة، فيتغيّر ترتيبُه ويُكتب حقلاً متغيّراً في كلّ مرّة */
+  if (data._o == null) {
+    const _sv = typeof liveServerDoc === "function" ? liveServerDoc(coll, obj.id) : null;
+    data._o = _sv && _sv._o != null ? _sv._o : Date.now();
+  }
   /* امتداداتُ الخطة (الحالةُ الصحية · التجميدُ وسببُه · الطلبات) تُنزع من
      السجلّ عند التحميل إلى PLAN_EXTRA، والكتابةُ هنا set بلا دمج — فكان
      كلُّ حفظٍ للخطة من غير persistPlan يمحوها من الخادم بصمت (٤٣٠).
@@ -63880,9 +63926,29 @@ function persistSet(coll, obj) {
      كانت الكتابة تُطلق ويُعلَن الحفظ فوراً، فيرى المعلّم «حُفظ» ولو فشلت. */
   /* بلا اتصال: يُحفظ محلياً ويُرفع حين يعود — لا يُترك المستخدم يكتب في
      الفراغ. والنجاح يُعلَن لأن العمل حُفظ فعلاً، وإن لم يبلغ السحابة بعد. */
-  if (!isOnline()) { offqPush("set", coll, data); return Promise.resolve(true); }
+  /* =====================================================================
+     (٧٥١) يُكتب ما تغيّر وحدَه — لا السجلُّ كلُّه (D1)
+     ---------------------------------------------------------------------
+     كان الحفظُ set بالسجلّ كلِّه من نسخة الذاكرة: فإن عدّل غيرُك حقلاً ولم يصلك
+     تعديلُه بعد، أعاده حفظُك إلى قيمته القديمة. الآن يُقارَن المكتوبُ بآخر ما
+     وصل من الخادم لهذا المستند (liveServerDoc — لقطةُ المزامنة الحيّة)، ويُكتب
+     الفرقُ وحدَه بـ update: ما لم تلمسه يبقى كما على الخادم، وما حُذف من السجلّ
+     يُحذف بـ FieldValue.delete (لا بغيابه). والمستندُ الذي حذفه غيرُك لا يُحيا
+     بنصفه (update يُردّ not-found). وما لا لقطةَ له (جديدٌ، أو مجموعةٌ بلا
+     مزامنةٍ حيّة) يُكتب كما كان.
+     سياسةُ التعارض: حقلان مختلفان ← يُحفظان كلاهما. الحقلُ نفسُه من اثنين معاً ←
+     آخرُ حفظٍ يصل الخادمَ هو الباقي. وبلا اتصال: إن غيّر غيرُك الحقلَ نفسَه أثناء
+     الانقطاع بقيت قيمتُه وأُبلغتَ (offqFlush).
+     ===================================================================== */
+  const _base = typeof liveServerDoc === "function" ? liveServerDoc(coll, obj.id) : null;
+  const _df = _base ? persistDiff(_base, data) : null;
+  const _queue = () => { if (_df) offqPush("patch", coll, { id: String(obj.id), data: _df.q, base: _df.b });
+                         else offqPush("set", coll, data); };
+  if (!isOnline()) { _queue(); return Promise.resolve(true); }
 
-  return db.collection(coll).doc(String(obj.id)).set(data)
+  const _ref = db.collection(coll).doc(String(obj.id));
+  const _w = !_df ? _ref.set(data) : (_df.keys.length ? _ref.update(_df.patch) : Promise.resolve());
+  return _w
     .then(() => {
       /* فهرسُ أرقام الهوية بين المساجد يتبع الطالبَ المحفوظ (٤٥٦) */
       if (coll === "students" && typeof idIdxPut === "function") idIdxPut(data);
@@ -63898,10 +63964,38 @@ function persistSet(coll, obj) {
          طائل، والمستخدم يُبلَّغ بالنجاح. يُعاد false ليعلم النداء. */
       const denied = err && (err.code === "permission-denied" || err.code === "unauthenticated");
       if (denied) return false;
+      /* (٧٥١) حذفه غيرُك من الخادم: لا يُعاد إنشاؤه بنصفه ولا يُعاد المحاولة */
+      if (_df && err && String(err.code || "").replace(/^firestore\//, "") === "not-found") return false;
       /* الفشل قد يكون انقطاعاً لا رفضاً: يُحفظ ويُعاد رفعه */
-      offqPush("set", coll, data);
+      _queue();
       return true;
     });
+}
+/* (٧٥١) تطابقُ قيمتين بلا اعتبارٍ لترتيب المفاتيح */
+function persistEq(a, b) {
+  if (a === b) return true;
+  const st = v => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x))
+    ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x);
+  try { return st(a) === st(b); } catch (e) { return false; }
+}
+/* (٧٥١) الفرقُ بين آخر ما على الخادم وما يُكتب: patch للكتابة الآن، و q/b لطابور
+   ما بلا اتصال (قيمٌ قابلةٌ للحفظ في الجهاز: الحذفُ {__del:1}، والغيابُ في الأساس {__abs:1}).
+   null = يُكتب السجلُّ كما كان (لا FieldValue، أو اسمُ حقلٍ لا يصلح مساراً في update). */
+function persistDiff(base, data) {
+  const FV = typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue;
+  if (!FV || !base || !data) return null;
+  const patch = {}, q = {}, b = {}, keys = [];
+  const all = Object.keys(base).concat(Object.keys(data).filter(k => !Object.prototype.hasOwnProperty.call(base, k)));
+  for (const k of all) {
+    const nv = data[k], gone = nv === undefined;
+    if (gone ? base[k] === undefined : persistEq(base[k], nv)) continue;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) return null;
+    keys.push(k);
+    patch[k] = gone ? FV.delete() : nv;
+    q[k] = gone ? { __del: 1 } : nv;
+    b[k] = base[k] === undefined ? { __abs: 1 } : base[k];
+  }
+  return { patch, q, b, keys };
 }
 /* (٤٩٠) إعاداتُ الإعدادات بعد رفض الخادم: الإعداداتُ تُعدَّل في الذاكرة ثمّ تُحفظ، فإن
    رُفض الحفظ بقي التعديلُ في الشاشة. لقطةٌ تُؤخذ قبل التعديل وتُعاد بها كما كانت */
