@@ -369,3 +369,6 @@ js/app.js	function revProjectStart(a, plan, baseS, baseA, n, dir) {	(٧٤٨) م�
 js/app.js	revProjectStart(a, plan, baseS, baseA, n, dir)	(٧٤٨) التقدير يمر بقواعد المراجعة
 js/app.js	function circleTeacherFollow(c, oldId, newT) {	(٧٤٩) ما يتبع تغيير معلم الحلقة في دالة واحدة
 js/app.js	return saveOrUndo("circles", c, undo).then(ok => ok ? circleTeacherFollow(c, oldId, t) : 0);	(٧٤٩) نموذج المعلم: الحلقة أولا ثم التوابع
+js/app.js	function stuTeacherFromCircle(st, c) {	(٧٥٠) معلم الطالب هو معلم حلقته — وحلقة بلا معلم = طالب بلا معلم
+js/app.js	function circleStudentsFollow(c) {	(٧٥٠) طلاب الحلقة يتبعون معلمها بعد قبولها
+js/app.js	return saveOrUndo("circles", c, undo).then(ok => { if (ok) circleStudentsFollow(c); return ok; });	(٧٥٠) إفراغ الحلقة وإسنادها يمسان طلابها بعد القبول
