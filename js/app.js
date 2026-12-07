@@ -62109,9 +62109,11 @@ function liveQ(c, q, key, opts) {
         const remote = [];
         ch.forEach(x => {
           if (!x || !x.doc) return;
+          /* (٧٥٢) النسخةُ السابقةُ من الخادم: بها يُعرف ما حُذف من الحقول (liveApply) */
+          const prev = L.docs.get(x.doc.id);
           if (x.type === "removed") L.docs.delete(x.doc.id); else L.docs.set(x.doc.id, x.doc);
           if (x.doc.metadata && x.doc.metadata.hasPendingWrites) return;   /* كتابتُه هو */
-          remote.push(x);
+          remote.push({ type: x.type, doc: x.doc, prev });
         });
         if (remote.length) liveApply(c, remote, key);
       }, err => {
@@ -62137,9 +62139,25 @@ function liveApply(c, changes, key) {
         return;
       }
       const data = Object.assign({ id }, x.doc.data() || {});
+      /* (٧٥٢) ما حذفه غيرُك من المستند يُحذف من الذاكرة كذلك (D2): كان الدمجُ يضيف ولا يحذف،
+         فيبقى الحقلُ المحذوف عندك ويعود به حفظُك التالي. يُحذف ما كان في النسخة السابقة من
+         الخادم وغاب عن الجديدة — وما زال في الذاكرة بقيمته تلك (فلا يُمسّ ما عدّلتَه أنت ولم
+         تحفظه بعد، ولا ما تحمله الذاكرةُ وحدَها). وامتدادُ الخطة (ext) المحذوفُ يُحذف من PLAN_EXTRA */
+      let _pv = null;
+      try { _pv = x.prev && typeof x.prev.data === "function" ? (x.prev.data() || null) : null; } catch (e) { _pv = null; }
+      if (c === "plans" && _pv && _pv.ext != null && !Object.prototype.hasOwnProperty.call(data, "ext")) {
+        try { delete PLAN_EXTRA[data.id]; } catch (e) {}
+      }
       if (c === "plans" && data.ext) { try { PLAN_EXTRA[data.id] = data.ext; } catch (e) {} delete data.ext; }
       let obj;
-      if (i > -1) { obj = arr[i]; Object.assign(obj, data); } else { obj = data; arr.push(obj); }
+      if (i > -1) {
+        obj = arr[i];
+        if (_pv) Object.keys(_pv).forEach(k => {
+          if (k === "id" || k === "ext" || Object.prototype.hasOwnProperty.call(data, k)) return;
+          if (Object.prototype.hasOwnProperty.call(obj, k) && persistEq(obj[k], _pv[k])) delete obj[k];
+        });
+        Object.assign(obj, data);
+      } else { obj = data; arr.push(obj); }
       try { if (typeof auditKeep === "function" && LOG_COLLS[c]) auditKeep(c, obj); } catch (e) {}
     });
     if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) CUR_MEMO = {};
@@ -62165,7 +62183,49 @@ function liveRender() {
 }
 window.__LIVE = LIVE;
 
+/* =========================================================================
+   (٧٥٢) ملفُّ صاحب الجلسة يُتابَع (D4)
+   -------------------------------------------------------------------------
+   كان users/{uid} يُقرأ مرّةً عند الدخول: فإن أوقفت الإدارةُ الحسابَ أو غيّرت دورَه
+   أو نطاقَه أو صلاحياتِه بقيت الجلسةُ على القديم — الواجهةُ تعرض وتسمح، والخادمُ
+   (الذي يقرأ الملفَّ في كلّ طلب) يرفض، فتتكرّر الأخطاء ويختفي التعديل. الآن:
+   • الإيقافُ أو تغييرُ الدور ← إعادةُ تحميلٍ تمرّ ببوّابة الدخول نفسِها (تمنع الموقوف).
+   • تغييرُ النطاق أو الحلقات أو الصلاحيات ← يُحدَّث STATE.user بما تكتبه البوّابة، ويُعاد الرسم.
+   ========================================================================= */
+let LIVE_ME = null;
+function liveMe() {
+  const db = FDB();
+  const uid = String(((STATE && STATE.user) || {}).uid || "");
+  if (!db || !uid || (LIVE_ME && LIVE_ME.uid === uid)) return;
+  if (LIVE_ME && LIVE_ME.off) { try { LIVE_ME.off(); } catch (e) {} }
+  const ref = db.collection("users").doc(uid);
+  if (typeof ref.onSnapshot !== "function") return;
+  LIVE_ME = { uid, first: true };
+  LIVE_ME.off = ref.onSnapshot(sn => {
+    if (LIVE_ME.first) { LIVE_ME.first = false; return; }
+    if (!sn || !sn.exists || (sn.metadata && sn.metadata.hasPendingWrites)) return;
+    const d = sn.data() || {}, u = STATE.user || {};
+    if (d.active === false || String(d.role || "") !== String(u.role || "")) {
+      try { location.reload(); } catch (e) {}
+      return;
+    }
+    Object.assign(u, {
+      name: d.name || u.name || "",
+      mosqueId: d.mosqueId || "", complexId: d.complexId || "",
+      scopeIds: Array.isArray(d.scopeIds) ? d.scopeIds : [],
+      circleIds: Array.isArray(d.circleIds) ? d.circleIds : [],
+      teacherId: d.teacherId || "", studentId: d.studentId || "",
+      studentIds: Array.isArray(d.studentIds) ? d.studentIds : [],
+      perms: (d.perms && typeof d.perms === "object") ? d.perms : {},
+      active: d.active !== false
+    });
+    if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) CUR_MEMO = {};
+    liveRender();
+  }, err => { console.warn("متابعة ملف الحساب توقّفت:", err && err.code); LIVE_ME = null; });
+}
+
 async function loadAllData(source) {
+  try { liveMe(); } catch (e) { console.warn("liveMe:", e); }   /* (٧٥٢) */
   const db = FDB();
   if (!db) { FB_READY = false; FB_LOADED = true; return false; }
 
@@ -63963,9 +64023,24 @@ function persistSet(coll, obj) {
       /* رفضُ القواعد ليس انقطاعاً: طابورُ الرفع يعيد المحاولة أبداً بلا
          طائل، والمستخدم يُبلَّغ بالنجاح. يُعاد false ليعلم النداء. */
       const denied = err && (err.code === "permission-denied" || err.code === "unauthenticated");
-      if (denied) return false;
-      /* (٧٥١) حذفه غيرُك من الخادم: لا يُعاد إنشاؤه بنصفه ولا يُعاد المحاولة */
-      if (_df && err && String(err.code || "").replace(/^firestore\//, "") === "not-found") return false;
+      const _code = String((err && err.code) || "").replace(/^firestore\//, "");
+      /* (٧٥٢) رفضٌ دائم (صلاحية · بياناتٌ غير مقبولة · شرطٌ لم يتحقّق · مستندٌ حُذف): لا يُعلَن
+         حفظاً ولا يدخل الطابور (D6) — وما غيّره هذا الحفظُ في الذاكرة يعود كما على الخادم (E5):
+         كان الحقلُ المرفوضُ يبقى في الشاشة حتى إعادة التحميل. يُعاد ما في الفرق وحده، وما يحمله
+         السجلُّ نفسُه (لا ما أُضيف إلى المكتوب من خارجه كامتداد الخطة) */
+      const _perm = denied || ["invalid-argument", "failed-precondition"].indexOf(_code) > -1 ||
+                    (_df && _code === "not-found");
+      if (_perm) {
+        if (_df) _df.keys.forEach(k => {
+          if (!Object.prototype.hasOwnProperty.call(obj, k) && data[k] !== undefined) return;
+          if (_base[k] === undefined) delete obj[k];
+          else obj[k] = _base[k];
+        });
+        if (!denied && typeof showToast === "function")
+          showToast(_code === "not-found" ? "تعذّر الحفظ — حُذف هذا السجلّ من الخادم"
+                                          : "تعذّر الحفظ — لم يقبل الخادمُ هذه البيانات، ولم يُحفظ شيء", "warn");
+        return false;
+      }
       /* الفشل قد يكون انقطاعاً لا رفضاً: يُحفظ ويُعاد رفعه */
       _queue();
       return true;

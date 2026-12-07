@@ -374,5 +374,10 @@ js/app.js	function circleStudentsFollow(c) {	(٧٥٠) طلاب الحلقة يت
 js/app.js	return saveOrUndo("circles", c, undo).then(ok => { if (ok) circleStudentsFollow(c); return ok; });	(٧٥٠) إفراغ الحلقة وإسنادها يمسان طلابها بعد القبول
 js/app.js	function persistDiff(base, data) {	(٧٥١) الحفظ يكتب ما تغيّر وحده عن آخر لقطة من الخادم
 js/app.js	const _w = !_df ? _ref.set(data) : (_df.keys.length ? _ref.update(_df.patch) : Promise.resolve());	(٧٥١) update بالفرق لا set بالسجل كله
-js/app.js	if (_df && err && String(err.code || "").replace(/^firestore\//, "") === "not-found") return false;	(٧٥١) المستند المحذوف لا يحيا بنصفه
+js/app.js	(_df && _code === "not-found");	(٧٥١→٧٥٢) المستند المحذوف لا يحيا بنصفه (ضمن الرفض الدائم)
 js/app.js	else if (x.op === "patch") {	(٧٥١) الطابور يرفع الفرق ويبقي ما غيره غيرك أثناء الانقطاع
+js/app.js	remote.push({ type: x.type, doc: x.doc, prev });	(٧٥٢) المزامنة تعرف النسخة السابقة من الخادم
+js/app.js	if (Object.prototype.hasOwnProperty.call(obj, k) && persistEq(obj[k], _pv[k])) delete obj[k];	(٧٥٢) ما حذفه غيرك يحذف من الذاكرة
+js/app.js	function liveMe() {	(٧٥٢) ملف صاحب الجلسة يتابع
+js/app.js	try { liveMe(); } catch (e) { console.warn("liveMe:", e); }	(٧٥٢) المتابعة تبدأ مع التحميل
+js/app.js	const _perm = denied || ["invalid-argument", "failed-precondition"].indexOf(_code) > -1 ||	(٧٥٢) الرفض الدائم ليس حفظا ولا طابورا
