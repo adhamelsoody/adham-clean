@@ -493,10 +493,68 @@ function tCircleClash(c, t) {
   return "حلقة «" + (c.name || "—") + "» معلّمُها «" + (other.name || "—") +
          "» — غيّر معلّمَ الحلقة من صفحة الحلقات أولاً";
 }
+/* =========================================================================
+   (٧٤٩) ما يتبع تغييرَ معلّم الحلقة — بعد أن يقبل الخادمُ الحلقة
+   -------------------------------------------------------------------------
+   كان لنقل الحلقة إلى معلّمٍ آخر تنفيذان: «تعديل الحلقة» و tCircleTake من نموذج المعلّم،
+   وإصلاحُ الترتيب (٧٣٢: الحلقةُ أوّلاً ولا يُمسّ تابعٌ قبل قبولها) في الأوّل وحده — فكان رفضُ
+   الحلقة من نموذج المعلّم يترك طلابها منسوبين إلى معلّمٍ لم تُسنَد إليه. صار التابعُ هنا
+   كما كان في «تعديل الحلقة» حرفياً: سجلّا المعلّمَين (٤٦٠) · نطاقاهما · تنبيههما · طلابُ الحلقة
+   بمعرّفها (٤٣١). يُرجع عددَ الطلاب المنقولين. لا يُستدعى إلّا بعد قبول الحلقة.
+   ========================================================================= */
+function circleTeacherFollow(c, oldId, newT) {
+  let synced = 0;
+  if (!c || !newT) return 0;
+  oldId = oldId == null ? "" : String(oldId);
+  /* وسجلّا المعلّمَين من جهتهما (٤٦٠): كان سجلُّ القديم يبقى على اسم الحلقة
+     (circle)، وشاشاتُ المعلّم تنسب الحلقةَ باسمها (myCircles) — فيبقى يراها
+     بعد نقلها عنه. القديمُ يُخلى منها إن كانت حلقتَه، والجديدُ يُكتب له إن
+     لم تكن له حلقة. */
+  try {
+    const _oldT = oldId ? (DB.teachers || []).find(x => String(x.id) === String(oldId)) : null;
+    if (_oldT && String(_oldT.id) !== String(newT.id) &&
+        (String(_oldT.circleId || "") === String(c.id) || String(_oldT.circle || "") === String(c.name || ""))) {
+      _oldT.circleId = ""; _oldT.circle = "—"; persistSet("teachers", _oldT);
+    }
+    if (!newT.circleId && (!newT.circle || newT.circle === "—")) {
+      newT.circleId = String(c.id); newT.circle = c.name || "—"; persistSet("teachers", newT);
+    }
+  } catch (e) { console.warn("سجلّا المعلّمَين:", e); }
+
+  /* نطاق المعلّمَين يتغيّر: القديم يفقد الحلقة والجديد يكسبها.
+     بدونه يبقى القديم قادراً على الكتابة فيها والجديد ممنوعاً. */
+  try {
+    if (typeof syncTeacherScope === "function") {
+      if (oldId) syncTeacherScope(oldId);
+      if (c.teacherId) syncTeacherScope(c.teacherId);
+    }
+  } catch (e) {}
+
+  /* تنبيهُ المعلّمَين: «تم نقلك إلى حلقة أخرى» في وثيقة المتطلبات */
+  try {
+    if (oldId) notifyUser(oldId, "circleMoved",
+      "لم تعد حلقةُ «" + (c.name || "") + "» مسنَدةً إليك.");
+    if (c.teacherId) notifyUser(c.teacherId, "circleMoved",
+      "أُسنِدت إليك حلقةُ «" + (c.name || "") + "».");
+  } catch (e) {}
+  (DB.students || []).forEach(st => {
+    /* طالبُ الحلقة بمعرّفها؛ والاسمُ لمن لا معرّفَ له وحدَه — فلا يُمسّ
+       طالبٌ في حلقةٍ أخرى تحمل الاسمَ نفسَه في مسجدٍ آخر (٤٣١) */
+    const inIt = st.circleId ? String(st.circleId) === String(c.id)
+                             : String(st.circle) === String(c.name);
+    if (!inIt) return;
+    st.teacher = c.teacher; st.teacherId = c.teacherId;
+    persistSet("students", st); synced++;
+  });
+  return synced;
+}
+
 function tCircleClaim(c, t) {
   if (!c || !t || String(c.teacherId == null ? "" : c.teacherId) === String(t.id)) return;
+  /* (٧٤٩) إن رُفضت الحلقةُ عادت في الذاكرة كما كانت */
+  const undo = objUndo(c);
   c.teacherId = t.id; c.teacher = t.name || c.teacher || "";
-  persistSet("circles", c);
+  return saveOrUndo("circles", c, undo);
 }
 /* «الحلقة المسؤولة» لمعلّمٍ والحلقةُ لغيره: خيارُ نقلِها إليه من معلّمها — كان الحفظُ يُرفض
    بتنبيهٍ («غيّر معلّمَ الحلقة من صفحة الحلقات أولاً») فيظنّ المديرُ أنّه حفظ، ولا يراها المعلّم */
@@ -515,31 +573,19 @@ window.etCircleChk = function (sel, tid) {
 /* نقلُ الحلقة من معلّمها إلى معلّمٍ آخر — بما يفعله «تعديل الحلقة» حين يُغيَّر معلّمُها:
    سجلُّ القديم يُخلى منها، وطلابُها يُنسبون إلى الجديد، ونطاقا الحسابين يُحدَّثان */
 function tCircleTake(c, t) {
-  if (!c || !t) return 0;
+  if (!c || !t) return Promise.resolve(0);
+  /* (٧٤٩) كـ«تعديل الحلقة» تماماً: الحلقةُ أوّلاً عبر saveOrUndo، ثمّ ما يتبعها بعد قبولها */
   const oldId = c.teacherId == null ? "" : String(c.teacherId);
-  const oldT = oldId ? (DB.teachers || []).find(x => String(x.id) === oldId) : null;
-  if (oldT && String(oldT.id) !== String(t.id) &&
-      (String(oldT.circleId || "") === String(c.id) || String(oldT.circle || "") === String(c.name || ""))) {
-    oldT.circleId = ""; oldT.circle = "—"; persistSet("teachers", oldT);
-  }
+  const undo = objUndo(c);
   c.teacherId = String(t.id); c.teacher = t.name || "";
   if (Array.isArray(c.assistants)) c.assistants = c.assistants.filter(x => String(x) !== String(t.id));
-  persistSet("circles", c);
-  let n = 0;
-  (DB.students || []).forEach(st => {
-    if (!st) return;
-    const inIt = st.circleId ? String(st.circleId) === String(c.id) : String(st.circle) === String(c.name);
-    if (!inIt) return;
-    st.teacher = c.teacher; st.teacherId = c.teacherId; persistSet("students", st); n++;
-  });
-  try { if (typeof syncTeacherScope === "function") { if (oldId) syncTeacherScope(oldId); syncTeacherScope(t.id); } } catch (e) { console.warn("نطاق المعلّمَين:", e); }
-  try { if (oldId && typeof notifyUser === "function") notifyUser(oldId, "circleMoved", "نُقلت حلقة «" + (c.name || "") + "» إلى معلّمٍ آخر."); } catch (e) { console.warn("تنبيه المعلّم:", e); }
-  return n;
+  return saveOrUndo("circles", c, undo).then(ok => ok ? circleTeacherFollow(c, oldId, t) : 0);
 }
 function tCircleRelease(c, t) {
   if (!c || !t || String(c.teacherId == null ? "" : c.teacherId) !== String(t.id)) return;
+  const undo = objUndo(c);
   c.teacherId = ""; c.teacher = "";
-  persistSet("circles", c);
+  return saveOrUndo("circles", c, undo);
 }
 
 function stuLinkName(st) {
@@ -60994,48 +61040,8 @@ document.addEventListener("click", (e) => {
          ================================================================= */
       saveOrUndo("circles", c, _uc).then(ok => {
       if (!ok) return;
-      if (ecTChg) {
-        /* وسجلّا المعلّمَين من جهتهما (٤٦٠): كان سجلُّ القديم يبقى على اسم الحلقة
-           (circle)، وشاشاتُ المعلّم تنسب الحلقةَ باسمها (myCircles) — فيبقى يراها
-           بعد نقلها عنه. القديمُ يُخلى منها إن كانت حلقتَه، والجديدُ يُكتب له إن
-           لم تكن له حلقة. */
-        try {
-          const _oldT = oldTeacherId ? (DB.teachers || []).find(x => String(x.id) === String(oldTeacherId)) : null;
-          if (_oldT && String(_oldT.id) !== String(ecTRec.id) &&
-              (String(_oldT.circleId || "") === String(c.id) || String(_oldT.circle || "") === String(c.name || ""))) {
-            _oldT.circleId = ""; _oldT.circle = "—"; persistSet("teachers", _oldT);
-          }
-          if (!ecTRec.circleId && (!ecTRec.circle || ecTRec.circle === "—")) {
-            ecTRec.circleId = String(c.id); ecTRec.circle = c.name || "—"; persistSet("teachers", ecTRec);
-          }
-        } catch (e) { console.warn("سجلّا المعلّمَين:", e); }
-
-        /* نطاق المعلّمَين يتغيّر: القديم يفقد الحلقة والجديد يكسبها.
-           بدونه يبقى القديم قادراً على الكتابة فيها والجديد ممنوعاً. */
-        try {
-          if (typeof syncTeacherScope === "function") {
-            if (oldTeacherId) syncTeacherScope(oldTeacherId);
-            if (c.teacherId) syncTeacherScope(c.teacherId);
-          }
-        } catch (e) {}
-
-        /* تنبيهُ المعلّمَين: «تم نقلك إلى حلقة أخرى» في وثيقة المتطلبات */
-        try {
-          if (oldTeacherId) notifyUser(oldTeacherId, "circleMoved",
-            "لم تعد حلقةُ «" + (c.name || "") + "» مسنَدةً إليك.");
-          if (c.teacherId) notifyUser(c.teacherId, "circleMoved",
-            "أُسنِدت إليك حلقةُ «" + (c.name || "") + "».");
-        } catch (e) {}
-        (DB.students || []).forEach(st => {
-          /* طالبُ الحلقة بمعرّفها؛ والاسمُ لمن لا معرّفَ له وحدَه — فلا يُمسّ
-             طالبٌ في حلقةٍ أخرى تحمل الاسمَ نفسَه في مسجدٍ آخر (٤٣١) */
-          const inIt = st.circleId ? String(st.circleId) === String(c.id)
-                                   : String(st.circle) === String(c.name);
-          if (!inIt) return;
-          st.teacher = c.teacher; st.teacherId = c.teacherId;
-          persistSet("students", st); synced++;
-        });
-      }
+      /* (٧٤٩) ما يتبع تغييرَ معلّم الحلقة في دالّةٍ واحدة يشاركها نموذجُ المعلّم (tCircleTake) */
+      if (ecTChg) synced = circleTeacherFollow(c, oldTeacherId, ecTRec);
 
       /* =================================================================
          اسمُ الحلقة الجديدُ يظهر عند الجميع
@@ -61296,15 +61302,24 @@ document.addEventListener("click", (e) => {
       Object.assign(tc, payFields(val("#et_payType", tc.payType || "monthly"),
                                   val("#et_pay")));
 
-      persistSet("teachers", tc);
-      /* والحلقتان من جهتهما: القديمةُ تُخلى منه، والجديدةُ تُكتب له (٤٦٠) */
-      if (_etChg) {
+      /* والحلقتان من جهتهما: القديمةُ تُخلى منه، والجديدةُ تُكتب له (٤٦٠) —
+         (٧٤٩) بعد قبول الخادم سجلَّ المعلّم، فلا تُنسب حلقةٌ إلى سجلٍّ رُفض */
+      Promise.resolve(persistSet("teachers", tc)).then(_ok => {
+        if (_ok === false || !_etChg) return;
         tCircleRelease(_etOld, tc);
-        if (_etTake) { const _n = tCircleTake(_etNew, tc);
-          showToast("نُقلت حلقة «" + ((_etNew && _etNew.name) || "") + "» إلى " + (tc.name || "المعلّم") +
-            (_n ? " ومعها " + toArabicDigits(_n) + " طالباً" : ""), "info"); }
-        else tCircleClaim(_etNew, tc);
-      }
+        if (_etTake) {
+          tCircleTake(_etNew, tc).then(_n => {
+            if (_etNew && String(_etNew.teacherId) === String(tc.id))
+              showToast("نُقلت حلقة «" + ((_etNew && _etNew.name) || "") + "» إلى " + (tc.name || "المعلّم") +
+                (_n ? " ومعها " + toArabicDigits(_n) + " طالباً" : ""), "info");
+            mount();
+          });
+        } else Promise.resolve(tCircleClaim(_etNew, tc)).then(() => {
+          /* نطاقُه بعد أن صارت الحلقةُ له (كان يُحسب بعد الإسناد في الترتيب القديم) */
+          try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) {}
+          mount();
+        });
+      });
 
       /* نطاق المعلّم قد يتغيّر بتغيّر حلقته أو مسجده */
       try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) {}
@@ -61704,8 +61719,9 @@ document.addEventListener("click", (e) => {
       /* (٧٢٢) حسابُ الدخول بعد قبول الخادم سجلَّ المعلّم — مفعَّلاً مباشرةً */
       Promise.resolve(persistSet("teachers", o)).then(ok => {
         if (ok !== false && _tIdNo && canGrantRole("teacher")) window.tchCreateLogin(o.id, true);
+        /* (٧٤٩) الحلقةُ تُكتب له بعد قبول سجلّه — لا تشير حلقةٌ إلى معلّمٍ لم يُحفظ */
+        if (ok !== false) Promise.resolve(tCircleClaim(_tcC, o)).then(() => mount());
       });
-      tCircleClaim(_tcC, o);
       window.__facTeacherNeedsMosque = false;
       closeModal(); renderNav(); mount(); showToast("تمت إضافة المعلم"); break;
     }

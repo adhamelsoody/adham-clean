@@ -367,3 +367,5 @@ js/app.js	function asgRevResync(sid, day, saved) {	(٧٤٧) تصحيح المر�
 js/app.js	if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);	(٧٤٧) مقدار مراجعة الطالب من بطاقته
 js/app.js	function revProjectStart(a, plan, baseS, baseA, n, dir) {	(٧٤٨) مراجعة الأيام القادمة بقواعدها يوما يوما
 js/app.js	revProjectStart(a, plan, baseS, baseA, n, dir)	(٧٤٨) التقدير يمر بقواعد المراجعة
+js/app.js	function circleTeacherFollow(c, oldId, newT) {	(٧٤٩) ما يتبع تغيير معلم الحلقة في دالة واحدة
+js/app.js	return saveOrUndo("circles", c, undo).then(ok => ok ? circleTeacherFollow(c, oldId, t) : 0);	(٧٤٩) نموذج المعلم: الحلقة أولا ثم التوابع
