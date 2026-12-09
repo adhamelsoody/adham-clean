@@ -842,9 +842,6 @@
     try {
       var cred = await auth.createUserWithEmailAndPassword(email, pass);
       var uid = cred.user.uid;
-      /* (٦٩٦) نسخةٌ من كلمة المرور لمدير النظام وحده (pwVault — لا يقرؤها صاحبُها ولا غيرُه) */
-      try { await db.collection("pwVault").doc(uid).set({ pw: String(pass), ts: Date.now(), by: "تسجيل ذاتي" }); }
-      catch (e) { console.warn("pwVault:", e && e.code); }
 
       /* قواعد Firestore تسمح بالإنشاء الذاتي بشرط active=false ودور غير إداري.
          لذلك يُكتب دورُ الإدارة كطلبٍ في requestedRole ويبقى الدور الفعلي student

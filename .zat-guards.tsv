@@ -385,6 +385,7 @@ js/app.js	function attRowHtml(r) {	(٧٥٣) قالبُ صفّ الحضور ال�
 js/app.js	function factCardHtml(f, title) {	(٧٥٣) قالبُ بطاقة العدد الواحد للوحات
 firestore.rules	allow delete: if (canWrite() || isTeacher()) && oldScopeOk();	(٧٥٣) التنبيهات واعتماد الجلسات داخل النطاق
 firestore.rules	allow delete: if teacherMay('delay_manage', true) && oldScopeOk();	(٧٥٣) المتأخرات داخل النطاق
-firestore.rules	get(/databases/$(database)/documents/users/$(uid)).data.get('role', '') in grantableRoles())))	(٧٥٣) pwVault لا يكتبه مدير المنشأة فوق حساب الإدارة
 functions/index.js	async function assertNotLastAdmin(target) {	(٧٥٣) آخر مدير أو مالك لا يحذف
 functions/index.js	هذا الحسابُ ليس طلباً معلَّقاً	(٧٥٣) رفض الطلب لا يحذف حساباً فعالاً
+firestore.rules	allow list, delete: if isAdmin();	(٧٥٣) لا كتابة في pwVault — للمحو وحده
+js/app.js	(function pwVaultPurge() {	(٧٥٣) محو كلمات المرور المحفوظة

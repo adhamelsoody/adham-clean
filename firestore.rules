@@ -625,24 +625,10 @@ service cloud.firestore {
     }
 
     /* ---------------- ملفات المستخدمين ---------------- */
-    /* (٦٩٦) كلماتُ المرور — بطلبٍ صريحٍ من صاحب النظام: يقرؤها مدير النظام (admin · owner)
-       وحده. يكتبها مديرُ النظام ومن يُنشئ الحسابات (isManager) عند الإنشاء أو التعيين، وصاحبُ
-       الحساب لمستنده هو عند التسجيل الذاتي — كتابةً لا قراءة. لا سردَ ولا حذفَ لغير مدير النظام. */
+    /* (٧٥٣) أُلغيت خزنةُ كلمات المرور (٦٩٦): لا يكتب فيها أحد. ويبقى لمدير النظام سردُها
+       وحذفُها وحدَهما ليُمحى ما حُفظ فيها قبلُ (pwVaultPurge في app.js) */
     match /pwVault/{uid} {
-      /* (٧٠١) والقراءةُ بتوثيقٍ حديث: كلمةُ مرور المدير أُدخلت خلال عشر دقائق (إعادةُ توثيق) —
-         فالجلسةُ المتروكةُ مفتوحةً لا تكفي لقراءتها */
-      allow get, list: if isAdmin()
-                       && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
-      /* (٧٥٣) ومديرُ المنشأة لحسابٍ في دورٍ يملك منحَه وحدَه (أو حسابٍ لم يُكتب ملفُّه بعد):
-         كان يكتب فوق كلمة مرور مدير النظام المحفوظة فيقرأ المديرُ كلمةً غيرَ كلمته */
-      allow create, update: if signedIn()
-                            && (isAdmin() || request.auth.uid == uid
-                                || (isManager()
-                                    && (!exists(/databases/$(database)/documents/users/$(uid))
-                                        || get(/databases/$(database)/documents/users/$(uid)).data.get('role', '') in grantableRoles())))
-                            && request.resource.data.keys().hasOnly(['pw', 'ts', 'by'])
-                            && request.resource.data.pw is string;
-      allow delete: if isAdmin();
+      allow list, delete: if isAdmin();
     }
 
     match /users/{uid} {
