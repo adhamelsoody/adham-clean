@@ -386,3 +386,7 @@ firestore.rules	allow list, delete: if isAdmin();	(٧٥٣) لا كتابة في 
 js/app.js	(function pwVaultPurge() {	(٧٥٣) محو كلمات المرور المحفوظة
 firestore.rules	(٧٥٣) ومديرُ المنشأة رسائلَه هو وحدَها	(٧٥٣) مدير المسجد لا يقرأ رسائل غيره
 js/app.js	  const _mgrRead = !_r || _r === "admin" || _r === "owner";	(٧٥٣) مدير المنشأة يحمّل رسائله وحدها
+js/app.js	function dbArr(c) { return Array.isArray(DB[c]) ? DB[c] : []; }	(٧٥٣) مرآة المجموعة مصفوفة
+js/app.js	function meUser() { return STATE.user || {}; }	(٧٥٣) حساب الجلسة
+js/app.js	function isoLocal(d) {	(٧٥٣) اليوم بتوقيت الجهاز لا غرينتش
+js/app.js	const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));	(٧٥٣) نطاق الشهر لا يبدأ من آخر يوم في الشهر السابق

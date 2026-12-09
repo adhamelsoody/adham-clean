@@ -134,6 +134,8 @@ const COLLECTIONS = ["assignments", "planRules", "sysAlerts", "procLog", "points
 const CLEAR_KEEP = ["users"];
 
 const DB = {};
+/* (٧٥٣) مرآةُ مجموعةٍ مصفوفةً دائماً — بدل «Array.isArray(DB.x) ? DB.x : []» المنسوخة في ١٤٣ موضعاً */
+function dbArr(c) { return Array.isArray(DB[c]) ? DB[c] : []; }
 COLLECTIONS.forEach(c => DB[c] = []);
 /* settings كائن لا مصفوفة — تُحمَّل بدالة مستقلة (loadSettings) */
 DB.settings = {};
@@ -144,6 +146,8 @@ let FB_LOADED = false;
    STATE
 --------------------------------------------------------- */
 const STATE = { iface: "admin", page: "dashboard", tab: {}, planId: null, complexId: null };
+/* (٧٥٣) حسابُ الجلسة أو كائنٌ فارغ — بدل «((STATE && STATE.user) || {})» المنسوخة في 112 موضعاً */
+function meUser() { return STATE.user || {}; }
 const ROLE_LABEL = { admin: "مدير النظام", teacher: "معلم الحلقة", student: "طالب / ولي أمر" };
 const USER_NAME = { admin: "محمد بن عبداللطيف الفريدي", teacher: "الشيخ أحمد محمد", student: "يوسف علي (ولي الأمر)" };
 
@@ -669,7 +673,7 @@ function idByName(coll, name) {
 function stuCircleOpts(st) {
   const list = (cur("circles") || []).slice();
   const own = st && st.circleId
-    ? (Array.isArray(DB.circles) ? DB.circles : []).find(c => String(c.id) === String(st.circleId)) : null;
+    ? dbArr("circles").find(c => String(c.id) === String(st.circleId)) : null;
   if (own && !list.some(c => String(c.id) === String(own.id))) list.unshift(own);
   const isSel = c => own ? String(c.id) === String(own.id)
                          : !!(st && st.circle && st.circle !== "—" && c.name === st.circle);
@@ -683,7 +687,7 @@ function stuCircleRec(st, name) {
   const n = String(name == null ? "" : name).trim();
   if (!n || n === "—") return null;
   const own = st && st.circleId
-    ? (Array.isArray(DB.circles) ? DB.circles : []).find(c => String(c.id) === String(st.circleId)) : null;
+    ? dbArr("circles").find(c => String(c.id) === String(st.circleId)) : null;
   if (own && String(own.name || "").trim() === n) return own;
   return (cur("circles") || []).find(c => String(c.name || "").trim() === n) || recByName("circles", n);
 }
@@ -721,11 +725,11 @@ function facStats(item, coll) {
    لا حلقاتِه — والبطاقةُ تقول «حلقة»، فيصير عددُ المساجد حلقاتٍ. */
 function facCircleCount(item, coll) {
   if (!item) return 0;
-  var all = Array.isArray(DB.circles) ? DB.circles : [];
+  var all = dbArr("circles");
   if (coll === "mosques") {
     return all.filter(function (c) { return String(c.mosqueId) === String(item.id); }).length;
   }
-  var mIds = (Array.isArray(DB.mosques) ? DB.mosques : [])
+  var mIds = dbArr("mosques")
     .filter(function (m) { return String(m.complexId) === String(item.id); })
     .map(function (m) { return String(m.id); });
   return all.filter(function (c) {
@@ -1028,7 +1032,7 @@ function facilitySupervisors(kind, id) {
       if (m && String(m.complexId || "") === String(id)) keys[facKey("mosque", m.id)] = 1;
     });
   }
-  return (Array.isArray(DB.users) ? DB.users : []).filter(function (u) {
+  return dbArr("users").filter(function (u) {
     if (!u || !isMgrRole(u.role)) return false;
     return userScopeIds(u).some(function (k) { return !!keys[String(k)]; });
   });
@@ -1326,7 +1330,7 @@ function facilityDetail(coll, id) {
   const ids = {}; students.forEach(s => { ids[String(s.id)] = 1; });
   /* (C10) اليومُ المختار في الشريط العلويّ (attDate) كلوحة التحكّم — كان اليومَ الفعليّ دائماً */
   const today = typeof attDate === "function" ? attDate() : todayISO();
-  const recs = (Array.isArray(DB.attendance) ? DB.attendance : [])
+  const recs = dbArr("attendance")
     .filter(r => String(r.date) === today && ids[String(r.studentId)]);
   const n = s => recs.filter(r => r.status === s).length;
   const present = n("حاضر"), late = n("متأخر"), excused = n("مستأذن"), absent = n("غائب");
@@ -1721,7 +1725,7 @@ function facTabs() {
   /* ومديرُ المجمّع كذلك: مجمّعُه واحد، فتبويبُ «المجمّعات» لا ينقل إلى شيء —
      «شيل زرّ المجمّعات من زرّ المساجد». وصفحةُ المجمّعات نفسُها باقية. */
   const _isCx = typeof isComplexMgr === "function" &&
-                isComplexMgr(((STATE && STATE.user) || {}).role || "");
+                isComplexMgr(meUser().role || "");
   const tabs = (_cx || _isCx)
     ? [["mosques", "المساجد", mqN, "mosque"]]
     : [["complexes", "المجمّعات", cxN, "building"],
@@ -1787,7 +1791,7 @@ function mosqueSupervisor(m) {
     };
   }
   /* السجلاتُ القديمة: مديرٌ إداريٌّ مربوطٌ بالمسجد بحقلٍ مفرد */
-  const u = (Array.isArray(DB.users) ? DB.users : []).find(x =>
+  const u = dbArr("users").find(x =>
     x && (isMgrRole(x.role) || x.role === "admin") &&
     String(x.mosqueId || "") === String(m.id));
   if (u) return { name: u.name || "—", phone: u.phone || m.phone || "—", linked: true, count: 1 };
@@ -1904,8 +1908,8 @@ function perfSeries(months) {
 
   for (let k = n - 1; k >= 0; k--) {
     const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    const from = d.toISOString().slice(0, 10);
-    const to = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+    const from = isoLocal(d);
+    const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));
 
     const att = (cur("attendance") || []).filter(a =>
       a && !a.staffId && String(a.date) >= from && String(a.date) <= to);
@@ -2716,7 +2720,7 @@ function adminDashboard() {
   const dayTitle = isRange ? "حضور " + VR.label
     : today === todayISO() ? "حضور اليوم"
     : "حضور " + (typeof hijriOf === "function" ? hijriOf(today) : today);
-  const recs = (Array.isArray(DB.attendance) ? DB.attendance : [])
+  const recs = dbArr("attendance")
     .filter(r => r && ids[String(r.studentId)] &&
                  (isRange ? (String(r.date) >= VR.from && String(r.date) <= VR.toCap) : String(r.date) === today));
   /* (C4 · C6) اليومُ الواحد بحساب «متابعة الحضور» نفسِه (attvStudents): طالبٌ واحدٌ لا سجلّاتُه،
@@ -3937,7 +3941,7 @@ window.planRepeatSet = function (planId, field, value) {
   const p = (cur("plans") || []).find(x => String(x.id) === String(planId));
   if (!p) return;
 
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (!(r === "admin" || r === "owner" || isMgrRole(r))) {
     showToast("تعديل التكرار من صلاحية الإدارة", "warn"); return;
   }
@@ -3995,7 +3999,7 @@ function planRepeatCard(pl) {
 function planRulesCard(pl) {
   const on = planRulesOf(pl.id);
   const canEdit = (() => {
-    const r = ((STATE && STATE.user) || {}).role || "";
+    const r = meUser().role || "";
     return r === "admin" || r === "owner" || isMgrRole(r);
   })();
 
@@ -4017,7 +4021,7 @@ function transitionCard(pl) {
   const prog = levelProgress(pl);
   const next = nextLevelOf(pl);
   const canEdit = (() => {
-    const r = ((STATE && STATE.user) || {}).role || "";
+    const r = meUser().role || "";
     return r === "admin" || r === "owner" || isMgrRole(r);
   })();
 
@@ -5114,7 +5118,7 @@ function ptSetActive(ids, val) {
    في users بنفسها، وصفوفُ الطلاب والمعلّمين سجلّاتٌ في مجموعاتها لها
    حسابٌ منفصل — فيُبحث عن الحساب ولا يُفترض أنّ معرّف الصفّ هو معرّفُه. */
 function ptAcctOf(id) {
-  const users = Array.isArray(DB.users) ? DB.users : [];
+  const users = dbArr("users");
   const sid = String(id);
   const eq  = (a, b) => a && b && String(a).trim() === String(b).trim();
   const eqi = (a, b) => a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -5122,11 +5126,11 @@ function ptAcctOf(id) {
   let u = users.find(x => x && String(x.id) === sid);
   if (u) return u;
 
-  const st = (Array.isArray(DB.students) ? DB.students : [])
+  const st = dbArr("students")
     .find(x => x && String(x.id) === sid);
   if (st && typeof spAccountOf === "function") { u = spAccountOf(st); if (u) return u; }
 
-  const t = (Array.isArray(DB.teachers) ? DB.teachers : [])
+  const t = dbArr("teachers")
     .find(x => x && String(x.id) === sid);
   if (t) {
     u = users.find(x => x && eq(x.teacherId, t.id)) ||
@@ -5596,7 +5600,7 @@ function scopeSupervisors() {
 
   if (cx) return facilitySupervisors("complex", cx);
 
-  return (Array.isArray(DB.users) ? DB.users : []).filter(function (x) {
+  return dbArr("users").filter(function (x) {
 
     return x && isMgrRole(x.role);
 
@@ -5629,7 +5633,7 @@ function staffTabCur() {
      شأنُه اليوميّ، ومديرُه واحدٌ لا يتغيّر.
      ========================================================================= */
   try {
-    var r = ((STATE && STATE.user) || {}).role || "";
+    var r = meUser().role || "";
     if ((r === "admin" || r === "owner") && staffMgrTabOn()) return "managers";
   } catch (e) {}
   return "teachers";
@@ -5661,7 +5665,7 @@ function adminManagers() {
   /* الصفحةُ واحدةٌ واسمُها يتبع الناظر: مديرُ المسجد يرى فيها معلّميه
      ومشرفيه، ومديرُ النظام يرى مدراءَ المنشآت. والقائمةُ الجانبية تسمّيها
      بالاسم نفسه في shell.js، فلا يختلف البندُ عن العنوان. */
-  const _r = ((STATE && STATE.user) || {}).role || "";
+  const _r = meUser().role || "";
   const _all  = cur("teachers");
   /* سجلاتُ الكادر المعلَّمة «مدير» لم تعد تُعرض في تبويبٍ: المدراء
      حساباتٌ في users لا سجلاتُ كادر. والحقلُ باقٍ فلا يُفقد تمييز. */
@@ -5821,7 +5825,7 @@ function isTopAdmin(u) {
 }
 
 function assignableRoles(keep) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (isTopAdmin()) return USER_ROLES;          /* المالك والمدير سواء */
   /* ما لا يملك منحَه لا يُعرض عليه (٤٣٩): كانت القائمةُ تعرض على مدير المجمّع
      «مدير مجمّع» و«مدير»، فيختاره ثمّ يردّه userSave وقواعدُ الخادم. ويبقى
@@ -5831,7 +5835,7 @@ function assignableRoles(keep) {
 
 /* المالك لا يُعدَّل ولا يُوقَف إلا من مالك — وإلا عُزل صاحب النظام بنقرة */
 function canEditUser(u) {
-  const me = ((STATE && STATE.user) || {}).role || "";
+  const me = meUser().role || "";
   if (isTopAdmin()) return true;                /* كلاهما يعدّل الآخر */
   return !u || u.role !== "owner";
 }
@@ -5987,7 +5991,7 @@ function syncStudentRecord(u) {
     || (u.email && String(x.email || "").toLowerCase() === String(u.email).toLowerCase());
   const matchedById = !!(st && byId(st));
   const byNameOnly  = !!st && !matchedById;
-  const mq = Array.isArray(DB.mosques) ? DB.mosques : [];
+  const mq = dbArr("mosques");
   const fields = {
     name: u.name || "—",
     uid: u.uid || "",
@@ -6059,7 +6063,7 @@ function syncTeacherRecord(u) {
 
   /* (٧٢٨) بالأولوية: سجلُّ معلّمٍ آخر بالاسم نفسه لا يسبق سجلَّ الحساب */
   let t = teacherRecOf(u, DB.teachers);
-  const mq = Array.isArray(DB.mosques) ? DB.mosques : [];
+  const mq = dbArr("mosques");
 
   /* =======================================================================
      منشأةُ المعلّم: الفارغُ لا يمسح المملوء
@@ -6145,18 +6149,18 @@ function syncTeacherRecord(u) {
 /* مزامنة كل حسابات المعلمين دفعة واحدة — تُستدعى بعد تحميل البيانات،
    فتُنشئ سجلات المعلمين للحسابات التي أُضيفت قبل وجود هذه المزامنة. */
 function syncAllTeachers() {
-  const users = Array.isArray(DB.users) ? DB.users : [];
+  const users = dbArr("users");
   let n = 0;
   users.filter(u => u && u.role === "teacher").forEach(u => {
-    const before = (Array.isArray(DB.teachers) ? DB.teachers : []).length;
+    const before = dbArr("teachers").length;
     const t = syncTeacherRecord(u);
-    if (t && ((Array.isArray(DB.teachers) ? DB.teachers : []).length > before)) n++;
+    if (t && (dbArr("teachers").length > before)) n++;
   });
   /* والطلاب كذلك — حسابات فُعّلت قبل وجود هذه المزامنة */
   users.filter(u => u && u.role === "student" && u.active !== false).forEach(u => {
-    const before = (Array.isArray(DB.students) ? DB.students : []).length;
+    const before = dbArr("students").length;
     syncStudentRecord(u);
-    if ((Array.isArray(DB.students) ? DB.students : []).length > before) n++;
+    if (dbArr("students").length > before) n++;
   });
   return n;
 }
@@ -6289,7 +6293,7 @@ function showCredentials(res, name) {
    ========================================================================= */
 function stuLoginOf(st) {
   if (!st) return null;
-  const us = Array.isArray(DB.users) ? DB.users : [];
+  const us = dbArr("users");
   return us.find(u => u && u.role === "student" && String(u.studentId || "") === String(st.id)) ||
          us.find(u => u && st.uid && String(u.uid || u.id) === String(st.uid)) || null;
 }
@@ -6362,7 +6366,7 @@ window.tchCreateLogin = async function (tid, quiet) {
     phone: String(t.phone || "").replace(/[^0-9]/g, ""), gender: t.gender || "ذكر",
     mosqueId: mq, complexId: cx, mosqueIds: mq ? [mq] : [], complexIds: cx ? [cx] : [],
     scopeIds: [].concat(mq ? ["mosque:" + mq] : [], cx ? ["complex:" + cx] : []),
-    createdByName: ((STATE && STATE.user) || {}).name || "الإدارة", createdAt: Date.now() };
+    createdByName: meUser().name || "الإدارة", createdAt: Date.now() };
   if (!Array.isArray(DB.users)) DB.users = [];
   DB.users.push(u);
   const ok = await Promise.resolve(persistSet("users", u));
@@ -6431,8 +6435,8 @@ function userScopeIds(u) {
   };
 
   const role = u.role || "";
-  const students = Array.isArray(DB.students) ? DB.students : [];
-  const teachers = Array.isArray(DB.teachers) ? DB.teachers : [];
+  const students = dbArr("students");
+  const teachers = dbArr("teachers");
   const mail = String(u.email || "").toLowerCase();
 
   if (role === "student" || role === "parent") {
@@ -6896,8 +6900,8 @@ window.userSave = function () {
      فيظهر في «طلبات إضافة مستخدم»، وكان يُكتب موقوفاً فلا يراه أحد.
      والتفعيلُ يمحو العلامة فلا يعود الموقوفُ بعدها «طلباً». */
   data.pending = !data.active;
-  data.createdByName = ((STATE && STATE.user) || {}).name ||
-                       ((STATE && STATE.user) || {}).email || "الإدارة";
+  data.createdByName = meUser().name ||
+                       meUser().email || "الإدارة";
 
   /* ---- تعديل: لا مساس بحساب الدخول ---- */
   if (id) {
@@ -6916,7 +6920,7 @@ window.userSave = function () {
       syncTeacherRecord(u); window.linkChange(() => syncStudentRecord(u));   /* (٦٩٥) */
       /* «تم تعديل بيانات حسابك» — لصاحب الحساب لا لمن عدّله */
       try {
-        const meId = String(((STATE && STATE.user) || {}).id || "");
+        const meId = String(meUser().id || "");
         if (String(u.id) !== meId) notifyUser(u.id, "accountEdited",
           "عدّلت الإدارةُ بياناتِ حسابك.");
       } catch (e) {}
@@ -7202,7 +7206,7 @@ function usKidRender() {
 }
 
 function canApproveUsers() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "admin" || r === "owner" || isMgrRole(r);
 }
 
@@ -7277,7 +7281,7 @@ window.userApproveDo = function (id) {
       const me = (STATE && STATE.user) || {};
       const rec = {
         id: "lg" + Date.now() + "-own",
-        ts: Date.now(), byUid: String(((STATE && STATE.user) || {}).uid || ""), act: "update", coll: "users", collAr: "المستخدمون",
+        ts: Date.now(), byUid: String(meUser().uid || ""), act: "update", coll: "users", collAr: "المستخدمون",
         docId: String(u.id), subject: u.name || "",
         by: me.name || me.email || "—", role: logRoleAr(me.role),
         changes: [{ k: "role", h: "الدور", from: _snap.role || "—", to: "مالك النظام" }],
@@ -7314,7 +7318,7 @@ window.userApproveDo = function (id) {
   /* المنشأةُ المطلوبةُ تُنشأ ويُسنَد إليها كما في شاشة الطلبات (٤٣٢) */
   try { urqApplyFacility(u); } catch (e) { console.warn("userApprove facility:", e); }
   u.approvedAt = Date.now();
-  u.approvedBy = ((STATE && STATE.user) || {}).email || "";
+  u.approvedBy = meUser().email || "";
   delete u.selfSignup;          /* يخرج من قائمة الطلبات بعد البتّ */
   delete u.requestedRole;
   /* الاعتمادُ إجراءٌ صريحٌ يُسنِد المنشأة — يُعلَن لحارس الارتباط (٤٣٢) */
@@ -7495,7 +7499,7 @@ function cxMgrMosqueIds() {
   if (me.complexId && cxs.indexOf(String(me.complexId)) < 0) cxs.push(String(me.complexId));
   if (Array.isArray(me.complexIds)) me.complexIds.forEach(c => {
     if (c && cxs.indexOf(String(c)) < 0) cxs.push(String(c)); });
-  return (Array.isArray(DB.mosques) ? DB.mosques : [])
+  return dbArr("mosques")
     .filter(m => m && cxs.indexOf(String(m.complexId || "")) > -1)
     .map(m => String(m.id));
 }
@@ -7520,7 +7524,7 @@ function adminSupervisors() {
   /* الفترةُ المعروضةُ تحصر القائمة إن كانت فترةً تبدأ خالية */
   let list = trmSupsIn(cur("users").filter(u => isMgrRole(u.role)));
   /* ومديرُ المجمّع لا يرى إلّا مدراءَ مساجد مجمّعِه */
-  const _r = ((STATE && STATE.user) || {}).role || "";
+  const _r = meUser().role || "";
   if (isComplexMgr(_r)) list = list.filter(cxMgrOwnsMosqueMgr);
   return personTable({
     list, title: "المشرفين / ات", showCount: true,
@@ -7947,7 +7951,7 @@ window.recExport = function (kind) {
   const csv = "\uFEFF" + [head].concat(body).map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "رصد-الاختبارات-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "رصد-الاختبارات-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("تم تنزيل الملف", "success");
 };
@@ -8092,7 +8096,7 @@ window.sheetExport = function (kind) {
   const csv = "\uFEFF" + [head].concat(body).map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "كشف-اختبارات-الطلاب-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "كشف-اختبارات-الطلاب-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("تم تنزيل الملف", "success");
 };
@@ -8342,7 +8346,7 @@ function adminExamsLog() {
   const circleIds = new Set(exams.map(e => String(e.circleId)).filter(Boolean));
 
   const dates = exams.map(e => e.date).filter(Boolean).sort();
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
+  const today = todayISO().replace(/-/g, "/");
 
   const CH  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const CAL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
@@ -8535,7 +8539,7 @@ window.rwdExport = function (kind) {
   const csv = "\uFEFF" + [head].concat(body).map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "كشوف-المكافآت-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "كشوف-المكافآت-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("تم تنزيل الملف", "success");
 };
@@ -9919,9 +9923,9 @@ function examinerUidsOf(e) {
   if (!e) return [];
   const st = (DB.students || []).find(x => x && String(x.id) === String(e.studentId)) || {};
   const mq = String(e.mosqueId || st.mosqueId || ""), cx = String(e.complexId || st.complexId || "");
-  const users = Array.isArray(DB.users) ? DB.users : [];
+  const users = dbArr("users");
   const out = [];
-  (Array.isArray(DB.examRouting) ? DB.examRouting : []).forEach(r => {
+  dbArr("examRouting").forEach(r => {
     if (!r || !r.facId || (String(r.facId) !== mq && String(r.facId) !== cx)) return;
     (r.supers || []).forEach(k => {
       k = String(k);
@@ -10310,7 +10314,7 @@ window.mvsBackup = function () {
   const csv = "\uFEFF" + [head].concat(body).map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "أرصدة-الطلاب-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "أرصدة-الطلاب-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("نُزّلت نسخة من أرصدة الطلاب", "success");
 };
@@ -10843,7 +10847,7 @@ window.blkApplyDo = function () {
                       studentId: String(r.st.id), name: r.name,
                       circleFrom: r.cFrom || "", circleTo: r.cTo || "",
                       levelFrom: r.lFrom || "", levelTo: r.lTo || "" })),
-                    by: ((STATE && STATE.user) || {}).name || "" };
+                    by: meUser().name || "" };
       DB.moveLog.push(log); persistSet("moveLog", log);
     }
 
@@ -11357,7 +11361,7 @@ function bplPlanCell(st) {
 function adminBulkPlans() {
   const studs = cur("students");
   /* مديرُ المسجد يسمّيها «تعديل الخطة الافتراضية» — وغيرُه كما كان */
-  const bplTitle = (((STATE && STATE.user) || {}).role === "mosqueManager") ? "تعديل الخطة الافتراضية" : "تعديل خطط التسميع";
+  const bplTitle = (meUser().role === "mosqueManager") ? "تعديل الخطة الافتراضية" : "تعديل خطط التسميع";
   const C = BPL.cols;
 
   const sel = (id, key, value, opts) =>
@@ -11845,7 +11849,7 @@ function bulkLog(kind, label, rows) {
                 names: rows.slice(0, 50).map(r => r.name || ""),
                 changes: rows.slice(0, 100).map(r => ({ studentId: String(r.id), name: r.name || "",
                                                          change: String(r.text || "") })),
-                by: ((STATE && STATE.user) || {}).name || "" };
+                by: meUser().name || "" };
   DB.moveLog.push(log); persistSet("moveLog", log);
 }
 
@@ -12314,7 +12318,7 @@ window.mvcBackup = function () {
   const csv = "\uFEFF" + [head].concat(body).map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "أرصدة-حلقات-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "أرصدة-حلقات-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("نُزّلت نسخة من الأرصدة", "success");
 };
@@ -12497,7 +12501,7 @@ function urqLeft(r) {
 function urqDate(ts) {
   const n = Number(ts) || 0;
   if (!n) return "—";
-  try { return toArabicDigits(new Date(n).toISOString().slice(0, 10)); }
+  try { return toArabicDigits(isoLocal(new Date(n))); }
   catch (e) { return "—"; }
 }
 
@@ -12672,8 +12676,8 @@ window.urqView = function (id) {
 function urqRows() {
   /* «طلباتي» تُشتقّ من مقدّم الطلب لا من حقلٍ مخزَّن: لو خُزِّن mine:true
      لصار الطلبُ «طلبي» في عين كلّ من يفتح الشاشة. */
-  const me = String(((STATE && STATE.user) || {}).id ||
-                    ((STATE && STATE.user) || {}).uid || "");
+  const me = String(meUser().id ||
+                    meUser().uid || "");
   let list = (cur("userRequests") || []).slice()
     .map(r => Object.assign({}, r, {
       mine: r.byId ? (String(r.byId) === me) : !!r.mine
@@ -12704,7 +12708,7 @@ window.urqSize   = function (n) { URQ.size = Number(n) || 10; mount(); };
    ========================================================================= */
 function urqAutoOn() { return !!((DB.settings || {}).autoAcceptRequests); }
 function urqMayDecide() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "admin" || r === "owner" || (typeof isMgrRole === "function" && isMgrRole(r));
 }
 let URQ_AUTO_BUSY = false;
@@ -12890,7 +12894,7 @@ window.urqDecide = function (to, ids, auto) {
            ================================================================= */
         urqApplyFacility(u);
         u.approvedAt = Date.now();
-        u.approvedBy = ((STATE && STATE.user) || {}).email || "";
+        u.approvedBy = meUser().email || "";
       } else {
         u.active = false;
         u.pending = false;
@@ -13019,7 +13023,7 @@ window.urqSave = function () {
        طلبُ مدير المسجد (أو المشرف) لطالبٍ أو معلّمٍ في مسجده يُعتمد فورَ قبول الخادم حفظَه —
        وهو ممّن يملك البتَّ في طلبات مسجده أصلاً (urqMayDecide). وما سواه (دورٌ آخر أو منشأةٌ
        خارج مسجده) يبقى طلباً كما كان */
-    const _me = ((STATE && STATE.user) || {}).role || "";
+    const _me = meUser().role || "";
     const _myMq = (cur("mosques") || []).some(m => String(m.id) === String(r.facId));
     /* (٦٥٤) «إذا أضفتُ حلقةً جديدةً أو طالباً أو معلّماً وما إلى ذلك يُفعَّل على طول دون انتظار
        اعتماد الإدارة»: ومديرُ المجمّع كذلك في منشآت مجمّعه، ولوليّ الأمر والداعم كما للطالب
@@ -13160,7 +13164,7 @@ function dtyStaff() {
 }
 /* توزيع الموظفين على الحالات من سجل الحضور اليوم */
 function dtyCount(k) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const att = (cur("attendance") || []).filter(a => a.date === today && a.staffId);
   const staff = dtyStaff();
   const rec = id => att.find(a => String(a.staffId) === String(id));
@@ -13178,7 +13182,7 @@ function dtyCount(k) {
 }
 /* المتواجد الآن = سجّل حضوره ولم يسجّل انصرافه بعد */
 function dtyPresent() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const att = (cur("attendance") || []).filter(a => a.date === today && a.staffId);
   return dtyStaff().filter(t => {
     const a = att.find(x => String(x.staffId) === String(t.id));
@@ -13197,7 +13201,7 @@ window.dtyGo = function (page) {
 };
 window.dtyState = function (k) {
   const st = DTY_STATES.find(x => x.k === k) || {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const att = (cur("attendance") || []).filter(a => a.date === today && a.staffId);
   const staff = dtyStaff();
   const rec = id => att.find(a => String(a.staffId) === String(id));
@@ -13324,7 +13328,7 @@ function dcfgMosqueId() {
   const ms = dcfgMosques();
   const pick = String(STATE.dcfgMosque || "");
   if (pick && ms.some(m => String(m.id) === pick)) return pick;
-  const own = String(((STATE && STATE.user) || {}).mosqueId || "");
+  const own = String(meUser().mosqueId || "");
   if (own && ms.some(m => String(m.id) === own)) return own;
   return ms[0] ? String(ms[0].id) : "";
 }
@@ -13683,7 +13687,7 @@ function drpDates() {
   const n = DRP.range === "week" ? 7 : DRP.range === "month" ? 30 : 1;
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(now); d.setDate(d.getDate() - i);
-    out.push({ iso: d.toISOString().slice(0, 10), day: DRP_DAYS[d.getDay()] });
+    out.push({ iso: isoLocal(d), day: DRP_DAYS[d.getDay()] });
   }
   return out;
 }
@@ -13836,7 +13840,7 @@ window.srpExport = function () {
     .map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(",")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  a.download = "تقرير-الموظفين-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "تقرير-الموظفين-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("تم تنزيل الملف", "success");
 };
@@ -15020,7 +15024,7 @@ function planScopeMosque() {
 
   /* السجلُّ نفسُه لا نسخةٌ منه: الحفظ يكتب المستندَ كاملاً، فلو كُتب
      كائنٌ ناقصٌ ضاعت بقيّةُ حقول المسجد. */
-  return (Array.isArray(DB.mosques) ? DB.mosques : [])
+  return dbArr("mosques")
     .find(m => m && String(m.id) === id) || null;
 }
 
@@ -15036,7 +15040,7 @@ function planScopeMosque() {
 let PLAN_MQ_CTX = "";
 function planCfgMosque() {
   if (PLAN_MQ_CTX) {
-    return (Array.isArray(DB.mosques) ? DB.mosques : [])
+    return dbArr("mosques")
       .find(m => m && String(m.id) === String(PLAN_MQ_CTX)) || null;
   }
   const am = planAdminMq();
@@ -15056,7 +15060,7 @@ function planCfgMosque() {
 let PLAN_ADMIN_MQ = "";
 function planAdminMq() {
   if (!PLAN_ADMIN_MQ || !isTopAdmin()) return null;
-  return (Array.isArray(DB.mosques) ? DB.mosques : [])
+  return dbArr("mosques")
     .find(m => m && String(m.id) === String(PLAN_ADMIN_MQ)) || null;
 }
 /* مسجدُ الحفظ: مديرُ النظام ما اختاره، ومديرُ المسجد مسجدُه، ولا شيء = العامّة */
@@ -15074,7 +15078,7 @@ function planScopeChip() {
 /* قائمةُ اختيار المسجد — لمدير النظام وحده. reopen: اسمُ دالّة اللوحة */
 function planMqPicker(reopen, pid) {
   if (!isTopAdmin()) return "";
-  const ms = (Array.isArray(DB.mosques) ? DB.mosques : []).filter(m => m && m.id);
+  const ms = dbArr("mosques").filter(m => m && m.id);
   if (!ms.length) return "";
   return `<div class="sp-field" style="margin-top:8px;max-width:340px">
       <label for="plMqPick">الخطة المعروضة</label>
@@ -15101,11 +15105,11 @@ function planForStudent(studentId, fn) {
 }
 /* مسجدُ الطالب: من سجلّه، وإلّا من مسجد حلقته */
 function planStudentMosqueId(studentId) {
-  const st = (Array.isArray(DB.students) ? DB.students : [])
+  const st = dbArr("students")
     .find(x => x && String(x.id) === String(studentId));
   if (!st) return "";
   if (st.mosqueId) return String(st.mosqueId);
-  const c = (Array.isArray(DB.circles) ? DB.circles : [])
+  const c = dbArr("circles")
     .find(x => x && String(x.id) === String(st.circleId || ""));
   return c && c.mosqueId ? String(c.mosqueId) : "";
 }
@@ -15159,7 +15163,7 @@ const cfgClone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v
 
 /* مسجدُ الجلسة: لمن ينتمي لمسجدٍ واحد — لا للإدارة العليا ولا لمدير المجمّع */
 function cfgOwnMosque() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (["mosqueManager", "supervisor", "teacher", "student", "parent"].indexOf(r) < 0) return null;
   return typeof planScopeMosque === "function" ? planScopeMosque() : null;
 }
@@ -15212,7 +15216,7 @@ function cfgRouteSave(obj) {
     CFG_BASE = b;
     return null;
   }
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r !== "mosqueManager" && r !== "supervisor") return null;
   const m = typeof planScopeMosque === "function" ? planScopeMosque() : null;
   if (!m) { showToast("لا مسجد مرتبط بحسابك — يُسنَد من الإعدادات ← المستخدمون", "warn"); return Promise.resolve(false); }
@@ -15267,7 +15271,7 @@ function cfgRouteSave(obj) {
 /* من يعدّل الإعدادات: الإدارةُ العليا للعامّ، ومديرُ المسجد لطبقة مسجده */
 function cfgCanEdit() {
   if (isTopAdmin()) return true;
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return (r === "mosqueManager" || r === "supervisor") &&
          !!(typeof planScopeMosque === "function" && planScopeMosque());
 }
@@ -15303,7 +15307,7 @@ function cfgMosqueBanner() {
 }
 
 function cfgMosqueBannerOld() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r !== "mosqueManager" && r !== "supervisor") return "";
   const m = typeof planScopeMosque === "function" ? planScopeMosque() : null;
   if (!m) return noteCard("حسابك غير مرتبط بمسجد — لا تُحفظ الإعدادات حتى يُسنَد.");
@@ -15321,7 +15325,7 @@ function cfgMosqueBannerOld() {
 /* الزرُّ يظهر لمدير المسجد ولو لم يُسنَد إليه مسجدٌ بعد: اللوحةُ تخبره
    بالسبب حين يضغط. وإخفاؤه صامتاً يجعل الخللَ بلا أثرٍ يُتتبَّع. */
 function canPlanSetup() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return isTopAdmin() || r === "mosqueManager";
 }
 
@@ -15523,7 +15527,7 @@ function SARD_ID_KIND() { return SARD_KIND; }
    beforeDate (اختياريّ): ما سُجّل قبل ذلك اليوم وحدَه — فلا تتحرّك بدايةُ
    واجب اليوم بعد تسميعه (٤٦٧). */
 function sardLast(studentId, beforeDate) {
-  const rows = (Array.isArray(DB.recitations) ? DB.recitations : [])
+  const rows = dbArr("recitations")
     .filter(r => r && String(r.studentId) === String(studentId) &&
                  String(r.kind || "") === SARD_KIND && Number(r.toS) > 0 &&
                  (!beforeDate || String(r.date || "") < String(beforeDate)))
@@ -17159,7 +17163,7 @@ window.lvlView = function (id) {
            _sur(tS) + " " + toArabicDigits(Math.max(1, Number(pl.sardToA) || 1)) + " · " + dir;
   };
   const _sardSess = st => {
-    const rows = (Array.isArray(DB.recitations) ? DB.recitations : []).filter(r => r &&
+    const rows = dbArr("recitations").filter(r => r &&
       String(r.studentId) === String(st.id) && String(r.kind || "") === (typeof SARD_KIND !== "undefined" ? SARD_KIND : "السرد"));
     if (!rows.length) return "لا جلسات بعد";
     const last = rows.map(r => String(r.date || "")).sort().pop();
@@ -17515,7 +17519,7 @@ function prgStudentsSection(p2) {
            _sur(tS) + " " + toArabicDigits(Math.max(1, Number(pl.sardToA) || 1)) + " · " + dir;
   };
   const _sardSess = st => {
-    const rows = (Array.isArray(DB.recitations) ? DB.recitations : []).filter(r => r &&
+    const rows = dbArr("recitations").filter(r => r &&
       String(r.studentId) === String(st.id) && String(r.kind || "") === (typeof SARD_KIND !== "undefined" ? SARD_KIND : "السرد"));
     if (!rows.length) return "لا جلسات بعد";
     const last = rows.map(r => String(r.date || "")).sort().pop();
@@ -17564,7 +17568,7 @@ function prgStudentsSection(p2) {
    والمشرف.
    ========================================================================= */
 function canDedSetup() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return isTopAdmin() || r === "mosqueManager" || r === "supervisor";
 }
 const DED_DENY = "الضبط من صلاحية مدير النظام أو مدير المسجد أو المشرف";
@@ -19518,7 +19522,7 @@ const HW_DEFAULTS = [
    فُعِّل فيه (lvApplyToStudent تكتب له أيامَه ومداه ومقدارَه واتجاهَه). */
 const PRG_DUTY_CORE_KEYS = ["hifz", "review", "tathbit", "tilawah"];
 function prgCustomDuty(k) {
-  const ps = Array.isArray(DB.programs) ? DB.programs : [];
+  const ps = dbArr("programs");
   for (let i = 0; i < ps.length; i++) {
     const d = (Array.isArray(ps[i] && ps[i].duties) ? ps[i].duties : [])
       .find(x => x && String(x.k) === String(k));
@@ -19528,7 +19532,7 @@ function prgCustomDuty(k) {
 }
 function prgCustomDutyKeys() {
   const out = [];
-  (Array.isArray(DB.programs) ? DB.programs : []).forEach(pg =>
+  dbArr("programs").forEach(pg =>
     (Array.isArray(pg && pg.duties) ? pg.duties : []).forEach(d => {
       const k = String((d && d.k) || "");
       if (k && PRG_DUTY_CORE_KEYS.indexOf(k) < 0 && out.indexOf(k) < 0) out.push(k);
@@ -19854,7 +19858,7 @@ function asgGateCheck(a, silent) {
   if (!g) return false;
 
   /* الإدارة تتجاوز — قد يكون للتقديم عذرٌ لا يعرفه النظام */
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r === "owner" || r === "admin" || isMgrRole(r)) return false;
 
   if (!silent) {
@@ -20368,7 +20372,7 @@ window.manuAssignDo = function () {
       unit: MANU.unit, qty: Number(MANU.qty) || 0,
       status: "pending", score: null,
       manual: true,
-      by: ((STATE && STATE.user) || {}).name || "",
+      by: meUser().name || "",
       note: MANU.note || "واجب إضافي",
       /* =================================================================
          «اجعل اتجاه المراجعة مستقلًّا عن اتجاه الحفظ»
@@ -20572,7 +20576,7 @@ window.asgPartDo = function (closeIt) {
     qty, score,
     note: val("#pt_note") || "",
     date: attDate(),
-    by: ((STATE && STATE.user) || {}).name || "",
+    by: meUser().name || "",
     ts: Date.now()
   });
 
@@ -22325,7 +22329,7 @@ window.advancePlanAfter = function (asg) {
     : null) ||
     (cur("plans") || []).find(p => String(p.id) === String(asg.planId) ||
                                    String(p.studentId) === String(asg.studentId)) ||
-    (Array.isArray(DB.plans) ? DB.plans : []).find(p =>
+    dbArr("plans").find(p =>
       String(p.id) === String(asg.planId) ||
       String(p.studentId) === String(asg.studentId));
   if (!plan) return Promise.resolve(false);
@@ -22545,7 +22549,7 @@ let ASG_BY = { arr: null, n: -1, map: null };
 function asgOf(studentId) {
   const sid = String(studentId || "");
   if (!sid) return [];
-  const arr = Array.isArray(DB.assignments) ? DB.assignments : [];
+  const arr = dbArr("assignments");
   if (ASG_BY.arr !== arr || ASG_BY.n !== arr.length) {
     const map = {};
     arr.forEach(a => { if (!a) return; const k = String(a.studentId); (map[k] = map[k] || []).push(a); });
@@ -22600,7 +22604,7 @@ function asgFind(dateISO, studentId, kind) {
   /* المفتاحُ يحمل الطالبَ واليومَ والنوعَ — فلا توسيعَ في البحث، وإنّما
      رفعُ حجبٍ كان يجعل الواجبَ الواحدَ يُرى من جهةٍ ويُولَّد من أخرى. */
   const key = asgId(dateISO, studentId, kind);
-  return (Array.isArray(DB.assignments) ? DB.assignments : [])
+  return dbArr("assignments")
     .find(a => a && String(a.id) === key);
 }
 
@@ -23221,7 +23225,7 @@ function nextHifzFrom(plan, forDate) {
   let done = hifzDone(asgTermOf(plan.studentId));
   if (!done && typeof asgOf === "function") done = hifzDone(asgOf(plan.studentId));
   if (!done) {
-    const rec = (Array.isArray(DB.recitations) ? DB.recitations : [])
+    const rec = dbArr("recitations")
       .filter(r => r && String(r.studentId) === String(plan.studentId) &&
                    String(r.kind || "").indexOf("حفظ") > -1 && r.toS)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
@@ -23500,7 +23504,7 @@ function planQtyOf(plan, hwKey) {
      ومراجعته منها هي (خطة مسجده إن كانت — sysDefaultPlanVals)، وما لم يُترجَم إلى أوجهٍ يبقى كما كان. */
   if (k === "hifz" || k === "rev") {
     try {
-      const st1 = (Array.isArray(DB.students) ? DB.students : [])
+      const st1 = dbArr("students")
         .find(x => x && String(x.id) === String(plan.studentId));
       if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&
           typeof sysDefaultPlanVals === "function") {
@@ -23516,7 +23520,7 @@ function planQtyOf(plan, hwKey) {
   if (k === "hifz") {
     let pn = String(plan.program || "");
     try {
-      const st0 = (Array.isArray(DB.students) ? DB.students : [])
+      const st0 = dbArr("students")
         .find(x => x && String(x.id) === String(plan.studentId));
       if (st0 && st0.program) pn = String(st0.program);
     } catch (e) {}
@@ -23570,7 +23574,7 @@ function planQtyOf(plan, hwKey) {
    ========================================================================= */
 function stuPillarToggle(plan, k) {
   try {
-    const st = (Array.isArray(DB.students) ? DB.students : [])
+    const st = dbArr("students")
       .find(x => x && String(x.id) === String(plan.studentId));
     const p = (st && st.plan) || {};
     const key = k === "hifz" ? "hifzOn" : k === "rev" ? "revOn" : k === "fix" ? "tatOn" : "";
@@ -23614,7 +23618,7 @@ function prgFixedQty(name) {
 function planIsRevOnly(plan) {
   if (!plan) return false;
   try {
-    const st = (Array.isArray(DB.students) ? DB.students : [])
+    const st = dbArr("students")
       .find(x => x && String(x.id) === String(plan.studentId));
     return progIsRev((st && st.program) || plan.program);
   } catch (e) { return false; }
@@ -23707,7 +23711,7 @@ generateAssignments = (function (orig) {
     const prev = PLAN_MQ_CTX, prevSc = PLAN_SCOPE_CTX;
     PLAN_MQ_CTX = planStudentMosqueId(studentId) || "-";
     try {
-      const st0 = (Array.isArray(DB.students) ? DB.students : [])
+      const st0 = dbArr("students")
         .find(x => x && String(x.id) === String(studentId));
       const pl0 = st0 && typeof planOfStudent === "function" ? planOfStudent(st0) : null;
       PLAN_SCOPE_CTX = (pl0 && pl0.lvScope) || null;
@@ -24245,7 +24249,7 @@ function asgFollowsPlan(a) {
   if (String(a.kind || "").indexOf("_makeup") > -1) return false;   /* تعويضٌ له موضعُه */
   /* وله تسميعٌ مسجَّل: يُقرأ من السجلّ كلِّه لا من المصفّى — فحجبُ نطاقٍ
      لا يجعل الواجبَ بكراً فيُزاح موضعُه وقد سُمّع فعلاً. */
-  const recs = Array.isArray(DB.recitations) ? DB.recitations : [];
+  const recs = dbArr("recitations");
   if (recs.some(function (r) { return r && String(r.asgId) === String(a.id); })) return false;
   if (typeof asgDone === "function" && asgDone(a)) return false;
   return true;
@@ -24537,7 +24541,7 @@ window.asgClose = function (asgIdStr, score, recitationId) {
   if (a.status === "done") {
     const _settle = o => { if (!o || o === a || o.settled === true) return;
       o.settled = true; o.settledBy = String(a.id); o.settledAt = Date.now(); persistSet("assignments", o); };
-    const _all = Array.isArray(DB.assignments) ? DB.assignments : [];
+    const _all = dbArr("assignments");
     if (a.makeupOf) _settle(_all.find(o => o && String(o.id) === String(a.makeupOf)));
     if (String(a.kind || "").replace("_makeup", "") === "hifz" && Number(a.fromS) > 0) {
       _all.filter(o => o && o !== a && String(o.studentId) === String(a.studentId) &&
@@ -24581,7 +24585,7 @@ window.asgClose = function (asgIdStr, score, recitationId) {
 window.asgClose = (function (orig) {
   return function (asgIdStr) {
     const self = this, args = arguments;
-    const a = (Array.isArray(DB.assignments) ? DB.assignments : [])
+    const a = dbArr("assignments")
       .find(x => x && String(x.id) === String(asgIdStr));
     /* (٧٤٥) واجباتُ اليوم تثبت عند أوّل اعتمادٍ فيه — لا يظهر بعده واجبٌ جديد */
     try { if (a && a.daySnap !== true) asgDaySnap(a); } catch (e) { console.warn("asgDaySnap:", e); }
@@ -24835,7 +24839,7 @@ function rollForward(studentId, fromDate, toDate) {
    ولا يُحتسب ما أُنشئ له تعويضٌ: ذاك مطلوبٌ لا ضائع.
    ========================================================================= */
 function deficitOf(studentId, sinceISO) {
-  const all = (Array.isArray(DB.assignments) ? DB.assignments : [])
+  const all = dbArr("assignments")
     .filter(a => a && String(a.studentId) === String(studentId));
   const today = todayISO();
 
@@ -25106,7 +25110,7 @@ window.planFreezeDo = function (planId, on) {
   if (on) {
     p.frozenAt = Date.now();
     p.freezeReason = val("#pf_reason") || "";
-    p.frozenBy = ((STATE && STATE.user) || {}).name || "";
+    p.frozenBy = meUser().name || "";
   } else {
     p.unfrozenAt = Date.now();
     p.frozen = false;
@@ -25412,7 +25416,7 @@ function gateCard(plan) {
    الترقيةُ اليدويةُ للمشرف ومدير المسجد/المجمّع والإدارة. المعلّمُ يرى الطلبَ ولا
    يملك تنفيذَه — كانت planPromoteDo بلا حارسِ دور. (الانتقالُ التلقائيُّ باقٍ كما هو.) */
 function canPromoteLevel() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "admin" || r === "owner" || isMgrRole(r);
 }
 window.canPromoteLevel = canPromoteLevel;
@@ -25471,7 +25475,7 @@ window.planPromoteDo = function (planId, levelId) {
   p.level = lv.name;
   p.promotedAt = Date.now();
   p.promotedFrom = from;
-  p.promotedBy = ((STATE && STATE.user) || {}).name || "";
+  p.promotedBy = meUser().name || "";
   p.awaitingPromotion = false;
   delete p.levelDoneCarry;         /* رصيدُ المستوى السابق لا يُورَّث */
   return Promise.resolve(persistSet("plans", p)).then(ok => {
@@ -25561,7 +25565,7 @@ function alertCfg(mid) {
 /* فترةُ إجراءٍ مسجَّل: وسمُه، وإلا فترةُ يوم تسجيله (السجلات القديمة) */
 function procTermOf(x) {
   if (x && x.termId) return String(x.termId);
-  const d = x && x.ts ? new Date(x.ts).toISOString().slice(0, 10) : "";
+  const d = x && x.ts ? isoLocal(new Date(x.ts)) : "";
   return typeof termOfDate === "function" ? termOfDate(d) : "";
 }
 
@@ -25574,7 +25578,7 @@ function alertInView(a) {
 
 /* تنبيهٌ للإدارة العليا في لوحتها: تنبيهاتٌ تجاوزت مؤقّت المتابعة */
 function alertLateBanner() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (["owner", "admin", "complexManager"].indexOf(r) < 0 || STATE.page !== "dashboard") return "";
   const late = (cur("sysAlerts") || []).filter(a => alertInView(a) && alertLate(a));
   if (!late.length) return "";
@@ -25592,7 +25596,7 @@ function alertLate(a) {
 }
 
 function daysAgo(n) {
-  return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  return isoLocal(new Date(Date.now() - n * 86400000));
 }
 
 /* أيام حضورٍ متتالية انطبق عليها شرط — تُقاس على أيام الحضور لا التقويم،
@@ -26155,7 +26159,7 @@ window.procSaveAll = function () {
    (debited:false — يُنشئها الطالب، ويُخصم ثمنُها عند اعتماد الإدارة) (٤٣٢) */
 var PTS_HOLD_MEMO = null, PTS_HOLD_VER = 0;
 function ptsHeld(sid) {
-  const arr = Array.isArray(DB.storeOrders) ? DB.storeOrders : [];
+  const arr = dbArr("storeOrders");
   if (!PTS_HOLD_MEMO || PTS_HOLD_MEMO.arr !== arr || PTS_HOLD_MEMO.n !== arr.length || PTS_HOLD_MEMO.v !== PTS_HOLD_VER) {
     const map = {};
     arr.forEach(o => {
@@ -26190,7 +26194,7 @@ function ptsMoveReset(st, prev, why) {
     DB.pointsLog.push(plog);
     persistSet("pointsLog", plog);
   }
-  (Array.isArray(DB.storeOrders) ? DB.storeOrders : []).forEach(o => {
+  dbArr("storeOrders").forEach(o => {
     if (!o || String(o.studentId) !== String(st.id) || o.status !== "pending" || o.debited !== false) return;
     o.status = "canceled"; o.canceledAt = Date.now(); o.cancelWhy = why || "تصفير بالنقل";
     persistSet("storeOrders", o);
@@ -26283,7 +26287,7 @@ window.ptsGrantDo = function () {
   if (st.points < 0) st.points = 0;
   /* الرصيدُ والمكتسبُ وحدَهما (٤٣٥): القاعدةُ تُجيز للمعلّم هذين الحقلين في
      سجلّ الطالب لا السجلَّ كلَّه — فكان الرصيدُ يُردّ ويُكتب سجلُّ النقاط وحده */
-  const _w = ((STATE && STATE.user) || {}).role === "teacher"
+  const _w = meUser().role === "teacher"
     ? persistPatch("students", st, ["points", "balance"]) : persistSet("students", st);
   return Promise.resolve(_w).then(ok => {
     if (ok === false) {
@@ -26726,7 +26730,7 @@ window.storeBuyDo = function (rewardId) {
      لم يُخصم (debited:false) بسعر الجائزة كما هو، ويُطرح من رصيده المعروض
      حتى تعتمده الإدارة فيُخصم فعلاً. ومن الإدارة نفسِها يبقى كما كان.
      ===================================================================== */
-  const _role = ((STATE && STATE.user) || {}).role || "";
+  const _role = meUser().role || "";
   const selfBuy = _role === "student" || _role === "parent";
 
   if (!selfBuy) {
@@ -26898,7 +26902,7 @@ function orderGiveBack(o, why) {
     const plog = {
       id: "pt" + Date.now(), studentId: String(st.id), student: st.name || "",
       n: Number(o.cost) || 0, why: why + (o.reward || ""),
-      by: ((STATE && STATE.user) || {}).name || "—",
+      by: meUser().name || "—",
       ts: Date.now(), date: todayISO(), after: st.points
     };
     if (!Array.isArray(DB.pointsLog)) DB.pointsLog = [];
@@ -27598,8 +27602,8 @@ const PAY = Object.assign({
 
 function payDefaultRange() {
   const d = new Date();
-  const from = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-  const to = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+  const from = isoLocal(new Date(d.getFullYear(), d.getMonth(), 1));
+  const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));
   return { from, to };
 }
 
@@ -27727,7 +27731,7 @@ window.payApprove = function () {
 
 /* فكُّ الاعتماد: للمالك وحده — تصحيحُ خطأٍ في مسيّرٍ صُرف */
 window.payUnapprove = function () {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r !== "owner") { showToast("فكّ اعتماد المسيّر للمالك", "warn"); return; }
   const sh = paySheetOf(PAY.sheetId);
   if (!payApproved(sh)) return;
@@ -27999,7 +28003,7 @@ const FINANCE_AREAS = ["payroll", "rewards", "store", "donations", "revenue"];
 
 /* من يرى المال: الإدارة والمشرف والداعم — لا المعلّم ولا الطالب */
 function canSeeFinance() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
 
   /* الشؤون المالية صارت بنداً في قائمة مدير المجمّع ومدير المسجد بقرار
      الإدارة: كلٌّ يرى مالَ منشأته وحدها — الحصرُ بالنطاق في cur().
@@ -28016,28 +28020,28 @@ function canSeeFinance() {
    والذي يخصّ المال حقّاً هو المسيّرات — وقد فُصلت إلى بابها.
    ========================================================================= */
 function canSeeMotivation() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "owner" || r === "admin" || isMgrRole(r) || r === "teacher";
 }
 
 /* منح النقاط وإدارة الجوائز: الإدارة والمشرف — لا المعلّم، لئلّا يُنشئ
    جوائز أو يمنح رصيداً بلا حدّ. والمنح المحدود متاحٌ له من شاشة التسميع. */
 function canEditMotivation() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "owner" || r === "admin" || isMgrRole(r);
 }
 
 /* من يكتب فيه: المدير والمالك وحدهما.
    المشرف يقرأ ويتابع ولا يعتمد صرفاً، والداعم يرى ثمرة دعمه ولا يمسّه. */
 function canEditFinance() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "owner" || r === "admin";
 }
 
 /* بطاقةٌ تُعرض بدل الشاشة حين تُمنع */
 /* شاشةُ المنع — تُستعمل للمالِ ولغيره، فيُقال سببُ المنع لا سببٌ واحد */
 function financeDenied(what, why) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   const who = r === "teacher" ? "المعلّم"
             : r === "student" ? "الطالب"
             : r === "complexManager" ? "مدير المجمّع"
@@ -28123,7 +28127,7 @@ function adminPayroll() {
         ${finRO ? "" : `<button class="btn btn-ghost btn-sm" onclick="window.paySave()">حفظ مسودّة</button>
           <button class="btn btn-primary btn-sm" onclick="window.payApprove()">${ic("check", 14)} اعتماد المسيّر</button>`}
         ${approved ? `<span class="pt-badge on" style="align-self:center">معتمد${curSheet.approvedBy ? " — " + esc(curSheet.approvedBy) : ""}</span>
-          ${((STATE && STATE.user) || {}).role === "owner"
+          ${meUser().role === "owner"
             ? `<button class="btn btn-ghost btn-sm" onclick="window.payUnapprove()">فكّ الاعتماد</button>` : ""}` : ""}` : ""}
     </div>
   </div>`;
@@ -28488,7 +28492,7 @@ function auditWrite(coll, obj, act, before) {
       (["mosqueManager", "supervisor"].indexOf(u.role) > -1 && !(u.mosqueIds || []).length ? (u.mosqueId || "") : "") || "");
     let cxOf = String((obj && obj.complexId) || (coll === "complexes" && obj ? obj.id : "") || "");
     if (!cxOf && mqOf) {
-      const m = (Array.isArray(DB.mosques) ? DB.mosques : []).find(x => x && String(x.id) === mqOf);
+      const m = dbArr("mosques").find(x => x && String(x.id) === mqOf);
       if (m && m.complexId) cxOf = String(m.complexId);
     }
     if (!cxOf && u.role === "complexManager" && !(u.complexIds || []).length && u.complexId) cxOf = String(u.complexId);
@@ -28526,7 +28530,7 @@ function notifyAdminsOfChange(rec, actor) {
   const role = String((actor && actor.role) || "");
   if (role !== "mosqueManager" && role !== "complexManager" && role !== "supervisor") return;
 
-  const admins = (Array.isArray(DB.users) ? DB.users : [])
+  const admins = dbArr("users")
     .filter(u => u && (u.role === "admin" || u.role === "owner") && u.active !== false);
   if (!admins.length) return;
 
@@ -28565,8 +28569,8 @@ function audRows() {
   if (AUD.coll) list = list.filter(x => x.coll === AUD.coll);
   if (AUD.act)  list = list.filter(x => x.act === AUD.act);
   if (AUD.by)   list = list.filter(x => String(x.by) === AUD.by);
-  if (AUD.from) list = list.filter(x => new Date(x.ts).toISOString().slice(0, 10) >= AUD.from);
-  if (AUD.to)   list = list.filter(x => new Date(x.ts).toISOString().slice(0, 10) <= AUD.to);
+  if (AUD.from) list = list.filter(x => isoLocal(new Date(x.ts)) >= AUD.from);
+  if (AUD.to)   list = list.filter(x => isoLocal(new Date(x.ts)) <= AUD.to);
   if (AUD.q) {
     const q = AUD.q;
     list = list.filter(x => String(x.text || "").indexOf(q) > -1 ||
@@ -28612,7 +28616,7 @@ function audLazyLoad() {
       seen.add(String(rec.id));
       arr.push(rec);
     });
-    (Array.isArray(DB.auditLog) ? DB.auditLog : []).forEach(x => {
+    dbArr("auditLog").forEach(x => {
       if (x && !seen.has(String(x.id))) arr.push(x);
     });
     arr.sort((a, b) => (a._o != null ? a._o : 0) - (b._o != null ? b._o : 0));
@@ -28903,7 +28907,7 @@ window.msgMarkSent = function (id) {
   const _um = objUndo(m);
   m.sent = true;
   m.sentAt = Date.now();
-  m.sentBy = ((STATE && STATE.user) || {}).name || "";
+  m.sentBy = meUser().name || "";
   /* (٧٣٢) المرفوضُ يعود غيرَ مُرسَل — كان يبقى «أُرسلت» في الشاشة وحدَها */
   mount();
   return saveOrUndo("msgOutbox", m, _um);
@@ -30402,7 +30406,7 @@ function trmDays(from, to) {
   return Math.max(0, Math.round((b - a) / 86400000));
 }
 function trmIsNow(r) {
-  const t = new Date().toISOString().slice(0, 10);
+  const t = todayISO();
   return !!(r.from && r.to && r.from <= t && t <= r.to);
 }
 
@@ -31336,7 +31340,7 @@ const ENROLL_KIND = { students: "s", teachers: "t", circles: "c" };
 function enrollId(tid, coll, id) { return "te_" + tid + "_" + ENROLL_KIND[coll] + "_" + id; }
 function enrollOf(tid, coll, id) {
   const k = enrollId(tid, coll, id);
-  return (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).find(x => x && x.id === k) || null;
+  return dbArr("termEnroll").find(x => x && x.id === k) || null;
 }
 function enrollFieldsOf(coll, rec) {
   const f = {};
@@ -31392,7 +31396,7 @@ function trmSnapOut(t) {
 function trmRestoreIn(t) {
   const ps = [];
   if (!t) return ps;
-  (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).forEach(e => {
+  dbArr("termEnroll").forEach(e => {
     if (!e || String(e.termId) !== String(t.id) || !ENROLL_KIND[e.coll]) return;
     const arr = Array.isArray(DB[e.coll]) ? DB[e.coll] : [];
     const r = arr.find(x => x && String(x.id) === String(e.refId));
@@ -31442,7 +31446,7 @@ function trmAuditOp(label, t, detail) {
 function ptsTermEarned(st, tid) {
   if (!st) return 0;
   const t = tid || (typeof viewTermId === "function" ? viewTermId() : "");
-  const logs = (Array.isArray(DB.pointsLog) ? DB.pointsLog : []).filter(r => r &&
+  const logs = dbArr("pointsLog").filter(r => r &&
     String(r.studentId) === String(st.id) && !r.orderId && Number(r.n) > 0);
   const mine = t ? logs.filter(r => { const rt = r.termId || (typeof termOfDate === "function" ? termOfDate(r.date) : "");
     return !rt || String(rt) === String(t); }) : logs;
@@ -31459,7 +31463,7 @@ window.ptsTermEarned = ptsTermEarned;
    ========================================================================= */
 function trmNoSnapTerms() {
   const has = {};
-  (Array.isArray(DB.termEnroll) ? DB.termEnroll : []).forEach(e => { if (e && e.termId) has[String(e.termId)] = 1; });
+  dbArr("termEnroll").forEach(e => { if (e && e.termId) has[String(e.termId)] = 1; });
   const act = workTermId();
   return (cur("terms") || []).filter(t => t && trmOwn(t) && String(t.id) !== String(act) &&
     trmState(t) !== "draft" && !trmLive(t) && !has[String(t.id)] &&
@@ -31504,7 +31508,7 @@ function workTermId() {
    في الفترة المعروضة للقراءة مردودةٌ أصلاً (guardArchived) */
 function enrollOverlay(coll, list) {
   if (TERM_VIEW_OFF || !ENROLL_KIND[coll] || !Array.isArray(list)) return list;
-  const en = Array.isArray(DB.termEnroll) ? DB.termEnroll : [];
+  const en = dbArr("termEnroll");
   if (!en.length) return list;
   const v = viewTermPicked();
   if (!v || v === workTermId()) return list;
@@ -31826,7 +31830,7 @@ function migCirclesPickAll(on) {
 function migTargetCircles() {
   const t = trmById(MIG.to);
   if (!t) return [];
-  const all = (Array.isArray(DB.circles) ? DB.circles : []).filter(Boolean);
+  const all = dbArr("circles").filter(Boolean);
   if (termIsFresh(t)) return all.filter(c => recInTerm(c, t.id));
   const ids = {}; (curAll("circles") || []).forEach(c => { if (c) ids[String(c.id)] = 1; });
   return all.filter(c => ids[String(c.id)]);
@@ -32457,7 +32461,7 @@ function trmMigrateDoIn() {
         id: "mv" + Date.now() + "-" + moved,
         studentId: String(s.id), student: s.name || "",
         from, to: c.name || "", reason: "ترحيل الدورة",
-        by: ((STATE && STATE.user) || {}).name || "", ts: Date.now(),
+        by: meUser().name || "", ts: Date.now(),
         date: todayISO(), termId: MIG.to
       };
       if (!Array.isArray(DB.moveLog)) DB.moveLog = [];
@@ -32681,7 +32685,7 @@ function arcRange() {
 function arcDateOf(rec) {
   const v = rec && (rec.joinedAt || rec.createdAt || rec.ts || rec.id);
   const n = Number(v);
-  if (n && n > 1000000000000) return new Date(n).toISOString().slice(0, 10);
+  if (n && n > 1000000000000) return isoLocal(new Date(n));
   return String(rec && rec.joinDate ? rec.joinDate : "");
 }
 
@@ -32844,7 +32848,7 @@ function setPanelArchive() {
           <td class="pt-name">${esc(x.name || "—")}</td>
           <td>${esc(t ? (t.name || "—") : "مدى حرّ")}</td>
           <td class="pt-num">${esc(x.archivedFrom || "—")} ← ${esc(x.archivedTo || "—")}</td>
-          <td class="pt-num">${x.archivedAt ? esc(new Date(x.archivedAt).toISOString().slice(0, 10)) : "—"}</td>
+          <td class="pt-num">${x.archivedAt ? esc(isoLocal(new Date(x.archivedAt))) : "—"}</td>
           <td><button class="btn btn-ghost btn-sm" onclick="window.arcUndo('${jsAttr(x.id)}')">إخراج من الأرشيف</button></td>
         </tr>`;
       }).join("")
@@ -33017,13 +33021,13 @@ const SET_DENIED = {
 };
 
 function setSections() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   const deny = SET_DENIED[r] || [];
   return SET_SECTIONS.filter(x => deny.indexOf(x.k) === -1);
 }
 
 function setSecAllowed(k) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return (SET_DENIED[r] || []).indexOf(k) === -1;
 }
 
@@ -33097,7 +33101,7 @@ function regMosqueId() {
   const ms = regMosques();
   const pick = String(STATE.regMosque || "");
   if (pick && ms.some(m => String(m.id) === pick)) return pick;
-  const own = String(((STATE && STATE.user) || {}).mosqueId || "");
+  const own = String(meUser().mosqueId || "");
   if (own && ms.some(m => String(m.id) === own)) return own;
   return ms[0] ? String(ms[0].id) : "";
 }
@@ -34450,7 +34454,7 @@ function adminSoon() {
   /* أبوابُ «القبول والتسجيل» عند مدير المسجد */
   /* والحارسُ هنا لا في القائمة: إخفاءُ البند لا يمنع كتابةَ العنوان */
   if (/^reg-(multi|excel|links)$/.test(key)) {
-    const rr = ((STATE && STATE.user) || {}).role || "";
+    const rr = meUser().role || "";
     if (!(rr === "admin" || rr === "owner" || isMgrRole(rr))) return financeDenied("القبول والتسجيل");
   }
   if (key === "reg-multi")      return adminRegMulti();
@@ -34458,7 +34462,7 @@ function adminSoon() {
   if (key === "reg-links")      return adminRegLinks();
   if (key === "duty-home")      return adminDutyHome();
   if (key === "duty-settings") {
-    const rr = ((STATE && STATE.user) || {}).role || "";
+    const rr = meUser().role || "";
     if (!(rr === "admin" || rr === "owner" || isMgrRole(rr))) return financeDenied("إعدادات الدوام");
     return adminDutySettings();
   }
@@ -34557,7 +34561,7 @@ function mqOnlyUser() {
     const sc = typeof userScopeOf === "function" ? userScopeOf() : null;
     if (!sc || sc.deny) return false;
     const mqs = (sc.mosqueIds && sc.mosqueIds.length) ? sc.mosqueIds : (sc.mosqueId ? [sc.mosqueId] : []);
-    const r = ((STATE && STATE.user) || {}).role || "";
+    const r = meUser().role || "";
     return mqs.length > 0 && !isComplexMgr(r) && !isTopAdmin();
   } catch (e) { console.warn("mqOnlyUser:", e); return false; }
 }
@@ -35177,7 +35181,7 @@ function adminStatsAll(cfg) {
   const on = DEFS.filter(d => !STAT_STATE.off[d.k]);
   const today = new Date();
   const dayName = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][today.getDay()];
-  const dt = today.toISOString().slice(0, 10).replace(/-/g, "/");
+  const dt = isoLocal(today).replace(/-/g, "/");
   const CH = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const CAL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   const UP = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
@@ -35597,7 +35601,7 @@ window.repExport = function (kind) {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = (REP_STATE.title || "تقرير") + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = (REP_STATE.title || "تقرير") + "-" + todayISO() + ".csv";
   document.body.appendChild(a); a.click(); a.remove();
   showToast("تم تنزيل الملف", "success");
 };
@@ -36324,11 +36328,11 @@ function adminRepRecitation() {
    وحدَه يتبع الدور، ولا يتغيّر عند غيره.
    ========================================================================= */
 function facWordAl() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return (typeof isComplexMgr === "function" && isComplexMgr(r)) ? "المساجد" : "المنشآت";
 }
 function facWordOne() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return (typeof isComplexMgr === "function" && isComplexMgr(r)) ? "مسجد" : "منشأة";
 }
 
@@ -36671,7 +36675,7 @@ window.tchatBack = function () {
 
 /* رسائلُ محادثةٍ واحدة: ما أرسلتُه إليها وما وصلني منها، الأقدمُ أوّلاً */
 function tchatMsgs(kind, id) {
-  const all = Array.isArray(DB.site_messages) ? DB.site_messages : [];
+  const all = dbArr("site_messages");
   const u = (STATE && STATE.user) || {};
   const me = String(u.uid || u.id || "");
   const inbox = typeof myMessages === "function" ? myMessages() : [];
@@ -36756,7 +36760,7 @@ function chatPeers() {
 /* رقائقُ الفلترة بحسب الدور: «طلابي» لا معنى لها عند الطالب، و«المعلّمون»
    لا معنى لها عند المعلّم. والقائمةُ تُبنى ممّا عند صاحب الجلسة فعلاً. */
 function chatFilters() {
-  const r = String(((STATE && STATE.user) || {}).role || "");
+  const r = String(meUser().role || "");
   const has = k => chatPeers().some(p => p.kind === k);
   const out = [["all", "الكل", "chat"]];
   if (r === "teacher") { if (has("student")) out.push(["kids", "طلابي", "users"]); }
@@ -36934,7 +36938,7 @@ function loginMailOf(u) {
 }
 /* بريدُ الدخول لمعرّف حسابٍ أو سجلّ — وإلا البريدُ المعطى كما كان */
 function loginMailById(id, fallback) {
-  const us = Array.isArray(DB.users) ? DB.users : [];
+  const us = dbArr("users");
   const u = id ? us.find(x => x && (String(x.uid || "") === String(id) || String(x.id) === String(id))) : null;
   return loginMailOf(u) || String(fallback || "").toLowerCase();
 }
@@ -37705,7 +37709,7 @@ function tchNotifs() {
   /* تُقرأ من DB لا من cur(): التنبيهُ معنونٌ بـ toId، وهو حصرٌ أضيقُ من
      النطاق — لا يراه إلا صاحبُه. ومصفاةُ النطاق تُسقط ما لا منشأةَ له،
      والتنبيهُ لا منشأةَ له أصلاً فكان يسقط كلُّه ولا يصل أحداً. */
-  return (Array.isArray(DB.notifications) ? DB.notifications : [])
+  return dbArr("notifications")
     .filter(n => n && keys.indexOf(String(n.toId || "")) > -1)
     .sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
@@ -39275,7 +39279,7 @@ window.tcrcAttSave = async function () {
     try {
       if (typeof isDutyDay === "function") rec.onDuty = isDutyDay(st, d);
     } catch (e) {}
-    rec.by = ((STATE && STATE.user) || {}).email || "";
+    rec.by = meUser().email || "";
     rec.ts = Date.now();
     if (!old) DB.attendance.push(rec);
     /* =====================================================================
@@ -39436,7 +39440,7 @@ window.tcrcAddSave = function () {
     enrollType: enroll,
     progress: 0, delays: 0, status: "نشط",
     /* مَن ضمَّه: يُعرف في التقارير أنّ المعلّمَ هو من أضافه لا الإدارة */
-    addedBy: ((STATE && STATE.user) || {}).name || "",
+    addedBy: meUser().name || "",
     joinedAt: Date.now()
   };
   if (!Array.isArray(DB.students)) DB.students = [];
@@ -40521,7 +40525,7 @@ function tstuDayResults(st) {
   const d = tstuDay();
   const recs = (cur("recitations") || []).filter(r => r &&
     String(r.studentId) === String(st.id) && String(r.date) === String(d));
-  const marks = (Array.isArray(DB.mushafMarks) ? DB.mushafMarks : []).filter(m => m &&
+  const marks = dbArr("mushafMarks").filter(m => m &&
     String(m.studentId) === String(st.id) && String(m.date) === String(d));
   if (!recs.length && !marks.length) return "";
 
@@ -42013,7 +42017,7 @@ function musDutyColor(kindOrName) {
 function studentMarkDuty(st) {
   const out = {};
   if (!st) return out;
-  (Array.isArray(DB.mushafMarks) ? DB.mushafMarks : []).forEach(r => {
+  dbArr("mushafMarks").forEach(r => {
     if (!r || String(r.studentId) !== String(st.id)) return;
     if (r.asgKind) out[r.key] = String(r.asgKind);
   });
@@ -42093,7 +42097,7 @@ function ratingItemsOn() { return ratingItems().filter(x => x.on); }
    بـ«التقييم من صلاحية الإدارة» وهما إدارتُها، والمشرفُ دونهما يقيّم.
    والتقييمُ سجلٌّ في reviews يحصره نطاقُهما على الخادم كسائر الكتابة. */
 function canRateTeacher() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "owner" || r === "admin" || r === "supervisor" ||
          r === "mosqueManager" || r === "complexManager";
 }
@@ -42916,7 +42920,7 @@ function teacherExams() {
     <td>${esc(e.part || e.scope || "—")}</td>
     <td><span class="chip ${tint(e.stage)}">${esc(stageName(e.stage))}</span></td>
     <td class="pt-num">${esc(e.createdAt
-      ? new Date(Number(e.createdAt)).toISOString().slice(0, 10) : "—")}</td>
+      ? isoLocal(new Date(Number(e.createdAt))) : "—")}</td>
   </tr>`).join("");
 
   const n = k => list.filter(e => String(e.stage || "await-sup") === k).length;
@@ -43679,7 +43683,7 @@ function dayNameOf(dateISO) {
    الأوّل — و isDutyDay لا تمنع على فراغٍ فتقول «يوم دوامه» — ويراها
    الثاني فيقول «ليس يومَه». والطالبُ مرَّ بالتصفية قبل السؤال عن أيامه. */
 function studentCircleDays(st) {
-  const all = Array.isArray(DB.circles) ? DB.circles : [];
+  const all = dbArr("circles");
   const c = all.find(x => x &&
     (String(x.id) === String(st.circleId) ||
      (!st.circleId && String(x.name) === String(st.circle))));
@@ -43808,7 +43812,7 @@ function teacherAttendance() {
           : "تحضير هذه الحلقة للمشرف والإدارة — تعرضه هنا للقراءة.");
       }
       const em = attCfg().editMin;
-      if (em && ((STATE && STATE.user) || {}).role === "teacher") {
+      if (em && meUser().role === "teacher") {
         notes.push("مهلة تعديل التحضير " + toArabicDigits(em) + " دقيقة من أوّل حفظ، وبعدها التعديل من الإدارة.");
       }
       return notes.length ? noteCard(notes.join("<br>")) : "";
@@ -44463,7 +44467,7 @@ function reciteSaveAfter(rec, st) {
         asg.parts.push({
           qty: faces, score: rec.score, note: rec.note || "",
           date: rec.date, recitationId: rec.id,
-          by: ((STATE && STATE.user) || {}).name || "", ts: Date.now()
+          by: meUser().name || "", ts: Date.now()
         });
         asg.doneQty = asgDoneQty(asg);
         asg.shortQty = asgRemain(asg);
@@ -44749,7 +44753,7 @@ function studentMarks(st) {
   const out = {};
   if (!st) return out;
   const f = musFilter();
-  (Array.isArray(DB.mushafMarks) ? DB.mushafMarks : []).forEach(r => {
+  dbArr("mushafMarks").forEach(r => {
     if (!r || String(r.studentId) !== String(st.id)) return;
     if (f.kind && r.kind !== f.kind) return;
     if (f.duty && String(r.asgKind || "") !== String(f.duty)) return;
@@ -46982,7 +46986,7 @@ function planOfStudent(st) {
   /* تُسوّى الهمزات والمسافات كذلك — لا يكفي تسوية المسافات وحدها */
   const sid = String(st.id), sname = nameKey(st.name);
   /* الخطةُ المستبدَلة (superseded) ليست خطتَه — آخرُ ما أُسند هو المعتمَد */
-  const plans = Array.isArray(DB.plans) ? DB.plans : [];
+  const plans = dbArr("plans");
   /* (D8) بالمعرّف أوّلاً. والاسمُ لخطةٍ قديمةٍ لا معرّفَ فيها وحدَها، وبشرط ألّا يشارك
      الطالبَ اسمَه طالبٌ آخر — كان طالبٌ في مسجدٍ آخر يحمل الاسمَ نفسَه يأخذ خطةَ غيره */
   /* (٧١١) لكلّ فترةٍ خطتُها: خطةُ الفترة المعروضة أوّلاً. والفترةُ التي تبدأ خاليةً لا خطةَ
@@ -47007,7 +47011,7 @@ function planOfStudent(st) {
   if (!p && sname) {
     const cand = plans.filter(x => x && x.superseded !== true &&
       (x.studentId == null || x.studentId === "") && nameKey(x.student) === sname);
-    const twins = (Array.isArray(DB.students) ? DB.students : []).filter(x => x && nameKey(x.name) === sname).length;
+    const twins = dbArr("students").filter(x => x && nameKey(x.name) === sname).length;
     if (cand.length === 1 && twins <= 1) p = cand[0];
   }
 
@@ -47428,7 +47432,7 @@ function saveDuty() {
 /* ================= اعتماد الواجبات ================= */
 
 function pendingDuties() {
-  return (Array.isArray(DB.plans) ? DB.plans : [])
+  return dbArr("plans")
     .filter(p => p && p.pending && p.pending.status === "pending");
 }
 
@@ -47859,7 +47863,7 @@ async function saveBulkDuty() {
 
 /* ربط خطة يتيمة بطالب يدوياً — حين تختلف الأسماء تماماً */
 function modalLinkPlan() {
-  const orphan = (Array.isArray(DB.plans) ? DB.plans : []).filter(x => x && !x.studentId && x.student);
+  const orphan = dbArr("plans").filter(x => x && !x.studentId && x.student);
   if (!orphan.length) { showToast("لا توجد خطط غير مرتبطة"); return; }
   const studs = cur("students");
 
@@ -48020,7 +48024,7 @@ function teacherDuties() {
   }
 
   const today = todayISO();
-  const recs = (Array.isArray(DB.recitations) ? DB.recitations : [])
+  const recs = dbArr("recitations")
     .filter(r => String(r.date) === today);
 
   const noPlan = studs.filter(x => !x.attOnly && !planOfStudent(x));
@@ -48070,7 +48074,7 @@ function teacherDuties() {
   }).join("");
 
   /* خطط محفوظة بلا معرّف طالب — لا تصل صاحبها */
-  const orphan = (Array.isArray(DB.plans) ? DB.plans : []).filter(x => x && !x.studentId && x.student);
+  const orphan = dbArr("plans").filter(x => x && !x.studentId && x.student);
   const orphanBox = orphan.length
     ? noteCard(`<strong>${toArabicDigits(orphan.length)} خطة غير مرتبطة بطالب</strong> — لن يراها أصحابها.
         <button class="btn btn-primary btn-sm" data-action="fix-plan-links"
@@ -48247,7 +48251,7 @@ function sessionKey(dateISO, circleId) { return String(dateISO) + "__" + String(
 
 function sessionOf(dateISO, circleId) {
   const id = sessionKey(dateISO, circleId);
-  return (Array.isArray(DB.workflow) ? DB.workflow : [])
+  return dbArr("workflow")
     .find(x => x && x.type === "session" && String(x.id) === id) || null;
 }
 
@@ -48275,7 +48279,7 @@ function sessionCheck(c, dateISO) {
     return st === "حاضر" || st === "متأخر";
   });
 
-  const recs = (Array.isArray(DB.recitations) ? DB.recitations : [])
+  const recs = dbArr("recitations")
     .filter(r => String(r.date) === String(dateISO) &&
                  (!r.circleId || String(r.circleId) === String(c.id)));
   const recited = present.filter(s => recs.some(r => String(r.studentId) === String(s.id)));
@@ -48317,7 +48321,7 @@ window.autoApproveSet = function (on) {
 };
 
 function autoApproveOn() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (!isMgrRole(r) && r !== "admin" && r !== "owner") return false;
   return (DB.settings || {}).autoApprove !== false;      /* مفعّلٌ افتراضاً */
 }
@@ -48392,7 +48396,7 @@ function approveSession(circleId, auto) {
    ولا يملكه — فمن أغلق جلسته لا يفتحها ليصحّح ما بدا له بعد يوم.
    ========================================================================= */
 function canReopenSession() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return r === "owner" || r === "admin" || isMgrRole(r);
 }
 
@@ -48429,7 +48433,7 @@ window.unapproveSessionDo = function () {
 
   /* (٥٩٢) يُحذف الاعتمادُ أوّلاً؛ فإن رفضه الخادمُ بقيت الجلسةُ معتمدةً ولم يُرصد الفتح
      ولا يُعلن «فُتح» */
-  const _wfOld = Array.isArray(DB.workflow) ? DB.workflow : [];
+  const _wfOld = dbArr("workflow");
   DB.workflow = _wfOld.filter(x => String(x.id) !== id);
   return Promise.resolve(persistDelete("workflow", id)).then(ok => {
     if (ok === false) { DB.workflow = _wfOld; mount(); return false; }
@@ -48439,7 +48443,7 @@ window.unapproveSessionDo = function () {
       const me = (STATE && STATE.user) || {};
       const rec = {
         id: "lg" + Date.now() + "-uas",
-        ts: Date.now(), byUid: String(((STATE && STATE.user) || {}).uid || ""), act: "delete", coll: "workflow", collAr: "اعتماد الجلسات",
+        ts: Date.now(), byUid: String(meUser().uid || ""), act: "delete", coll: "workflow", collAr: "اعتماد الجلسات",
         docId: id, subject: (c && c.name) || "",
         by: me.name || me.email || "—",
         role: typeof logRoleAr === "function" ? logRoleAr(me.role) : "",
@@ -48562,7 +48566,7 @@ function teacherApprove() {
 /* الطالب المعروض حالياً — الأول افتراضاً، ويبدّله وليّ الأمر */
 function activeStudent() {
   const { ids } = myStudents();
-  const list = (Array.isArray(DB.students) ? DB.students : [])
+  const list = dbArr("students")
     .filter(s => ids.has(String(s.id)));
   if (!list.length) return null;
   if (STATE.kid) {
@@ -48577,7 +48581,7 @@ window.resFilter = function (v) { STATE.resFilter = v || ""; mount(); };
 
 function kidSwitcher() {
   const { ids } = myStudents();
-  const list = (Array.isArray(DB.students) ? DB.students : []).filter(s => ids.has(String(s.id)));
+  const list = dbArr("students").filter(s => ids.has(String(s.id)));
   if (list.length < 2) return "";
   const cur2 = activeStudent();
   return `<div class="kid-bar">
@@ -48604,7 +48608,7 @@ function studentPlan(st) { return planOfStudent(st); }
 /* تسميعات الطالب مرتبة من الأحدث */
 function studentRecs(st) {
   if (!st) return [];
-  return (Array.isArray(DB.recitations) ? DB.recitations : [])
+  return dbArr("recitations")
     .filter(r => String(r.studentId) === String(st.id))
     .sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
@@ -48612,7 +48616,7 @@ function studentRecs(st) {
 /* حضور الطالب في شهر بعينه */
 function studentAtt(st, ym) {
   if (!st) return [];
-  return (Array.isArray(DB.attendance) ? DB.attendance : [])
+  return dbArr("attendance")
     .filter(r => String(r.studentId) === String(st.id) &&
                  (!ym || String(r.date).slice(0, 7) === ym));
 }
@@ -48645,7 +48649,7 @@ function studentDuties(st, forTomorrow) {
   if (!p) {
     /* تشخيص صريح بدل رسالة عامة: هل المشكلة أنه لا خطة أصلاً، أم أن
        خطةً موجودة باسم قريب ولم تُربَط؟ */
-    const near = (Array.isArray(DB.plans) ? DB.plans : [])
+    const near = dbArr("plans")
       .filter(x => x && !x.studentId && x.student);
     const hint = near.length
       ? `<div class="muted" style="font-size:12.5px;margin-top:10px">
@@ -48862,7 +48866,7 @@ function studentTomorrow() {
 /* أبناء وليّ الأمر — من ربط الحساب بالطلاب */
 function myKids() {
   const { ids } = myStudents();
-  return (Array.isArray(DB.students) ? DB.students : [])
+  return dbArr("students")
     .filter(s => ids.has(String(s.id)));
 }
 
@@ -49559,7 +49563,7 @@ function badgeMonth(st, ym) {
    «يتحكّم بها مشرفٌ أو مديرُ المسجد أو مشرفٌ أو مديرُ المجمّع وشِلْها من
    مدير النظام». */
 function badgeMay() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   return typeof isMgrRole === "function" ? isMgrRole(r) : false;
 }
 window.badgeMay = badgeMay;
@@ -50108,7 +50112,7 @@ function stuLessonDate() {
   const t = todayISO();
   if (SLSN.tab === "next") {
     const _st = typeof activeStudent === "function" ? activeStudent() : null;
-    const _sid = (_st && _st.id) || ((STATE && STATE.user) || {}).studentId || "";
+    const _sid = (_st && _st.id) || meUser().studentId || "";
     return _sid && typeof nextLessonDay === "function" ? nextLessonDay(_sid, t) : stuPrevDay(t, -1);
   }
   return SLSN.tab === "prev" ? stuPrevDay(t, 1) : t;
@@ -50168,7 +50172,7 @@ function stuLessonRows(st) {
    إقرارٌ بالتسميع — والتسميعُ وتقديرُه يبقيان بيد المعلّم.
    ========================================================================= */
 window.stuOpenDuty = function (id) {
-  const sid = ((STATE && STATE.user) || {}).studentId || "";
+  const sid = meUser().studentId || "";
   /* (E10) المعروضُ أوّلاً: ما تعرضه الشاشةُ (dutiesOfDay — بموضعه المحدَّث) يسبق المحفوظ —
      كان المحفوظُ القديمُ يسبقه، فيُعرض «٣:١٠» ويُفتح «٢:١» */
   const list = dutiesOfDay(sid, stuLessonDate()).concat(cur("assignments") || []);
@@ -50781,7 +50785,7 @@ function studentNotifications() {
 const PAGES = {
   /* المشرف له لوحتُه: لوحةُ المدير تعرض إحصاءَ المجمّع وأرقامَه المالية */
   "admin/dashboard": function () {
-    const r = ((STATE && STATE.user) || {}).role || "";
+    const r = meUser().role || "";
     /* مديرُ المجمّع وحدَه له لوحتُه بالشكل المطلوب، وغيرُه كما كان */
     if (isComplexMgr(r)) return cxMgrDashboard();
     /* ومديرُ المسجد بالشكل نفسه — والمشرفُ ومديرُ النظام كما كانا */
@@ -51325,12 +51329,12 @@ function myScope(u) {
   if (p.complexId) out.complexes.add(String(p.complexId));
 
   /* مساجدُ المجمّعات المُسنَدة تدخل في النطاق */
-  (Array.isArray(DB.mosques) ? DB.mosques : []).forEach(m => {
+  dbArr("mosques").forEach(m => {
     if (m && out.complexes.has(String(m.complexId || ""))) out.mosques.add(String(m.id));
   });
 
   /* حلقاتُ ما سبق */
-  (Array.isArray(DB.circles) ? DB.circles : []).forEach(c => {
+  dbArr("circles").forEach(c => {
     if (!c) return;
     if (out.mosques.has(String(c.mosqueId || "")) ||
         out.complexes.has(String(c.complexId || ""))) out.circles.add(String(c.id));
@@ -51511,7 +51515,7 @@ function mayEditComplex(cx) {
   return isComplexMgr(myRoleNow()) && !!cx && myComplexIds().indexOf(String(cx.id)) > -1;
 }
 function canDo(area) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
 
   /* «المستخدمون والحسابات» لمدير المسجد بقرار الإدارة. استثناءٌ صريحٌ
      هنا لا حذفٌ من القائمتين أدناه: حذفُ "users" من COMPLEX_ONLY يفتحها
@@ -51548,7 +51552,7 @@ function scoped(list, opts) {
   const lvl = scopeLevel();
   if (lvl === "system" || isTopAdmin()) return arr;
 
-  const cx = String(((STATE && STATE.user) || {}).complexId || "");
+  const cx = String(meUser().complexId || "");
   const mq = myMosqueId();
   const o = opts || {};
 
@@ -51629,7 +51633,7 @@ function navFor(iface) {
     if (area && !canDo(area)) return false;
 
     /* أبوابُ الدور: من له قائمةٌ خاصّة لا يرى غيرها */
-    const allow = NAV_ROLE[((STATE && STATE.user) || {}).role || ""];
+    const allow = NAV_ROLE[meUser().role || ""];
     if (allow && allow.indexOf(it.id) === -1 &&
         (!it.group || allow.indexOf(it.group) === -1)) return false;
 
@@ -51638,7 +51642,7 @@ function navFor(iface) {
 }
 
 function allowedIface() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (!r) return null;                                   /* لا جلسة: بلا قيد */
   if (r === "admin" || isMgrRole(r)) return "admin";
   if (r === "teacher") return "teacher";
@@ -51757,7 +51761,7 @@ const SCAN_EVERY = 120000;          /* دقيقتان */
    تُمسّ، وتُنفَّذ كما كانت متى فتح مخوَّلٌ النظام.
    ========================================================================= */
 function maySysWrite() {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (!r) return true;                       /* لا جلسة: وضعُ التطوير */
   return r === "admin" || r === "owner" ||
          (typeof isMgrRole === "function" && isMgrRole(r));
@@ -52576,14 +52580,14 @@ function circleTypeOptions(mosqueId, complexId) {
    ويُعاد بناؤه عند كلّ حفظِ مسجد، فلا يحتاج صيانةً ولا زرّاً.
    ========================================================================= */
 function pubMosqueIndexBuild() {
-  const items = (Array.isArray(DB.mosques) ? DB.mosques : [])
+  const items = dbArr("mosques")
     /* «متوقف» و«متوقف مؤقت» كلاهما خارجَ صفحة التسجيل (٤٣٢): كان يُستبعد
        الأوّلُ وحدَه، وزرُّ الإيقاف يكتب الثاني فيبقى المسجدُ الموقوفُ ظاهراً */
     .filter(m => m && !/^متوقف/.test(String(m.status || "")) && String(m.name || "").trim())
     .map(m => {
       /* اسمُ المجمّع معه: مسجدان باسمٍ واحدٍ في مجمّعين يلتبسان على
          المسجِّل بلا هذا. واسمُ المجمّع علنيٌّ كاسم المسجد — لا سرَّ فيه. */
-      const cx = (Array.isArray(DB.complexes) ? DB.complexes : [])
+      const cx = dbArr("complexes")
         .find(c => c && String(c.id) === String(m.complexId || ""));
       return { id: String(m.id), name: String(m.name),
                cx: String(m.complexId || ""),
@@ -53183,7 +53187,7 @@ window.admInterviewDo = function (state) {
   a.ivRead = val("#iv_read") || "";
   a.ivNote = val("#iv_note") || "";
   a.ivAt = Date.now();
-  a.ivBy = ((STATE && STATE.user) || {}).name || "";
+  a.ivBy = meUser().name || "";
   a.state = state;
   if (state === "rejected") a.rejectedAt = Date.now();
   return Promise.resolve(persistSet("admissions", a)).then(ok => {
@@ -53633,7 +53637,7 @@ window.honorSet = function (k, v) {
 };
 
 function honorRows() {
-  const since = new Date(Date.now() - HONOR.days * 86400000).toISOString().slice(0, 10);
+  const since = isoLocal(new Date(Date.now() - HONOR.days * 86400000));
   let studs = donorStudents();
 
   if (HONOR.mosque) {
@@ -53764,7 +53768,7 @@ function donorDashboard() {
       "صلاحيةُ الداعم لقراءة بيانات الطلاب لم تُفعَّل في قواعد النظام. راجع الإدارة لتفعيلها.")}</div></div>`;
   const studs = donorStudents();
   const mosques = donorMosques();
-  const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const since = isoLocal(new Date(Date.now() - 30 * 86400000));
 
   const sids = studs.map(s => String(s.id));
   const recs = (cur("recitations") || []).filter(r =>
@@ -53990,7 +53994,7 @@ function facTwoFields(idCx, idMq, curCxId, curMqId) {
   /* والمجمّعُ كذلك: مجمّعٌ خارجَ نطاق الرؤية لا يُمحى بفتح النموذج */
   let cxList = cx.slice();
   if (cxId && !cxList.some(c => String(c.id) === cxId)) {
-    const ownCx = (Array.isArray(DB.complexes) ? DB.complexes : [])
+    const ownCx = dbArr("complexes")
       .find(c => String(c.id) === cxId);
     if (ownCx) cxList = cxList.concat([ownCx]);
   }
@@ -54148,14 +54152,14 @@ window.stuProgChanged = function (progSel, lvlSel) {
    أن يرى اسمَ مستواه — ولا تُفتح بهذا رؤيةٌ زائدة ولا كتابةَ هنا ألبتّة.
    ========================================================================= */
 function lvNameById(id) {
-  const all = Array.isArray(DB.levels) ? DB.levels : [];
+  const all = dbArr("levels");
   const l = all.find(x => x && String(x.id) === String(id));
   return l ? (l.name || "") : "";
 }
 
 function prgNameById(id) {
   if (!id) return "";
-  const all = (Array.isArray(DB.programs) ? DB.programs : [])
+  const all = dbArr("programs")
     .concat(typeof sysPrograms === "function" ? (sysPrograms() || []) : []);
   const p = all.find(x => x && String(x.id) === String(id));
   return p ? (p.name || "") : "";
@@ -54183,7 +54187,7 @@ function stuActivePlanOf(st) {
   if (typeof planOfStudent === "function") {
     try { return planOfStudent(st) || null; } catch (e) {}
   }
-  return (Array.isArray(DB.plans) ? DB.plans : [])
+  return dbArr("plans")
     .find(p => p && p.superseded !== true && String(p.studentId) === String(st.id)) || null;
 }
 function stuLevelName(st) {
@@ -54198,7 +54202,7 @@ function stuLevelName(st) {
 function stuLevelAlign() {
   /* (٧١٥) فترةٌ سابقةٌ معروضة: السجلُّ الحيُّ لفترة العمل — لا يُسوّى على خطة الفترة المعروضة */
   if (typeof viewReadOnly === "function" && viewReadOnly()) return 0;
-  const studs = Array.isArray(DB.students) ? DB.students : [];
+  const studs = dbArr("students");
   if (!studs.length || !Array.isArray(DB.plans) || !DB.plans.length) return 0;
   let n = 0;
   studs.forEach(st => {
@@ -54305,7 +54309,7 @@ window.lvAlignDo = function (ids) {
   const pick = Array.isArray(ids) ? ids.map(String)
     : Array.from(document.querySelectorAll(".lva-ck:checked")).map(x => String(x.value));
   if (!pick.length) { showToast("حدّد طالباً واحداً على الأقل", "warn"); return Promise.resolve(0); }
-  const who = ((STATE && STATE.user) || {}).name || "";
+  const who = meUser().name || "";
   const rows = stuLevelMismatches().filter(x => pick.indexOf(String(x.st.id)) > -1);
   return rows.reduce((pr, x) => pr.then(n => {
     const snapP = JSON.parse(JSON.stringify(x.plan));
@@ -54330,7 +54334,7 @@ window.lvAlignDo = function (ids) {
 
 function stuProgramName(st) {
   if (!st) return "";
-  const pl = (Array.isArray(DB.plans) ? DB.plans : [])
+  const pl = dbArr("plans")
     .find(p => p && String(p.studentId) === String(st.id)) || {};
   return String(st.program || "").trim()
       || prgNameById(st.programId)
@@ -54351,7 +54355,7 @@ function ageFromBirth(birth) {
 /* أيام الحلقة — الطالب يرثها بدل كتابتها نصاً حراً */
 function circleDaysOf(circleName) {
   /* من السجلّ لا من المصفّاة — للعلّة نفسِها التي في studentCircleDays */
-  const c = (Array.isArray(DB.circles) ? DB.circles : [])
+  const c = dbArr("circles")
     .find(x => x && String(x.name) === String(circleName));
   if (!c) return "";
   const d = c.days || c.circleDays;
@@ -54769,21 +54773,21 @@ function modalLevel() {
    المنطقُ في المحرّك لا في الواجهة: الواجهةُ تقرؤه ولا تقرّره.
    ========================================================================= */
 function dutyTypesOrdered() {
-  return (Array.isArray(DB.dutyTypes) ? DB.dutyTypes : [])
+  return dbArr("dutyTypes")
     .filter(x => x && x.active !== false)
     .slice()
     .sort((a, b) => (Number(a.order) || Number(a._o) || 0) - (Number(b.order) || Number(b._o) || 0));
 }
 
 function dutyTypeByName(name) {
-  return (Array.isArray(DB.dutyTypes) ? DB.dutyTypes : [])
+  return dbArr("dutyTypes")
     .find(x => x && String(x.name) === String(name)) || null;
 }
 
 /* أُنجز واجبٌ من هذا النوع للطالب في اليوم؟ يُقرأ من الواجبات المسجّلة. */
 function dutyDoneToday(studentId, typeName, dateISO) {
   const d = dateISO || todayISO();
-  return (Array.isArray(DB.assignments) ? DB.assignments : []).some(a =>
+  return dbArr("assignments").some(a =>
     a && String(a.studentId) === String(studentId) &&
     String(a.date) === String(d) &&
     String(a.kind || a.type || "") === String(typeName) &&
@@ -54836,7 +54840,7 @@ function modalDutyType() {
       <div class="field"><label>لا يُفتح إلا بعد</label>
         <select id="d_needs">
           <option value="">— بلا شرط —</option>
-          ${(Array.isArray(DB.dutyTypes) ? DB.dutyTypes : [])
+          ${dbArr("dutyTypes")
             .filter(x => x && x.active !== false)
             .map(x => `<option value="${esc(String(x.id))}">${esc(x.name || "—")}</option>`).join("")}
         </select></div>
@@ -55609,7 +55613,7 @@ function panelStudent(id, keepDraft) {
   const circlesN = (function () {
     const ids = new Set((typeof studentCircleIds === "function" ? studentCircleIds(s) : [])
       .concat(s.circleId ? [String(s.circleId)] : []).map(String));
-    return (Array.isArray(DB.circles) ? DB.circles : []).filter(c => ids.has(String(c.id))).length;
+    return dbArr("circles").filter(c => ids.has(String(c.id))).length;
   })();
 
   const chip = (icon, text) => text
@@ -55817,7 +55821,7 @@ function panelStudent(id, keepDraft) {
   const prog = stuPctOf(s);
   /* تاريخُ بداية الخطة: من الخطة إن سُجّل، وإلا يومُ انضمام الطالب */
   const startDate = (s.plan || {}).startDate ||
-    (s.joinedAt ? new Date(s.joinedAt).toISOString().slice(0, 10) : "");
+    (s.joinedAt ? isoLocal(new Date(s.joinedAt)) : "");
 
   const statCard = (label, value, sub, icon, cls) => `
     <div class="sp-stat ${cls || ""}">
@@ -57079,7 +57083,7 @@ function spSardProgress(s) {
   const last = typeof sardLast === "function" ? sardLast(s.id) : null;
   const pl = typeof planOfStudent === "function" ? planOfStudent(s) : (s.plan || null);
   const next = last && typeof sardStart === "function" ? sardStart(s.id, typeof sardDirOfPlan === "function" ? sardDirOfPlan(pl) : "") : null;
-  const rows = (Array.isArray(DB.recitations) ? DB.recitations : []).filter(r => r &&
+  const rows = dbArr("recitations").filter(r => r &&
     String(r.studentId) === String(s.id) && String(r.kind || "") === SARD_KIND);
   const lastDate = rows.map(r => String(r.date || "")).sort().pop() || "";
   const box = (k, v, o, x) => `<div class="sp-field"><label>${esc(k)}</label><div class="sp-ro"${o && o.s ?
@@ -57192,7 +57196,7 @@ window.planBackOpen = function (sid) {
   const pl = typeof planOfStudent === "function" ? planOfStudent(st) : null;
   if (!pl) { showToast("لا خطةَ لهذا الطالب", "warn"); return; }
   if (planIsSard(pl)) { window.sardBackOpen(sid); return; }
-  const r0 = ((STATE && STATE.user) || {}).role || "";
+  const r0 = meUser().role || "";
   if (r0 === "teacher" && typeof teacherCan === "function" && !teacherCan("editPlan")) {
     showToast("تعديلُ موضع الخطة غيرُ متاحٍ في صلاحياتك", "warn"); return;
   }
@@ -57314,7 +57318,7 @@ window.spProgLevelFill = function (curId, curName) {
    الطالب بعد قيل ذلك صراحةً. */
 function spLevelDutiesHtml(st, wide) {
   if (!st || !st.levelId) return "";
-  const lv = (Array.isArray(DB.levels) ? DB.levels : []).find(x => x && String(x.id) === String(st.levelId));
+  const lv = dbArr("levels").find(x => x && String(x.id) === String(st.levelId));
   if (!lv || !lv.pillars) return "";
   const keys = typeof prgCustomDutyKeys === "function" ? prgCustomDutyKeys() : [];
   const on = keys.filter(k => lv.pillars[k] && lv.pillars[k].on === true);
@@ -57537,7 +57541,7 @@ window.spProgLevelSave = function () {
 
 /* (٤٧٦) بعد النسب: المعلّمُ يبقى في صفحة طالبه، والإدارةُ في بطاقته كما كانت */
 function spProgLevelAfter(s) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r === "teacher") { mount(); return; }
   panelStudent(s.id, true);
 }
@@ -57896,7 +57900,7 @@ window.stuSave = function (id) {
          الوثيقةُ على أنّ كلَّ إجراءٍ إداريٍّ مهمٍّ يولّد إشعاراً. */
       try {
         const _c = (DB.circles || []).find(x => String(x.id) === String(s.circleId || ""));
-        const _me = String(((STATE && STATE.user) || {}).id || "");
+        const _me = String(meUser().id || "");
         if (_c && _c.teacherId && String(_c.teacherId) !== _me) {
           notifyUser(_c.teacherId, "studentEdited",
             "حُدِّثت بياناتُ الطالب «" + (s.name || "") + "» في حلقة «" + (_c.name || "") + "».");
@@ -58090,7 +58094,7 @@ function attWhoOf(circleId) {
    ========================================================================= */
 function attStatusOf(studentId, dateISO) {
   const d = String(dateISO || (typeof attDate === "function" ? attDate() : todayISO()));
-  const r = (Array.isArray(DB.attendance) ? DB.attendance : [])
+  const r = dbArr("attendance")
     .filter(x => x && String(x.studentId) === String(studentId) && String(x.date) === d)
     .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
   return r ? { status: String(r.status || ""), kind: r.kind || "", rec: r } : null;
@@ -58130,7 +58134,7 @@ function attBlocksRecite(studentId, dateISO, silent) {
 
 /* هل يحضّر هذا المستخدم في هذه الحلقة؟ المالكُ يبقى مخرجاً للطوارئ */
 function attMayTake(circleId, silent) {
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r === "owner") return true;
   const mode = attWhoOf(circleId);
   const isT = r === "teacher";
@@ -58145,7 +58149,7 @@ function attMayTake(circleId, silent) {
 /* مهلةُ التعديل: للمعلّم وحده، من أوّل حفظٍ للسجلّ — والإدارةُ تعدّل بعدها */
 function attEditOpen(rec, silent) {
   if (!rec) return true;
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r !== "teacher") return true;
   /* صلاحيةُ البطاقة «تعديل التحضير بعد اعتماد الحلقة» (attEdit) — كانت
      تُعرض في بطاقة المعلّم ولا يقرؤها شيء، فيعدّل من أطفأتها الإدارة (٤٣٢).
@@ -59192,6 +59196,13 @@ window.validateReciterAudioSources = async function (opts) {
   return out;
 };
 
+/* (٧٥٣) اليومُ بتوقيت الجهاز من تاريخٍ أو طابعٍ زمنيّ — toISOString يُرجع يومَ غرينتش، فتاريخٌ محلّيٌّ
+   عند منتصف الليل (أوّلُ الشهر مثلاً) يصير أمسَه في السعودية، وما بين ١٢ و٣ فجراً يُعدّ من اليوم السابق */
+function isoLocal(d) {
+  const x = d instanceof Date ? d : new Date(d);
+  if (isNaN(x.getTime())) return "";
+  return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+}
 function todayISO() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -59465,13 +59476,13 @@ function stuCircleSwap(st, oldCid, newCid) {
 /* ما بقي بعد نقلٍ قديم: خطةٌ أو واجبٌ معلّق مسجدُه غيرُ مسجد صاحبه */
 function movedStrays() {
   const byId = {};
-  (Array.isArray(DB.students) ? DB.students : []).forEach(st => { if (st && st.mosqueId) byId[String(st.id)] = st; });
+  dbArr("students").forEach(st => { if (st && st.mosqueId) byId[String(st.id)] = st; });
   const out = [];
-  (Array.isArray(DB.plans) ? DB.plans : []).forEach(p => {
+  dbArr("plans").forEach(p => {
     const st = p && p.superseded !== true && byId[String(p.studentId)];
     if (st && p.mosqueId && String(p.mosqueId) !== String(st.mosqueId)) out.push(st);
   });
-  (Array.isArray(DB.assignments) ? DB.assignments : []).forEach(a => {
+  dbArr("assignments").forEach(a => {
     const st = a && a.status !== "done" && a.deleted !== true && byId[String(a.studentId)];
     if (st && a.mosqueId && String(a.mosqueId) !== String(st.mosqueId)) out.push(st);
   });
@@ -59495,10 +59506,10 @@ function stuMoveFollow(st) {
   const _wtT = _wt ? trmById(_wt) : null;
   const _inWork = r => !_wt || recInTerm(r, _wt) ||
     (!termIsFresh(_wtT) && !(r.termId || (Array.isArray(r.termIds) && r.termIds.length)));
-  (Array.isArray(DB.plans) ? DB.plans : []).forEach(p => {
+  dbArr("plans").forEach(p => {
     if (p && p.superseded !== true && String(p.studentId) === String(st.id) && _inWork(p) && diff(p)) put("plans", p);
   });
-  (Array.isArray(DB.assignments) ? DB.assignments : []).forEach(a => {
+  dbArr("assignments").forEach(a => {
     if (a && String(a.studentId) === String(st.id) && a.status !== "done" && a.deleted !== true && _inWork(a) && diff(a)) put("assignments", a);
   });
 }
@@ -59528,7 +59539,7 @@ window.circleMembers = circleMembers;
 function circleStudents(circleId) {
   const cid = String(circleId || "");
   if (!cid) return [];
-  const c = (Array.isArray(DB.circles) ? DB.circles : []).find(x => x && String(x.id) === cid);
+  const c = dbArr("circles").find(x => x && String(x.id) === cid);
   if (c) return circleMembers(c);
   return (cur("students") || []).filter(x => x && x.status !== "متوقف" && studentCircleIds(x).indexOf(cid) > -1);
 }
@@ -61050,7 +61061,7 @@ document.addEventListener("click", (e) => {
       if (esCircleRec && s.mosqueId && esCircleRec.mosqueId != null && esCircleRec.mosqueId !== "" &&
           String(esCircleRec.mosqueId) !== String(s.mosqueId)) {
         const _n = String(val("#es_circle", s.circle) || "").trim();
-        const _inMq = (Array.isArray(DB.circles) ? DB.circles : []).find(c => c &&
+        const _inMq = dbArr("circles").find(c => c &&
           String(c.name || "").trim() === _n && String(c.mosqueId || "") === String(s.mosqueId));
         if (!_inMq) {
           recRestore(s, _esSnap);
@@ -61271,7 +61282,7 @@ document.addEventListener("click", (e) => {
         if (ok === false) { DB.teachers = _was; mount(); return; }
         /* (D5) حسابُ المعلّم يُعلَّم بأنّ سجلَّه حُذف عمداً، فلا تُعيد المزامنةُ (syncAllTeachers)
            إنشاءَه بمعرّفٍ جديد عند كلّ تحميل — كان المعلّمُ المحذوف يعود */
-        if (_tr) (Array.isArray(DB.users) ? DB.users : []).forEach(u => {
+        if (_tr) dbArr("users").forEach(u => {
           if (!u || u.role !== "teacher") return;
           const same = (_tr.uid && String(u.uid || u.id) === String(_tr.uid)) ||
             (u.teacherId != null && u.teacherId !== "" && String(u.teacherId) === String(_tr.id)) ||
@@ -61382,10 +61393,10 @@ document.addEventListener("click", (e) => {
     case "wipe-confirm": {
       if (!isTopAdmin()) { closeModal(); break; }
       if (String(val("#wipe_phrase", "") || "").trim() !== WIPE_PHRASE) { showToast("اكتب العبارة كما هي للمتابعة", "warn"); break; }
-      const me = String(((STATE && STATE.user) || {}).uid || "");
+      const me = String(meUser().uid || "");
       const nRec = COLLECTIONS.filter(c => WIPE_SKIP.indexOf(c) === -1)
         .reduce((n, c) => n + (Array.isArray(DB[c]) ? DB[c].length : 0), 0);
-      const nUsr = (Array.isArray(DB.users) ? DB.users : []).filter(u => String(u.id) !== me && ["admin", "owner"].indexOf(String(u.role || "")) === -1).length;
+      const nUsr = dbArr("users").filter(u => String(u.id) !== me && ["admin", "owner"].indexOf(String(u.role || "")) === -1).length;
       closeModal();
       openModal("تأكيد أخير", "الخطوة ٢ من ٢",
         noteCard("سيُحذف نحو <strong>" + toArabicDigits(nRec) + "</strong> سجلاً و<strong>" + toArabicDigits(nUsr) +
@@ -61518,7 +61529,7 @@ document.addEventListener("click", (e) => {
       const sCircleRec = (function () {
         const n = String(sCircle || "").trim();
         if (!n || n === "—") return null;
-        const all = (Array.isArray(DB.circles) ? DB.circles : []).filter(c => c && String(c.name || "").trim() === n);
+        const all = dbArr("circles").filter(c => c && String(c.name || "").trim() === n);
         return (sFac.mosqueId && all.find(c => String(c.mosqueId || "") === String(sFac.mosqueId)))
             || (!sFac.mosqueId && sFac.complexId && all.find(c => String(c.complexId || "") === String(sFac.complexId)))
             || (!sFac.mosqueId && !sFac.complexId ? all[0] : null) || null;
@@ -62087,7 +62098,7 @@ window.__LIVE = LIVE;
 let LIVE_ME = null;
 function liveMe() {
   const db = FDB();
-  const uid = String(((STATE && STATE.user) || {}).uid || "");
+  const uid = String(meUser().uid || "");
   if (!db || !uid || (LIVE_ME && LIVE_ME.uid === uid)) return;
   if (LIVE_ME && LIVE_ME.off) { try { LIVE_ME.off(); } catch (e) {} }
   const ref = db.collection("users").doc(uid);
@@ -62130,7 +62141,7 @@ async function loadAllData(source) {
   /* مجموعات إدارية بحتة: قواعد Firestore تمنع سردها لغير الإدارة، فمحاولة
      تحميلها تفشل بالضرورة وتملأ الكونسول بأخطاء صلاحيات لا حيلة فيها.
      تُستثنى لغير الإداريين بدل أن تُطلب ثم تُرفض. */
-  const _r = ((STATE && STATE.user) || {}).role || "";
+  const _r = meUser().role || "";
   const _adminOnly = ["users", "userRequests", "dutyTypes", "certTemplates",
                       "examSupervisors", "examCommittees", "examRouting", "rewardRules",
                       /* (٧١١) لقطاتُ الفترات للإدارة ومديري المنشآت — تُقرأ عند مراجعة فترةٍ سابقة */
@@ -62160,8 +62171,8 @@ async function loadAllData(source) {
      والقواعدُ تُتيح له قراءةَ مستندِه وحدَه: يُجلب مباشرةً فيُعرف ملفُّه
      ويُقرأ ما فيه من ربطٍ بطالبٍ أو معلّم. */
   if (_r && _r !== "admin" && !isMgrRole(_r)) {
-    const _me = String(((STATE && STATE.user) || {}).uid ||
-                       ((STATE && STATE.user) || {}).id || "");
+    const _me = String(meUser().uid ||
+                       meUser().id || "");
     /* قراءةٌ واحدةٌ بدل اثنتين (٤٢٥): بوّابةُ الدخول قرأت هذا المستندَ
        نفسَه للتوّ، فكان يُقرأ مرّةً ثانيةً هنا (وثالثةً مع جولة الخادم).
        يُؤخذ ما قرأته البوّابةُ إن لم يمضِ عليه دقيقة، وإلّا قُرئ كما كان. */
@@ -62205,7 +62216,7 @@ async function loadAllData(source) {
      ===================================================================== */
   /* (٧٥٣) مديرُ المنشأة يقرأ رسائلَه هو وحدَها (readMine) — السردُ الكامل لمدير النظام */
   const _mgrRead = !_r || _r === "admin" || _r === "owner";
-  const _myMail = String(((STATE && STATE.user) || {}).email || "").toLowerCase();
+  const _myMail = String(meUser().email || "").toLowerCase();
   const readMine = c => {
     if (!_myMail) return Promise.resolve({ c, snap: { forEach() {} } });
     const qs = ["toEmail", "fromEmail"].map(f => db.collection(c).where(f, "==", _myMail).get(opts));
@@ -62224,8 +62235,8 @@ async function loadAllData(source) {
      لكلّ ابنٍ استعلامُه (where studentId ==) ويُدمج في شكل اللقطة نفسِه.
      ===================================================================== */
   const _kid = _r === "student" || _r === "parent";
-  const _kidIds = _kid ? [...new Set([((STATE && STATE.user) || {}).studentId]
-      .concat(((STATE && STATE.user) || {}).studentIds || [])
+  const _kidIds = _kid ? [...new Set([meUser().studentId]
+      .concat(meUser().studentIds || [])
       .filter(x => x != null && x !== "").map(String))] : [];
   const KID_COLLS = ["assignments", "attendance", "recitations", "mushafMarks", "plans",
                      "pointsLog", "exams", "storeOrders", "delays"];
@@ -62376,7 +62387,7 @@ async function loadAllData(source) {
      لا يُسجَّل إن فشلت المجموعاتُ كلُّها (انقطاع الشبكة). */
   if (source === "server" && results.some(r => r.snap)) {
     try {
-      const _u = String(((STATE && STATE.user) || {}).uid || "");
+      const _u = String(meUser().uid || "");
       if (_u) localStorage.setItem("zat.srvAt." + _u, String(Date.now()));
       /* وعددُ المجموعات غير الفارغة في ذلك التنزيل (٤٣٨): يُقارَن به المخزنُ
          المحلّيّ، فلا يُكتفى بمخزنٍ ناقص (فيه ما كُتب محلّياً وحده) */
@@ -62431,7 +62442,7 @@ async function loadDataFast(onData) {
        تنزيلٍ من الخادم. والناقصُ كان يُرسم ثمّ يُستبدل بعد ثوانٍ — فتظهر الشاشةُ وتختفي */
     let _complete = false;
     try {
-      const _u = String(((STATE && STATE.user) || {}).uid || "");
+      const _u = String(meUser().uid || "");
       const _n = _u ? Number(localStorage.getItem("zat.srvN." + _u) || 0) : 0;
       const _has = COLLECTIONS.filter(c => Array.isArray(DB[c]) && DB[c].length).length;
       _complete = _n > 0 && _has >= _n;
@@ -62452,7 +62463,7 @@ async function loadDataFast(onData) {
      في المخزن أصلاً، وزرُّ «تحديث» يتجاوز هذا ويقرأ من الخادم دائماً. */
   let fresh = false;
   try {
-    const _u = String(((STATE && STATE.user) || {}).uid || "");
+    const _u = String(meUser().uid || "");
     const _t = _u ? Number(localStorage.getItem("zat.srvAt." + _u) || 0) : 0;
     const _age = Date.now() - _t;
     /* المخزنُ الناقص ليس طازجاً (٤٣٨): صفحةٌ بلا مخزنٍ دائم يكون فيها ما
@@ -62480,7 +62491,7 @@ async function loadDataFast(onData) {
      للموقع ولأيّ دور. والعرضُ صحيحٌ بالتطبيق في الذاكرة، والكتابةُ تلحق
      أوّلَ مرّةٍ يحفظ فيها مخوَّلٌ تلك الخطة. */
   try {
-    const stuck = (Array.isArray(DB.plans) ? DB.plans : []).filter(x => x && x.pending);
+    const stuck = dbArr("plans").filter(x => x && x.pending);
     stuck.forEach(x => {
       const d = x.pending;
       ["current","hFromS","hFromA","hToS","hToA","hFaces","start","rFromS","rFromA",
@@ -62498,7 +62509,7 @@ async function loadDataFast(onData) {
      السجلّ أوّلَ مرّةٍ يحفظه فيها مخوَّلٌ بنفسه. */
   try {
     let fixed = 0;
-    (Array.isArray(DB.assignments) ? DB.assignments : []).forEach(x => {
+    dbArr("assignments").forEach(x => {
       if (!x || !x.kindName) return;
       const clean = String(x.kindName).replace(/\s*\(فارق\)\s*$/, "");
       if (clean !== x.kindName) { x.kindName = clean; fixed++; }
@@ -62509,7 +62520,7 @@ async function loadDataFast(onData) {
   /* استدراك الحسابات القديمة: معلّمون في users بلا سجل في teachers.
      للإداريين وحدهم لأنهم من يملك صلاحية الكتابة. */
   try {
-    const role = ((STATE && STATE.user) || {}).role;
+    const role = meUser().role;
     /* ومن يُقرأ له مسجدُه وحدَه لا يُزامِن (٤٤٧): لا يرى معلّمي المساجد الأخرى
        ولا طلابَها، فكانت المزامنةُ تحسب حساباتِهم «بلا سجلّ» فتُنشئ لهم سجلّاتٍ
        مكرّرة. تجري من جلسةٍ تقرأ المنشآتِ كلَّها: المدير والمالك ومدير المجمّع. */
@@ -62535,7 +62546,7 @@ async function loadDataFast(onData) {
      النظام مساجد — وهو ما وقع. والكتابةُ لا تقع إلّا إن اختلف الفهرسُ
      عمّا في النظام، فلا كتابةَ مع كلّ فتحةٍ للموقع. */
   try {
-    const role2 = ((STATE && STATE.user) || {}).role;
+    const role2 = meUser().role;
     if ((role2 === "admin" || isMgrRole(role2)) &&
         typeof pubMosqueIndexBuild === "function" &&
         (Array.isArray(DB.mosques) ? DB.mosques.length : 0) > 0) {
@@ -62597,7 +62608,7 @@ async function wipeAllExceptAdmin(onStep) {
   if (!isTopAdmin()) throw new Error("wipeAllExceptAdmin: لمدير النظام وحدَه");
   const db = FDB();
   if (!db) throw new Error("لا اتصال بقاعدة البيانات");
-  const me = String(((STATE && STATE.user) || {}).uid || "");
+  const me = String(meUser().uid || "");
   if (!me) throw new Error("تعذّر تحديد حساب المدير الداخل");
   const step = s => { try { if (onStep) onStep(s); } catch (e) {} };
   const res = { deleted: {}, fromMemory: [], failed: [], usersDeleted: 0, usersKept: [], authDeleted: 0, authSkipped: 0, authNote: "" };
@@ -62619,7 +62630,7 @@ async function wipeAllExceptAdmin(onStep) {
   };
 
   /* ١) أرقامُ الهويّات قبل أن يُحذف الطلاب: idIndex لا يُسرد، فمفاتيحُه تُحسب من الهويّات */
-  const idNos = (Array.isArray(DB.students) ? DB.students : []).map(s => s && idIdxNorm(s.idNo)).filter(Boolean);
+  const idNos = dbArr("students").map(s => s && idIdxNorm(s.idNo)).filter(Boolean);
 
   /* ٢) المجموعات */
   const colls = COLLECTIONS.filter(c => WIPE_SKIP.indexOf(c) === -1);
@@ -62645,7 +62656,7 @@ async function wipeAllExceptAdmin(onStep) {
   step("حذف الحسابات");
   let users = [];
   try { const s = await db.collection("users").get({ source: "server" }); users = s.docs.map(d => Object.assign({ id: d.id }, d.data())); }
-  catch (e) { res.fromMemory.push("users"); users = (Array.isArray(DB.users) ? DB.users : []).slice(); }
+  catch (e) { res.fromMemory.push("users"); users = dbArr("users").slice(); }
   const keep = u => String(u.id) === me || ["admin", "owner"].indexOf(String(u.role || "")) > -1;
   users.filter(keep).forEach(u => res.usersKept.push((u.name || u.email || u.id) + " (" + (u.role || "") + ")"));
   const gone = users.filter(u => !keep(u)).map(u => String(u.id)).filter(id => id && id !== me);
@@ -62663,7 +62674,7 @@ async function wipeAllExceptAdmin(onStep) {
 
   /* ٦) الذاكرةُ والمخزنُ المحلّيّ: لا يُرسم بعد الآن ما حُذف */
   colls.forEach(c => { DB[c] = []; });
-  DB.users = (Array.isArray(DB.users) ? DB.users : []).filter(keep);
+  DB.users = dbArr("users").filter(keep);
   PLAN_EXTRA = {};
   try { localStorage.removeItem("zat.srvN." + me); localStorage.removeItem("zat.srvAt." + me); } catch (e) {}
   res.total = Object.values(res.deleted).filter(v => typeof v === "number").reduce((a, b) => a + b, 0) + res.usersDeleted;
@@ -62744,7 +62755,7 @@ window.fixAllScopes = function () {
   }
   /* (٦٠٤) «صُحّح» بعد قبول الخادم — وما رُفض يعود كما كان */
   const items = [];
-  (Array.isArray(DB.users) ? DB.users : []).forEach(u => {
+  dbArr("users").forEach(u => {
     if (!u || !Array.isArray(u.scopeIds) || !u.scopeIds.length) return;
     const mq = u.scopeIds.filter(k => String(k).indexOf("mosque:")  === 0).map(k => String(k).split(":")[1]);
     const cx = u.scopeIds.filter(k => String(k).indexOf("complex:") === 0).map(k => String(k).split(":")[1]);
@@ -62770,7 +62781,7 @@ window.fixMyScope = function () {
   if (role !== "admin" && role !== "owner") return false;
   if (Array.isArray(u.scopeIds) && u.scopeIds.length) return false;   /* حصرٌ مقصود */
 
-  const rec = (Array.isArray(DB.users) ? DB.users : [])
+  const rec = dbArr("users")
     .find(x => String(x.uid || x.id) === String(u.uid || u.id));
   if (!rec) return false;
   if (!rec.mosqueId && !rec.complexId) return false;
@@ -62818,7 +62829,7 @@ function persistFail(where, coll, err, rec) {
 
   /* كتابة في مجموعة إدارية من حساب غير إداري: لا تعني خطأً من المستخدم،
      ولا فائدة من إزعاجه برسالة عن شيء لم يطلبه. */
-  const role = ((STATE && STATE.user) || {}).role || "";
+  const role = meUser().role || "";
   const adminColl = ["users", "userRequests", "dutyTypes", "certTemplates",
                      "examSupervisors", "examCommittees", "examRouting", "rewardRules"];
   if (denied && role && role !== "admin" && !isMgrRole(role)
@@ -63376,7 +63387,7 @@ function guardArchived(coll, obj, silent) {
 
   /* المالك يفتحها عند الضرورة: تصحيحُ خطأٍ في شهادةٍ صدرت قد يلزم، ولا
      يُترك النظام بلا مخرج. وكلّ فتحةٍ تُرصد في سجل العمليات. */
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (isTopAdmin() && DB.__archiveOverride === true) return false;
 
   if (!silent) {
@@ -63424,7 +63435,7 @@ const SCOPE_SELF = ["mosques", "complexes"];
 /* دورُ صاحب الجلسة — كان الكودُ ينادي myRole() وهي معرّفةٌ في auth.js
    و shell.js لا في app.js، فترمي ReferenceError عند أوّل استدعاء. */
 function myRoleNow() {
-  return String(((STATE && STATE.user) || {}).role || "");
+  return String(meUser().role || "");
 }
 
 /* =========================================================================
@@ -63464,7 +63475,7 @@ function scopeStamp(coll, data) {
     if (m0) {
       data.mosqueId = m0;
       if (!data.complexId) {
-        const m = (Array.isArray(DB.mosques) ? DB.mosques : []).find(x => x && String(x.id) === m0);
+        const m = dbArr("mosques").find(x => x && String(x.id) === m0);
         if (m && m.complexId) data.complexId = String(m.complexId);
       }
     }
@@ -63480,7 +63491,7 @@ function scopeStamp(coll, data) {
   if (!data.complexId) {
     if (cx) data.complexId = cx;
     else if (data.mosqueId) {
-      const m = (Array.isArray(DB.mosques) ? DB.mosques : [])
+      const m = dbArr("mosques")
         .find(x => x && String(x.id) === String(data.mosqueId));
       if (m && m.complexId) data.complexId = String(m.complexId);
     }
@@ -63611,7 +63622,7 @@ const TEACHER_FIELDS_ONLY = {
 };
 function teacherLinkKeep(coll, data) {
   if (!data || data.id == null) return 0;
-  if ((((STATE && STATE.user) || {}).role || "") !== "teacher") return 0;
+  if ((meUser().role || "") !== "teacher") return 0;
   const only = TEACHER_FIELDS_ONLY[coll];
   if (only) {
     const srv0 = liveServerDoc(coll, data.id);
@@ -63666,7 +63677,7 @@ const TEACHER_PAST_COLLS = ["attendance", "recitations", "assignments"];
    بعد نهاية المستوى تُرفض — وما كان على الخادم بمداه نفسِه لا يُمسّ.
    ========================================================================= */
 function teacherLevelBlock(coll, obj, quiet) {
-  if (!obj || (((STATE && STATE.user) || {}).role || "") !== "teacher") return false;
+  if (!obj || (meUser().role || "") !== "teacher") return false;
   if (coll !== "assignments" && coll !== "plans") return false;
   if (coll === "assignments" && String(obj.kind || "").indexOf("hifz") !== 0) return false;
   const sid = String(obj.studentId || "");
@@ -63703,7 +63714,7 @@ window.teacherLevelBlock = teacherLevelBlock;
 
 function teacherPastBlock(coll, obj, quiet) {
   if (TEACHER_PAST_COLLS.indexOf(coll) < 0 || !obj) return false;
-  if ((((STATE && STATE.user) || {}).role || "") !== "teacher") return false;
+  if ((meUser().role || "") !== "teacher") return false;
   const d = String(obj.date || "");
   const T = typeof todayISO === "function" ? todayISO() : "";
   if (!d || !T || d >= T) return false;
@@ -63720,7 +63731,7 @@ window.teacherPastBlock = teacherPastBlock;
 /* (٦٨٤) يومٌ مضى في عين المعلّم = عرضٌ فقط: تُخفى أزرارُ التعديل وتُردّ مداخلُه
    قبل أن تُفتح، والمنعُ الأخيرُ باقٍ في persistSet (teacherPastBlock). */
 function teacherPastRO(d) {
-  if ((((STATE && STATE.user) || {}).role || "") !== "teacher") return false;
+  if ((meUser().role || "") !== "teacher") return false;
   const x = String(d || ""), T = typeof todayISO === "function" ? todayISO() : "";
   return !!x && !!T && x < T;
 }
@@ -63801,7 +63812,7 @@ function persistSet(coll, obj) {
 
   /* مشرفو الاختبار من التوجيه (٤٥٧): يُختمون عند إنشائه، ويحفظهم المشرفُ نفسُه كما هم */
   if (coll === "exams" && typeof examinerUidsOf === "function") {
-    const _me = String(((STATE && STATE.user) || {}).uid || "");
+    const _me = String(meUser().uid || "");
     const _was = Array.isArray(obj.examinerUids) ? obj.examinerUids : null;
     if (!(_was && _me && _was.indexOf(_me) > -1 && !isTopAdmin())) {
       const _u = examinerUidsOf(obj);
@@ -64216,7 +64227,7 @@ function scopeDenied() {
   return !!(sc && sc.deny);
 }
 function scopeCircleIds(sc) {
-  const all = Array.isArray(DB.circles) ? DB.circles : [];
+  const all = dbArr("circles");
   return all.filter(c => (sc.mosqueId && String(c.mosqueId) === sc.mosqueId) ||
                          (sc.complexId && String(c.complexId) === sc.complexId))
             .map(c => String(c.id));
@@ -64278,12 +64289,12 @@ function facilityFilter(coll, raw) {
      التوسيعُ بالمجمّع يبقى لمن المجمّعُ نطاقُه أصلاً: مديرُ المجمّع،
      والمالكُ والمديرُ إن أُسنِد إليهما.
      ======================================================================= */
-  const uRole = ((STATE && STATE.user) || {}).role || "";
+  const uRole = meUser().role || "";
   const cxWide = (mqs.length && !isComplexMgr(uRole) && !isTopAdmin()) ? [] : cxs;
 
   /* مساجدُ المجمّعات المُسنَدة تُضاف إلى المساجد المُسنَدة مباشرةً */
   const mqAll = mqs.slice();
-  (Array.isArray(DB.mosques) ? DB.mosques : []).forEach(m => {
+  dbArr("mosques").forEach(m => {
     if (!m) return;
     if (cxWide.indexOf(String(m.complexId || "")) > -1 &&
         mqAll.indexOf(String(m.id)) < 0) mqAll.push(String(m.id));
@@ -64293,7 +64304,7 @@ function facilityFilter(coll, raw) {
                        cxWide.indexOf(String(x.complexId || "")) > -1;
 
   /* حلقاتُ النطاق — تُحسب مرّةً ويُنسب بها ما لا مسجدَ له */
-  const cids = (Array.isArray(DB.circles) ? DB.circles : [])
+  const cids = dbArr("circles")
     .filter(c => c && inScope(c)).map(c => String(c.id));
 
   if (coll === "mosques")   return raw.filter(m => mqAll.length ? mqAll.indexOf(String(m.id)) > -1 : inScope(m));
@@ -64311,8 +64322,8 @@ function facilityFilter(coll, raw) {
      لمدير مجمّعٍ بها. وهي الوحيدة التي يُشدَّد فيها على غياب النطاق،
      لأن الحسابَ بلا نطاقٍ حسابٌ أعلى لا سجلٌّ قديم. */
   if (coll === "users") {
-    const me = String(((STATE && STATE.user) || {}).id ||
-                      ((STATE && STATE.user) || {}).uid || "");
+    const me = String(meUser().id ||
+                      meUser().uid || "");
     return raw.filter(u => {
       if (!u) return false;
       if (me && (String(u.id) === me || String(u.uid || "") === me)) return true;
@@ -64352,7 +64363,7 @@ function facilityFilter(coll, raw) {
         const rq = String(u.requestedMosqueId || "");
         if (rq) {
           if (mqAll.indexOf(rq) > -1) return true;
-          const mq0 = (Array.isArray(DB.mosques) ? DB.mosques : [])
+          const mq0 = dbArr("mosques")
             .find(x => x && String(x.id) === rq);
           if (mq0 && cxWide.indexOf(String(mq0.complexId || "")) > -1) return true;
         }
@@ -64381,7 +64392,7 @@ function facilityFilter(coll, raw) {
      بلا نطاقٍ ولا شريكةٍ تبقى مشتركةً كما كانت.
      ======================================================================= */
   if (coll === "terms") {
-    const all = Array.isArray(DB.terms) ? DB.terms : [];
+    const all = dbArr("terms");
     return raw.filter(t => {
       if (!t) return false;
       let x = t;
@@ -64496,7 +64507,7 @@ function staffIsMainOf(c, t, u) {
   if (tid) {
     if (tid === String(t.id) || (u.uid && tid === String(u.uid))) return true;
     /* مسندةٌ إلى معلّمٍ آخر قائم: ليست له */
-    if ((Array.isArray(DB.teachers) ? DB.teachers : []).some(x => x && String(x.id) === tid)) return false;
+    if (dbArr("teachers").some(x => x && String(x.id) === tid)) return false;
   } else if (String(c.teacher || "") && (String(c.teacher) === String(t.name || "") ||
              (u.name && String(c.teacher) === String(u.name)))) return true;
   /* وسجلُّه يقول إنها حلقتُه */
@@ -64585,7 +64596,7 @@ function staffSelfBar(circleId) {
    ولسجلٍّ لم يملكه حسابٌ آخر فقط. ويُرجع كلَّ سجلّات أعلى درجةٍ طابقت.
    ========================================================================= */
 function teacherRecsOf(u, list) {
-  list = Array.isArray(list) ? list : (Array.isArray(DB.teachers) ? DB.teachers : []);
+  list = Array.isArray(list) ? list : dbArr("teachers");
   if (!u) return [];
   const uid = String(u.uid || ""), un = String(u.username || "").toLowerCase(),
         mails = [u.email, u.loginEmail].map(x => String(x || "").toLowerCase()).filter(Boolean),
@@ -64603,7 +64614,7 @@ function teacherRecsOf(u, list) {
 function teacherRecOf(u, list) { return teacherRecsOf(u, list)[0] || null; }
 
 function myTeacherRecord() {
-  return teacherRecOf((STATE && STATE.user) || {});
+  return teacherRecOf(meUser());
 }
 
 /* حلقات المعلم — بالمعرّف أو بالاسم */
@@ -64627,7 +64638,7 @@ window.syncMyScope = function (force) {
      هي التي تُنشئ النطاق. فالحسابُ بلا نطاقٍ كان لا يرى مستندَه ولا سجلَّ
      معلّمه، فلا يُحسب له نطاقٌ فيبقى بلا نطاق — قفلٌ على نفسه لا يُفكّ إلا
      بالقراءة غيرِ المصفّاة. وهذا الاستثناءُ الوحيدُ من عرف cur. */
-  const rec = (Array.isArray(DB.users) ? DB.users : []).find(x =>
+  const rec = dbArr("users").find(x =>
     String(x.uid || x.id) === String(u.uid));
   if (!rec) return Promise.resolve(false);
 
@@ -64637,10 +64648,10 @@ window.syncMyScope = function (force) {
   if (rec.role === "teacher") {
     /* بالمعرّف وحدَه: المطابقةُ بالاسم كانت تنسخ منشأةَ معلّمٍ آخرَ
        يشاركه الاسمَ إلى مستند هذا الحساب، ومنه تعود إلى سجلّه. */
-    const t = (Array.isArray(DB.teachers) ? DB.teachers : []).find(x =>
+    const t = dbArr("teachers").find(x =>
       String(x.uid) === String(u.uid));
 
-    const ids = (Array.isArray(DB.circles) ? DB.circles : []).filter(c => {
+    const ids = dbArr("circles").filter(c => {
       if (!c) return false;
       if (t && String(c.teacherId) === String(t.id)) return true;
       if (u.uid && String(c.teacherId) === String(u.uid)) return true;
@@ -64689,8 +64700,8 @@ window.syncMyScope = function (force) {
    ========================================================================= */
 window.scopeReport = function () {
   const u = (STATE && STATE.user) || {};
-  const mos = (Array.isArray(DB.mosques) ? DB.mosques : []);
-  const cxs = (Array.isArray(DB.complexes) ? DB.complexes : []);
+  const mos = dbArr("mosques");
+  const cxs = dbArr("complexes");
   const nameOf = id => (cxs.find(c => String(c.id) === String(id)) || {}).name || "—";
   const out = {
     الحساب: { المعرّف: u.uid || u.id || "", الاسم: u.name || "", الدور: u.role || "",
@@ -64762,7 +64773,7 @@ window.syncTeacherScope = function (teacherId) {
   }
   let cxWant = t.complexId ? String(t.complexId) : "";
   if (!cxWant && !rec.complexId && mqWant) {
-    const m = (Array.isArray(DB.mosques) ? DB.mosques : []).find(x => String(x.id) === mqWant);
+    const m = dbArr("mosques").find(x => String(x.id) === mqWant);
     if (m && m.complexId) cxWant = String(m.complexId);
   }
   const mqChg = !!mqWant && String(rec.mosqueId || "") !== mqWant;
@@ -64796,7 +64807,7 @@ function myCircles() {
   const rec = myTeacherRecord();
   if (rec && rec.circle) names.add(String(rec.circle));
 
-  (Array.isArray(DB.circles) ? DB.circles : []).forEach(c => {
+  dbArr("circles").forEach(c => {
     /* (D7) الاسمُ للحلقة القديمة التي لا معرّفَ معلّمٍ فيها وحدَها: كانت حلقتان باسم
        «حلقة أ» في المسجد تُعدّان حلقتَي المعلّم، فيرى طلابَ الحلقة الأخرى */
     const noTid = c.teacherId == null || c.teacherId === "";
@@ -64818,7 +64829,7 @@ function myCircles() {
   });
   /* أسماءُ حلقاتي — لمطابقة السجلّات القديمة التي لا circleId فيها وحدَها */
   const own = new Set();
-  (Array.isArray(DB.circles) ? DB.circles : []).forEach(c => { if (ids.has(String(c.id)) && c.name) own.add(String(c.name)); });
+  dbArr("circles").forEach(c => { if (ids.has(String(c.id)) && c.name) own.add(String(c.name)); });
   return { ids, names: own };
 }
 
@@ -64875,7 +64886,7 @@ function msgContacts() {
 
   if (role === "student" || role === "parent") {
     /* معلّمو حلقات الطالب */
-    const studs = (Array.isArray(DB.students) ? DB.students : [])
+    const studs = dbArr("students")
       .filter(x => myStudents().ids.has(String(x.id)));
     studs.forEach(st => {
       const t = (DB.teachers || []).find(x =>
@@ -65239,7 +65250,7 @@ function myMessages() {
     if (t) tid = String(t.id);
   } catch (e) {}
 
-  return (Array.isArray(DB.site_messages) ? DB.site_messages : [])
+  return dbArr("site_messages")
     .filter(m => {
       if (!m) return false;
 
@@ -65405,7 +65416,7 @@ function myStudents() {
   const mail = String(u.email || "").toLowerCase();
   const uname = nameKey(u.name);
 
-  (Array.isArray(DB.students) ? DB.students : []).forEach(s => {
+  dbArr("students").forEach(s => {
     const mine =
          ids.has(String(s.id))
       || (u.uid  && String(s.uid || "") === String(u.uid))
@@ -65422,7 +65433,7 @@ function myStudents() {
 function personScope() {
   const u = (STATE && STATE.user) || {};
   const role = u.role;
-  const students = Array.isArray(DB.students) ? DB.students : [];
+  const students = dbArr("students");
 
   if (role === "teacher") {
     const circles = myCircles();
@@ -65490,7 +65501,7 @@ function personFilter(coll, rows) {
     const mineByTeacher = x => !!myTid && x && x.kind === "teacherRating" &&
       String(x.teacherId || "") === myTid;
     /* واختبارٌ وُجِّه إليّ مشرفاً ولو من حلقةٍ غيرِ حلقاتي (٤٥٧) */
-    const _uid = String(ps.uid || ((STATE && STATE.user) || {}).uid || "");
+    const _uid = String(ps.uid || meUser().uid || "");
     const mineAsExaminer = x => coll === "exams" && !!_uid && x && Array.isArray(x.examinerUids) &&
       x.examinerUids.indexOf(_uid) > -1;
     return rows.filter(x => mineByStudent(x) || mineByCircle(x) || mineByTeacher(x) || mineAsExaminer(x));
@@ -65501,10 +65512,10 @@ function personFilter(coll, rows) {
     if (ps.role === "teacher") return rows.filter(t => rec && String(t.id) === String(rec.id));
     /* ولي الأمر يرى معلمي أبنائه فقط */
     const teacherNames = new Set();
-    (Array.isArray(DB.students) ? DB.students : []).forEach(s => {
+    dbArr("students").forEach(s => {
       if (S.ids.has(String(s.id)) && s.teacher) teacherNames.add(String(s.teacher));
     });
-    (Array.isArray(DB.circles) ? DB.circles : []).forEach(c => {
+    dbArr("circles").forEach(c => {
       if (C.ids.has(String(c.id)) && c.teacher) teacherNames.add(String(c.teacher));
     });
     return rows.filter(t => teacherNames.has(String(t.name || "")));
@@ -65663,7 +65674,7 @@ function pushNotif(rec) {
 
 /* اليوم بصيغة السجلات */
 function notifToday() {
-  try { return attDate(); } catch (e) { return new Date().toISOString().slice(0, 10); }
+  try { return attDate(); } catch (e) { return todayISO(); }
 }
 
 /* معرّفات الإدارة — التنبيهات الموجَّهة إليهم تُكتب بدورٍ لا بمعرّف،
@@ -65882,7 +65893,7 @@ function scanNotifications() {
     });
 
     /* ---------- ٤) ثلاث مرات تأخير في أسبوع → المشرف ---------- */
-    const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+    const weekAgo = isoLocal(new Date(Date.now() - 7 * 86400000));
     const lateBy = {};
     (DB.attendance || []).forEach(a => {
       if (!a || a.staffId || a.status !== "متأخر") return;
@@ -66250,36 +66261,6 @@ if (typeof window !== "undefined") {
   window.syncTeacherRecord = syncTeacherRecord;
   window.syncStudentRecord = syncStudentRecord;
 
-  /* تشخيص ربط الواجب بالطالب — يُنادى من الكونسول: فحصWaجب() */
-  window.فحص = function () {
-    const studs = Array.isArray(DB.students) ? DB.students : [];
-    const plans = Array.isArray(DB.plans) ? DB.plans : [];
-    console.log("=== الطلاب ===");
-    console.table(studs.map(s2 => ({ المعرّف: String(s2.id), الاسم: s2.name, الحلقة: s2.circle })));
-    console.log("=== الخطط ===");
-    console.table(plans.map(p2 => ({ studentId: String(p2.studentId || "—"), الاسم: p2.student, الواجب: p2.current || "—" })));
-    console.log("=== الربط ===");
-    console.table(studs.map(s2 => {
-      const p2 = planOfStudent(s2);
-      return { الطالب: s2.name, "له خطة": p2 ? "نعم" : "لا", الواجب: p2 ? (p2.current || "بلا موضع") : "—" };
-    }));
-    return "تم";
-  };
-
-  /* ربط إجباري: يكتب معرّف الطالب في خطته حسب الاسم — للحالات العالقة */
-  window.اصلحالربط = function () {
-    const studs = Array.isArray(DB.students) ? DB.students : [];
-    const plans = Array.isArray(DB.plans) ? DB.plans : [];
-    const norm = v => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
-    let n = 0;
-    plans.forEach(p2 => {
-      if (p2.studentId) return;
-      const st = studs.find(x => norm(x.name) === norm(p2.student));
-      if (st) { p2.studentId = String(st.id); persistSet("plans", p2); n++; }
-    });
-    mount();
-    return "رُبطت " + n + " خطة";
-  };
   window.syncAllTeachers   = syncAllTeachers;
   window.mount            = mount;
   window.go               = go;
@@ -66510,7 +66491,7 @@ function spUrlStudentId() {
 function spFindStudent(key) {
   const k = String(key || "").trim();
   if (!k) return null;
-  const list = Array.isArray(DB.students) ? DB.students : [];
+  const list = dbArr("students");
   return list.find(x => x && String(x.id) === k) ||
          list.find(x => x && String(x.idNo || "") === k) ||
          list.find(x => x && String(x.username || "") === k) || null;
@@ -66522,7 +66503,7 @@ function spFindStudent(key) {
    المستخدم، فبعضُ الحسابات القديمة رُبطت به وحدَه. */
 function spAccountOf(st) {
   if (!st) return null;
-  const users = (Array.isArray(DB.users) ? DB.users : []);
+  const users = dbArr("users");
   const sid = String(st.id);
   const eq = (a, b) => a && b && String(a).trim() === String(b).trim();
   const eqi = (a, b) => a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -66618,7 +66599,7 @@ window.spPlaceGo = function (id) {
 window.spLocate = function (id) {
   const st = spFindStudent(id);
   if (!st) { showToast("تعذّر العثور على الطالب", "warn"); return; }
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r === "student" || r === "parent") {
     /* الطالبُ ووليُّ أمره يريان لوحتَهما — ولوليّ الأمر يُختار الابن المقصود */
     if (r === "parent" && typeof window.pickKid === "function") {
@@ -66640,7 +66621,7 @@ function spOpenFromUrl() {
   SP_URL_DONE = true;
   const st = spFindStudent(key);
   if (!st) { showToast("الرابط لا يطابق أي طالب", "warn"); return true; }
-  const r = ((STATE && STATE.user) || {}).role || "";
+  const r = meUser().role || "";
   if (r === "student" || r === "parent") { window.spLocate(st.id); return true; }
   /* الرابطُ يفتح بطاقةَ الطالب ثمّ لوحةَ موقعه وحسابه فوقها: إغلاقُ
      اللوحة يترك فاتحَ الرابط على الطالب المقصود لا على صفحةٍ أخرى. */
