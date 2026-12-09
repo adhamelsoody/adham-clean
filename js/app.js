@@ -62203,7 +62203,8 @@ async function loadAllData(source) {
      ثغرةً يقرأ بها الطالبُ رسائلَ غيره. فيُقرأ ما أُرسل إليه وما أرسله هو،
      باستعلامين تمرّهما القاعدة، ويُدمجان في شكل اللقطة نفسِه.
      ===================================================================== */
-  const _mgrRead = !_r || _r === "admin" || _r === "owner" || isMgrRole(_r);
+  /* (٧٥٣) مديرُ المنشأة يقرأ رسائلَه هو وحدَها (readMine) — السردُ الكامل لمدير النظام */
+  const _mgrRead = !_r || _r === "admin" || _r === "owner";
   const _myMail = String(((STATE && STATE.user) || {}).email || "").toLowerCase();
   const readMine = c => {
     if (!_myMail) return Promise.resolve({ c, snap: { forEach() {} } });

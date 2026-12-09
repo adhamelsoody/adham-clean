@@ -1161,7 +1161,8 @@ service cloud.firestore {
                        resource.data.get('toEmail', '') == myMail()
                     || resource.data.get('fromEmail', '') == myMail()
                     || myMail() in string(resource.data.get('threadId', '')).split('[|]')
-                    || isAdmin() || isSupervisor()
+                    /* (٧٥٣) ومديرُ المنشأة رسائلَه هو وحدَها كسائر الحسابات — كان يقرأ رسائلَ النظام كلِّه */
+                    || isAdmin()
                   );
 
       /* الإرسال من الإدارة والمعلمين، ومن الطالب ووليّ الأمر باسمهما هما
@@ -1195,7 +1196,8 @@ service cloud.firestore {
                     && changed().hasOnly(['read']);
 
       /* وما كانت القاعدةُ العامّة تمنحه للإدارة يبقى لها */
-      allow update, delete: if canWrite();
+      /* (٧٥٣) وتعديلُ رسائل غيره وحذفُها لمدير النظام وحده — كان لكلّ مدير منشأة */
+      allow update, delete: if isAdmin();
     }
 
 

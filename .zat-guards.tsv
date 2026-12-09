@@ -389,3 +389,5 @@ functions/index.js	async function assertNotLastAdmin(target) {	(٧٥٣) آخر �
 functions/index.js	هذا الحسابُ ليس طلباً معلَّقاً	(٧٥٣) رفض الطلب لا يحذف حساباً فعالاً
 firestore.rules	allow list, delete: if isAdmin();	(٧٥٣) لا كتابة في pwVault — للمحو وحده
 js/app.js	(function pwVaultPurge() {	(٧٥٣) محو كلمات المرور المحفوظة
+firestore.rules	(٧٥٣) ومديرُ المنشأة رسائلَه هو وحدَها	(٧٥٣) مدير المسجد لا يقرأ رسائل غيره
+js/app.js	  const _mgrRead = !_r || _r === "admin" || _r === "owner";	(٧٥٣) مدير المنشأة يحمّل رسائله وحدها
