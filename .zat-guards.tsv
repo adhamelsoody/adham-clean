@@ -211,7 +211,6 @@ js/app.js	(٦٩٢)	وسم إصلاح
 js/app.js	(٦٩٣)	وسم إصلاح
 js/app.js	(٦٩٤)	وسم إصلاح
 js/app.js	(٦٩٥)	وسم إصلاح
-js/app.js	(٦٩٦)	وسم إصلاح
 js/app.js	(٧٠١)	وسم إصلاح
 js/app.js	(٧٠٣)	وسم إصلاح
 js/app.js	(٧٠٤)	وسم إصلاح
@@ -277,7 +276,6 @@ firestore.rules	(٦٣٤)	وسم إصلاح
 firestore.rules	(٦٣٨)	وسم إصلاح
 firestore.rules	(٦٧٩)	وسم إصلاح
 firestore.rules	(٦٩٦)	وسم إصلاح
-firestore.rules	(٧٠١)	وسم إصلاح
 firestore.rules	(٧٠٣)	وسم إصلاح
 firestore.rules	(٧٠٩)	وسم إصلاح
 firestore.rules	(٧١١)	وسم إصلاح
@@ -296,8 +294,6 @@ css/styles.css	(٦٦٩)	وسم إصلاح
 css/styles.css	(٦٨٥)	وسم إصلاح
 css/styles.css	(٦٨٧)	وسم إصلاح
 css/styles.css	(٦٩٢)	وسم إصلاح
-css/styles.css	(٦٩٦)	وسم إصلاح
-css/styles.css	(٧٠١)	وسم إصلاح
 css/styles.css	(٧٠٣)	وسم إصلاح
 css/styles.css	(٧٠٧)	وسم إصلاح
 css/styles.css	(٧١٦)	وسم إصلاح
@@ -312,7 +308,6 @@ login.html	(٤٥٣)	وسم إصلاح
 login.html	(٦٩٨)	وسم إصلاح
 login.html	(٦٩٩)	وسم إصلاح
 login.html	(٧٢١)	وسم إصلاح
-signup.html	(٦٩٦)	وسم إصلاح
 signup.html	(٧٢٢)	وسم إصلاح
 js/app.js	function attPctCounts(present, late, absent) {	نسبة الحضور الموحّدة (٧٢٤)
 js/app.js	function objUndo(o) {	الحفظ بعد قبول الخادم (٧٢٥)
