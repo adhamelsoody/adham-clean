@@ -1283,6 +1283,22 @@ function takePendingFacility() {
   return null;
 }
 
+/* صفُّ الحضور وبطاقةُ العدد في لوحات التحكّم — قالبٌ واحدٌ لكلّ اللوحات (٧٥٣).
+   كانا منسوخَين حرفياً في أربع لوحات (المنشأة · نظرة الطلاب · المعلّم · الطالب). */
+function attRowHtml(r) {
+  return `<div class="att-row ${r.cls}${r.head ? " att-row-head" : ""}">
+      <div class="ar-right"><span class="ar-ico">${ic(r.ico, r.head ? 22 : 20)}</span><span class="ar-label">${r.label}</span><span class="ar-count">(${r.num})</span></div>
+      <span class="ar-pct">${r.pct}%</span>
+    </div>`;
+}
+/* title اختياريّ ويُهرَّب هنا */
+function factCardHtml(f, title) {
+  return `<button type="button" class="facility-card ${f.tint}" data-action="nav" data-page="${f.page}"${title ? ` title="${esc(title)}"` : ""}>
+      <div class="fc-num">${f.num}</div>
+      <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
+    </button>`;
+}
+
 function facilityDetail(coll, id) {
   const list = coll === "mosques" ? DB.mosques : DB.complexes;
   const item = list.find(x => String(x.id) === String(id));
@@ -1322,10 +1338,7 @@ function facilityDetail(coll, id) {
     { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
     { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
     { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(r => `<div class="att-row ${r.cls}${r.head ? " att-row-head" : ""}">
-      <div class="ar-right"><span class="ar-ico">${ic(r.ico, r.head ? 22 : 20)}</span><span class="ar-label">${r.label}</span><span class="ar-count">(${r.num})</span></div>
-      <span class="ar-pct">${r.pct}%</span>
-    </div>`).join("");
+  ].map(attRowHtml).join("");
 
   /* البطاقاتُ أزرارٌ تنقل إلى صفحتها: كانت div بـ cursor:default فيضغطها
      الناظرُ ولا يحدث شيء. وسياقُ المنشأة محفوظٌ في الجلسة فتبقى القائمةُ
@@ -1337,11 +1350,7 @@ function facilityDetail(coll, id) {
     { tint: "t-blue",   icon: "teacher", num: teachers.length, label: "المعلمين", page: "teachers" },
     { tint: "t-green",  icon: "grid",    num: st.circles,  label: "الحلقات", page: "circles" },
     { tint: "t-purple", icon: "users",   num: total,       label: "الطلاب",  page: "students" }
-  ].map(f => `<button type="button" class="facility-card ${f.tint}"
-      data-action="nav" data-page="${f.page}" title="فتح ${esc(f.label)}">
-      <div class="fc-num">${f.num}</div>
-      <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
-    </button>`).join("");
+  ].map(f => factCardHtml(f, "فتح " + f.label)).join("");
 
   /* نسبة تسجيل التحضير اليوم — مؤشر واقعي بدل رقم ثابت */
   const marked = recs.length;
@@ -3079,9 +3088,7 @@ function studentsOverview(list) {
     { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
     { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
     { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(r => `<div class="att-row ${r.cls}${r.head ? " att-row-head" : ""}">
-      <div class="ar-right"><span class="ar-ico">${ic(r.ico, r.head ? 22 : 20)}</span><span class="ar-label">${r.label}</span><span class="ar-count">(${r.num})</span></div>
-      <span class="ar-pct">${r.pct}%</span></div>`).join("");
+  ].map(attRowHtml).join("");
 
   /* البطاقات الأربع المعتادة في النظام: المنشآت والمعلمون والحلقات والطلاب،
      وكلٌّ منها زر ينقل إلى صفحتها. */
@@ -3090,10 +3097,7 @@ function studentsOverview(list) {
     { tint: "t-blue",   icon: "teacher", num: cur("teachers").length, label: "المعلمين", page: "teachers" },
     { tint: "t-green",  icon: "grid",    num: cur("circles").length,  label: "الحلقات",  page: "circles" },
     { tint: "t-purple", icon: "users",   num: total,                  label: "الطلاب",   page: "students" }
-  ].map(f => `<button type="button" class="facility-card ${f.tint}" data-action="nav" data-page="${f.page}">
-      <div class="fc-num">${f.num}</div>
-      <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
-    </button>`).join("");
+  ].map(f => factCardHtml(f)).join("");
 
   /* مؤشر الإنجاز — (٦٤٦) للمدى المختار، لا متوسّطُ تقدّم الخطط من أوّلها (achOfRange) */
   const _ach = achOfRange(list);
@@ -32954,15 +32958,6 @@ function setPanelTerms() {
       <button type="button" class="lv-add tm-arc-btn${ARC.open ? " on" : ""}" onclick="window.arcTog()"
         title="${ARC.open ? "إخفاء الأرشيف" : "عرض الأرشيف: أرشفة الطلاب والمعلّمين وإخراجهم منه"}"
         >${ic("lock", 15)} الأرشيف${(function () { try { const n = arcArchived().length; return n ? " · " + toArabicDigits(n) : ""; } catch (e) { return ""; } })()}</button>
-      ${/* فتحُ الدورات المؤرشفة مؤقّتاً (archiveOverride) كان مبنيّاً بلا زرّ يفتحه.
-           للإدارة العليا وحدها، ومتى وُجدت فترةٌ مؤرشفة (٤٢٨) */ ""}${
-        false && isTopAdmin() && rows.some(r => trmState(r) === "archived")   /* (٧٠٣) أُلغي */
-          ? (DB.__archiveOverride === true
-              ? `<button type="button" class="lv-add" onclick="window.archiveOverride(false)"
-                  title="إعادة الدورات المؤرشفة للقراءة فقط">${ic("lock", 15)} إغلاق الفتح المؤقّت</button>`
-              : `<button type="button" class="lv-add" onclick="window.archiveOverride(true)"
-                  title="تعديل سجلات الدورات المؤرشفة في هذه الجلسة وحدها">${ic("lock", 15)} فتح المؤرشف مؤقّتاً</button>`)
-          : ""}
       <strong class="tm-title">الفترات الدراسية</strong>
     </div>
 
@@ -43642,10 +43637,7 @@ function teacherDashboard() {
     { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
     { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
     { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(r => `<div class="att-row ${r.cls}${r.head ? " att-row-head" : ""}">
-      <div class="ar-right"><span class="ar-ico">${ic(r.ico, r.head ? 22 : 20)}</span><span class="ar-label">${r.label}</span><span class="ar-count">(${r.num})</span></div>
-      <span class="ar-pct">${r.pct}%</span>
-    </div>`).join("");
+  ].map(attRowHtml).join("");
 
   /* ---- بطاقات الأعداد — قابلة للضغط تنقل لصفحتها ---- */
   const cards = [
@@ -43653,11 +43645,7 @@ function teacherDashboard() {
     { tint: "t-purple", icon: "users",  num: total,          label: "طلابي",      page: "today" },
     { tint: "t-amber",  icon: "attend", num: left > 0 ? left : 0, label: "لم يُسجَّل", page: "attendance" },
     { tint: "t-blue",   icon: "clock",  num: cur("delays").length, label: "متأخرات", page: "delays" }
-  ].map(f => `<button type="button" class="facility-card ${f.tint}" data-action="nav" data-page="${f.page}"
-      title="الانتقال إلى ${f.label}">
-      <div class="fc-num">${f.num}</div>
-      <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
-    </button>`).join("");
+  ].map(f => factCardHtml(f, "الانتقال إلى " + f.label)).join("");
 
   /* ---- حلقة الإنجاز — نسبة اكتمال تحضير اليوم ---- */
   const achievement = total ? Math.round(marked / total * 100) : 0;
@@ -50407,9 +50395,7 @@ function studentDashboard() {
     { cls: "att-late",    ico: "eye",   label: attLabel("متأخر"),  num: late,    pct: pct(late) },
     { cls: "att-excused", ico: "eye",   label: attLabel("مستأذن"), num: excused, pct: pct(excused) },
     { cls: "att-absent",  ico: "x",     label: attLabel("غائب"),   num: absent,  pct: pct(absent) }
-  ].map(r => `<div class="att-row ${r.cls}${r.head ? " att-row-head" : ""}">
-      <div class="ar-right"><span class="ar-ico">${ic(r.ico, r.head ? 22 : 20)}</span><span class="ar-label">${r.label}</span><span class="ar-count">(${r.num})</span></div>
-      <span class="ar-pct">${r.pct}%</span></div>`).join("");
+  ].map(attRowHtml).join("");
 
   const cards = [
     { tint: "t-green",  icon: "book",   num: faces,        label: "أوجه محفوظة", page: "results" },
@@ -50417,10 +50403,7 @@ function studentDashboard() {
     { tint: "t-purple", icon: "target", num: prog,         label: "% من الخطة",  page: "progress" },
     { tint: "t-amber",  icon: "star",   num: Number(st.points) || 0, label: "نقاطي", page: "progress",
       off: !stuAppOn("home.points") }
-  ].filter(f => !f.off).map(f => `<button type="button" class="facility-card ${f.tint}" data-action="nav" data-page="${f.page}">
-      <div class="fc-num">${f.num}</div>
-      <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
-    </button>`).join("");
+  ].filter(f => !f.off).map(f => factCardHtml(f)).join("");
 
   const circ = 2 * Math.PI * 52;
   const donut = `<div class="donut-wrap">
@@ -63497,47 +63480,11 @@ window.archiveOverride = function (on) {
   /* (٧٠٣) أُلغي الفتحُ المؤقّت: «الفترات المؤرشفة لا تُمسّ نهائياً» — ولا لمدير النظام */
   DB.__archiveOverride = false;
   if (on) showToast("الفترات المؤرشفة للقراءة فقط — لا تُفتح للتعديل", "warn");
-  return;
-  if (!isTopAdmin()) { showToast("فتح الدورات المؤرشفة للإدارة العليا", "warn"); return; }
-
-  if (on) {
-    openModal("فتح الدورات المؤرشفة", "",
-      noteCard(`ستصير سجلّات الدورات المؤرشفة قابلةً للتعديل في هذه الجلسة وحدها.
-        <br>كلّ تعديلٍ يُرصد في سجل العمليات باسمك.
-        <br><strong>يُغلق تلقائياً عند إعادة تحميل الصفحة.</strong>`),
-      `<button class="btn btn-danger" onclick="window.archiveOverrideDo(true)">فتح مؤقّت</button>
-       <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
-    return;
-  }
-  window.archiveOverrideDo(false);
 };
 
-window.archiveOverrideDo = function (on) {
-  if (on) return;   /* (٧٠٣) */
-  if (!isTopAdmin()) return;
-  DB.__archiveOverride = !!on;
-
-  /* فتح المؤرشف يُرصد: من فتحه ومتى — فالتعديل عليه يُقرأ في سياقه */
-  if (on) {
-    try {
-      const me = (STATE && STATE.user) || {};
-      const rec = {
-        id: "lg" + Date.now() + "-arc",
-        ts: Date.now(), byUid: String(((STATE && STATE.user) || {}).uid || ""), act: "update", coll: "terms", collAr: "الفترات",
-        docId: "", subject: "",
-        by: me.name || me.email || "—", role: logRoleAr(me.role), changes: [],
-        text: "فتح " + (logRoleAr(me.role) || "") + " (" + (me.name || "—") +
-              ") الدوراتِ المؤرشفة للتعديل"
-      };
-      if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
-      DB.auditLog.push(rec);
-      const db = typeof FDB === "function" ? FDB() : null;
-      if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
-    } catch (e) {}
-  }
-  closeModal();
-  showToast(on ? "فُتحت الدورات المؤرشفة لهذه الجلسة" : "أُغلقت الدورات المؤرشفة", on ? "warn" : "success");
-  mount();
+window.archiveOverrideDo = function () {
+  /* (٧٠٣) أُلغي الفتحُ المؤقّت — يبقى الاسمُ لمن يستدعيه ولا يفتح شيئاً */
+  DB.__archiveOverride = false;
 };
 
 /* =========================================================================

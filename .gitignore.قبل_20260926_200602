@@ -1,8 +1,0 @@
-﻿node_modules/
-.firebase/
-*.bak
-*.bak-*
-*.zip
-*.rar
-.DS_Store
-Thumbs.db

@@ -633,7 +633,13 @@ service cloud.firestore {
          فالجلسةُ المتروكةُ مفتوحةً لا تكفي لقراءتها */
       allow get, list: if isAdmin()
                        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 600;
-      allow create, update: if signedIn() && (isAdmin() || isManager() || request.auth.uid == uid)
+      /* (٧٥٣) ومديرُ المنشأة لحسابٍ في دورٍ يملك منحَه وحدَه (أو حسابٍ لم يُكتب ملفُّه بعد):
+         كان يكتب فوق كلمة مرور مدير النظام المحفوظة فيقرأ المديرُ كلمةً غيرَ كلمته */
+      allow create, update: if signedIn()
+                            && (isAdmin() || request.auth.uid == uid
+                                || (isManager()
+                                    && (!exists(/databases/$(database)/documents/users/$(uid))
+                                        || get(/databases/$(database)/documents/users/$(uid)).data.get('role', '') in grantableRoles())))
                             && request.resource.data.keys().hasOnly(['pw', 'ts', 'by'])
                             && request.resource.data.pw is string;
       allow delete: if isAdmin();
@@ -998,7 +1004,8 @@ service cloud.firestore {
 
     match /procLog/{docId} {
       allow read: if canRead() && !hiddenFrom('procLog');
-      allow create: if canWrite() || isTeacher();
+      /* (٧٥٣) والإضافةُ داخلَ النطاق كذلك */
+      allow create: if (canWrite() || isTeacher()) && scopeOk();
       /* (S5) */
       allow update: if canWrite() && scopeOk() && oldScopeOk();
       allow delete: if canWrite() && oldScopeOk();
@@ -1009,8 +1016,10 @@ service cloud.firestore {
       /* وأرخصُ الشروط أوّلاً: ما وُجِّه إليّ بعينه (٤٦٢) */
       allow read: if (toMe() && isActive())
                   || (canRead() && !hiddenFrom('notifications')) || mgrOwn('notifications');
-      allow create: if canWrite() || isTeacher();
-      allow update, delete: if canWrite() || isTeacher();
+      /* (٧٥٣) وداخلَ النطاق: كان كلُّ معلّمٍ ومديرِ منشأةٍ يعدّل تنبيهاتِ المنشآت كلِّها ويحذفها */
+      allow create: if (canWrite() || isTeacher()) && scopeOk();
+      allow update: if (canWrite() || isTeacher()) && scopeOk() && oldScopeOk();
+      allow delete: if (canWrite() || isTeacher()) && oldScopeOk();
       /* المستلِمُ بعينه يعلّم تنبيهَه مقروءاً — حقلَ read وحدَه (٤٤١). كان
          الطالبُ ووليُّ الأمر لا يملكان ذلك، فيعود التنبيهُ غيرَ مقروء */
       allow update: if isActive()
@@ -1023,7 +1032,8 @@ service cloud.firestore {
 
     match /msgOutbox/{docId} {
       allow read: if (canRead() && !hiddenFrom('msgOutbox')) || mgrOwn('msgOutbox');
-      allow create: if teacherMay('msg_send', true);
+      /* (٧٥٣) والإضافةُ داخلَ النطاق كذلك */
+      allow create: if teacherMay('msg_send', true) && scopeOk();
       /* (S5) */
       allow update: if canWrite() && scopeOk() && oldScopeOk();
       allow delete: if canWrite() && oldScopeOk();
@@ -1068,13 +1078,18 @@ service cloud.firestore {
     /* اعتماد جلسة الحلقة */
     match /workflow/{docId} {
       allow read: if canRead();
-      allow create, update, delete: if canWrite() || isTeacher();
+      /* (٧٥٣) وداخلَ النطاق: كان المعلّمُ يعتمد جلساتِ حلقات المنشآت الأخرى أو يحذفها */
+      allow create: if (canWrite() || isTeacher()) && scopeOk();
+      allow update: if (canWrite() || isTeacher()) && scopeOk() && oldScopeOk();
+      allow delete: if (canWrite() || isTeacher()) && oldScopeOk();
     }
 
     match /delays/{docId} {
       allow read: if (canRead() && !hiddenFrom('delays')) || kidOwn('delays') || mqOwn('delays') || cxOwn('delays');
-      allow create, update: if teacherMay('delay_manage', true);
-      allow delete: if teacherMay('delay_manage', true);
+      /* (٧٥٣) وداخلَ النطاق — كسائر ما يكتبه المعلّم */
+      allow create: if teacherMay('delay_manage', true) && scopeOk();
+      allow update: if teacherMay('delay_manage', true) && scopeOk() && oldScopeOk();
+      allow delete: if teacherMay('delay_manage', true) && oldScopeOk();
     }
 
 

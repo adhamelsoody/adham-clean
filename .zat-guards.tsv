@@ -381,3 +381,10 @@ js/app.js	if (Object.prototype.hasOwnProperty.call(obj, k) && persistEq(obj[k], 
 js/app.js	function liveMe() {	(٧٥٢) ملف صاحب الجلسة يتابع
 js/app.js	try { liveMe(); } catch (e) { console.warn("liveMe:", e); }	(٧٥٢) المتابعة تبدأ مع التحميل
 js/app.js	const _perm = denied || ["invalid-argument", "failed-precondition"].indexOf(_code) > -1 ||	(٧٥٢) الرفض الدائم ليس حفظا ولا طابورا
+js/app.js	function attRowHtml(r) {	(٧٥٣) قالبُ صفّ الحضور الواحد للوحات
+js/app.js	function factCardHtml(f, title) {	(٧٥٣) قالبُ بطاقة العدد الواحد للوحات
+firestore.rules	allow delete: if (canWrite() || isTeacher()) && oldScopeOk();	(٧٥٣) التنبيهات واعتماد الجلسات داخل النطاق
+firestore.rules	allow delete: if teacherMay('delay_manage', true) && oldScopeOk();	(٧٥٣) المتأخرات داخل النطاق
+firestore.rules	get(/databases/$(database)/documents/users/$(uid)).data.get('role', '') in grantableRoles())))	(٧٥٣) pwVault لا يكتبه مدير المنشأة فوق حساب الإدارة
+functions/index.js	async function assertNotLastAdmin(target) {	(٧٥٣) آخر مدير أو مالك لا يحذف
+functions/index.js	هذا الحسابُ ليس طلباً معلَّقاً	(٧٥٣) رفض الطلب لا يحذف حساباً فعالاً

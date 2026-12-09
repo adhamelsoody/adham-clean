@@ -78,13 +78,25 @@ async function requireAdminOrScopedManager(req, target) {
   return { uid, profile: p, isAdmin: false };
 }
 
+/** آخرُ مديرٍ فعّال لا يُحذف — وإلّا بقي النظامُ بلا مالك.
+    (٧٥٣) والمالكُ owner مديرٌ كذلك: كان العدُّ بـ admin وحدَه فيُحذف آخرُ مالك. */
+async function assertNotLastAdmin(target) {
+  if (!target || (target.role !== "admin" && target.role !== "owner")) return;
+  const admins = await db.collection("users")
+    .where("role", "in", ["admin", "owner"]).where("active", "==", true).limit(2).get();
+  if (admins.size <= 1) {
+    throw new HttpsError("failed-precondition", "هذا آخر مدير فعّال — عيّن مديراً غيره أولاً.");
+  }
+}
+
 /** سجل تدقيق — يُكتب مع كل عملية حساسة */
-async function audit(actorUid, actorName, action, target, detail) {
+/* (٧٥٣) دورُ المنفّذ الفعليّ: كان يُكتب «admin» دائماً ولو نفّذها مديرُ مسجد */
+async function audit(actorUid, actorName, action, target, detail, actorRole) {
   try {
     const id = "a" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
     await db.doc(`auditLog/${id}`).set({
       id, ts: Date.now(),
-      uid: actorUid, actor: actorName || "—", role: "admin",
+      uid: actorUid, actor: actorName || "—", role: actorRole || "admin",
       action: "update", coll: "users", collAr: "المستخدمون",
       docId: target, label: detail || action,
       changes: [{ k: action, kh: action, from: "—", to: detail || "—" }],
@@ -123,14 +135,7 @@ exports.deleteUserFully = onCall(opts, async (req) => {
   const me = await requireAdminOrScopedManager(req, target);
   if (uid === me.uid) throw new HttpsError("failed-precondition", "لا تحذف حسابك أنت.");
 
-  /* آخر مدير لا يُحذف — وإلا بقي النظام بلا مالك */
-  if (target && (target.role === "admin" || target.role === "owner")) {
-    const admins = await db.collection("users")
-      .where("role", "==", "admin").where("active", "==", true).limit(3).get();
-    if (admins.size <= 1) {
-      throw new HttpsError("failed-precondition", "هذا آخر مدير فعّال — عيّن مديراً غيره أولاً.");
-    }
-  }
+  await assertNotLastAdmin(target);
 
   let authDeleted = false;
   try { await auth.deleteUser(uid); authDeleted = true; }
@@ -138,7 +143,7 @@ exports.deleteUserFully = onCall(opts, async (req) => {
 
   await db.doc(`users/${uid}`).delete().catch(() => {});
   await audit(me.uid, me.profile.name, "حذف حساب",
-              uid, (target && target.name) || uid);
+              uid, (target && target.name) || uid, me.profile.role);
 
   return { ok: true, authDeleted, name: (target && target.name) || "" };
 });
@@ -219,7 +224,7 @@ exports.updateUserLogin = onCall(opts, async (req) => {
     await auth.updateUser(uid, { password });
     /* إبطالُ الجلسات القائمة: من بيده الكلمةُ القديمة يخرج فوراً */
     await auth.revokeRefreshTokens(uid).catch(() => {});
-    await audit(callerUid, caller.name, "تعيين كلمة مرور", uid, target.name || uid);
+    await audit(callerUid, caller.name, "تعيين كلمة مرور", uid, target.name || uid, caller.role);
   }
 
   const patch = {};
@@ -230,7 +235,7 @@ exports.updateUserLogin = onCall(opts, async (req) => {
 
   if (email || username) {
     await audit(callerUid, caller.name, "تعديل بيانات الدخول", uid,
-                (target.name || uid) + " ← " + loginEmail);
+                (target.name || uid) + " ← " + loginEmail, caller.role);
   }
 
   return { ok: true, loginEmail, passwordSet: !!password };
@@ -274,7 +279,7 @@ exports.resetPasswordSMS = onCall(opts, async (req) => {
 
   /* إبطال الجلسات القائمة — من سرق كلمة المرور القديمة يخرج فوراً */
   await auth.revokeRefreshTokens(targetUid).catch(() => {});
-  await audit(targetUid, u.name, "إعادة تعيين كلمة المرور بالجوال", targetUid, u.name || "");
+  await audit(targetUid, u.name, "إعادة تعيين كلمة المرور بالجوال", targetUid, u.name || "", u.role);
 
   return { ok: true, name: u.name || "" };
 });
@@ -306,9 +311,10 @@ exports.listOrphans = onCall(opts, async (req) => {
   const docs = {};
   snap.forEach(d => { docs[d.id] = d.data(); });
 
+  const authIds = new Set(authUsers.map(a => a.uid));   /* (٧٥٣) بحثٌ ثابتُ الكلفة بدل مسحِ القائمة لكلّ ملفّ */
   const noDoc = authUsers.filter(a => !docs[a.uid]);
   const noAuth = Object.keys(docs)
-    .filter(id => !authUsers.some(a => a.uid === id))
+    .filter(id => !authIds.has(id))
     .map(id => ({
       uid: id,
       name: docs[id].name || "",
@@ -346,7 +352,12 @@ exports.approveUser = onCall(opts, async (req) => {
   if (!target) throw new HttpsError("not-found", "الطلب غير موجود.");
 
   if (reject) {
-    try { await auth.deleteUser(uid); } catch (e) {}
+    /* (٧٥٣) الرفضُ لطلبٍ معلَّقٍ وحدَه: كان يحذف أيَّ حسابٍ يُمرَّر معرّفُه — ولو مديراً فعّالاً */
+    if (target.active !== false || target.role === "admin" || target.role === "owner") {
+      throw new HttpsError("failed-precondition", "هذا الحسابُ ليس طلباً معلَّقاً — احذفه من إدارة المستخدمين.");
+    }
+    try { await auth.deleteUser(uid); }
+    catch (e) { if (e.code !== "auth/user-not-found") throw new HttpsError("internal", e.message); }
     await db.doc(`users/${uid}`).delete().catch(() => {});
     await audit(me.uid, me.profile.name, "رفض طلب حساب", uid, target.name || uid);
     return { ok: true, rejected: true };
