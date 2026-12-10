@@ -1,243 +1,243 @@
 # ذات القرآنية — حرّاسُ التعديلات المعتمدة (zat-deploy.ps1 يرفض النشر إن غاب أحدُها)
 # كلُّ سطر: الملف<TAB>النصُّ الحرفيّ الذي يجب أن يبقى فيه<TAB>الوصف. يُضاف إليه مع كلّ تحديث، ولا يُحذف منه
 # سطرٌ إلا بإلغاءٍ مقصودٍ موثَّق في رسالة الالتزام.
-js/app.js	(١١٤)	وسم إصلاح
-js/app.js	(٤٢٥)	وسم إصلاح
-js/app.js	(٤٢٧)	وسم إصلاح
-js/app.js	(٤٢٨)	وسم إصلاح
-js/app.js	(٤٢٩)	وسم إصلاح
-js/app.js	(٤٣٠)	وسم إصلاح
+js/modules/attendance-audio.js	(١١٤)	وسم إصلاح
+js/modules/audit-terms.js	(٤٢٥)	وسم إصلاح
+js/modules/registration-reports.js	(٤٢٧)	وسم إصلاح
+js/modules/audit-terms.js	(٤٢٨)	وسم إصلاح
+js/modules/audit-terms.js	(٤٢٩)	وسم إصلاح
+js/modules/users-reports.js	(٤٣٠)	وسم إصلاح
 js/app.js	(٤٣١)	وسم إصلاح
-js/app.js	(٤٣٢)	وسم إصلاح
-js/app.js	(٤٣٥)	وسم إصلاح
-js/app.js	(٤٣٨)	وسم إصلاح
-js/app.js	(٤٣٩)	وسم إصلاح
-js/app.js	(٤٤٠)	وسم إصلاح
-js/app.js	(٤٤١)	وسم إصلاح
-js/app.js	(٤٤٢)	وسم إصلاح
-js/app.js	(٤٤٣)	وسم إصلاح
-js/app.js	(٤٤٤)	وسم إصلاح
-js/app.js	(٤٤٧)	وسم إصلاح
-js/app.js	(٤٤٩)	وسم إصلاح
-js/app.js	(٤٥١)	وسم إصلاح
-js/app.js	(٤٥٢)	وسم إصلاح
-js/app.js	(٤٥٣)	وسم إصلاح
-js/app.js	(٤٥٤)	وسم إصلاح
+js/modules/admin-students.js	(٤٣٢)	وسم إصلاح
+js/modules/users-reports.js	(٤٣٥)	وسم إصلاح
+js/modules/data-boot.js	(٤٣٨)	وسم إصلاح
+js/modules/users-reports.js	(٤٣٩)	وسم إصلاح
+js/modules/users-reports.js	(٤٤٠)	وسم إصلاح
+js/modules/student-parent.js	(٤٤١)	وسم إصلاح
+js/modules/router.js	(٤٤٢)	وسم إصلاح
+js/modules/users-reports.js	(٤٤٣)	وسم إصلاح
+js/modules/data-boot.js	(٤٤٤)	وسم إصلاح
+js/modules/mushaf.js	(٤٤٧)	وسم إصلاح
+js/modules/users-reports.js	(٤٤٩)	وسم إصلاح
+js/modules/data-boot.js	(٤٥١)	وسم إصلاح
+js/modules/facilities.js	(٤٥٢)	وسم إصلاح
+js/modules/audit-terms.js	(٤٥٣)	وسم إصلاح
+js/modules/facilities.js	(٤٥٤)	وسم إصلاح
 js/app.js	(٤٥٥)	وسم إصلاح
-js/app.js	(٤٥٦)	وسم إصلاح
-js/app.js	(٤٥٧)	وسم إصلاح
-js/app.js	(٤٥٨)	وسم إصلاح
-js/app.js	(٤٥٩)	وسم إصلاح
+js/modules/registration-reports.js	(٤٥٦)	وسم إصلاح
+js/modules/exams.js	(٤٥٧)	وسم إصلاح
+js/modules/data-boot.js	(٤٥٨)	وسم إصلاح
+js/modules/plan-engine.js	(٤٥٩)	وسم إصلاح
 js/app.js	(٤٦٠)	وسم إصلاح
-js/app.js	(٤٦٤)	وسم إصلاح
-js/app.js	(٤٦٥)	وسم إصلاح
-js/app.js	(٤٦٦)	وسم إصلاح
-js/app.js	(٤٦٧)	وسم إصلاح
-js/app.js	(٤٦٨)	وسم إصلاح
-js/app.js	(٤٦٩)	وسم إصلاح
-js/app.js	(٤٧١)	وسم إصلاح
-js/app.js	(٤٧٢)	وسم إصلاح
-js/app.js	(٤٧٣)	وسم إصلاح
-js/app.js	(٤٧٤)	وسم إصلاح
-js/app.js	(٤٧٥)	وسم إصلاح
-js/app.js	(٤٧٦)	وسم إصلاح
-js/app.js	(٤٧٨)	وسم إصلاح
-js/app.js	(٤٧٩)	وسم إصلاح
-js/app.js	(٤٨٠)	وسم إصلاح
-js/app.js	(٤٨١)	وسم إصلاح
-js/app.js	(٤٨٢)	وسم إصلاح
-js/app.js	(٤٨٣)	وسم إصلاح
-js/app.js	(٤٨٤)	وسم إصلاح
-js/app.js	(٤٨٥)	وسم إصلاح
-js/app.js	(٤٨٦)	وسم إصلاح
-js/app.js	(٤٨٧)	وسم إصلاح
-js/app.js	(٤٨٨)	وسم إصلاح
-js/app.js	(٤٨٩)	وسم إصلاح
-js/app.js	(٤٩٠)	وسم إصلاح
-js/app.js	(٥٠٢)	وسم إصلاح
-js/app.js	(٥٠٣)	وسم إصلاح
-js/app.js	(٥٠٥)	وسم إصلاح
-js/app.js	(٥٠٦)	وسم إصلاح
-js/app.js	(٥٠٧)	وسم إصلاح
-js/app.js	(٥٠٨)	وسم إصلاح
-js/app.js	(٥٠٩)	وسم إصلاح
-js/app.js	(٥١٠)	وسم إصلاح
-js/app.js	(٥١١)	وسم إصلاح
-js/app.js	(٥١٢)	وسم إصلاح
-js/app.js	(٥١٣)	وسم إصلاح
-js/app.js	(٥١٤)	وسم إصلاح
-js/app.js	(٥١٥)	وسم إصلاح
-js/app.js	(٥١٦)	وسم إصلاح
-js/app.js	(٥١٧)	وسم إصلاح
-js/app.js	(٥١٩)	وسم إصلاح
-js/app.js	(٥٢٠)	وسم إصلاح
-js/app.js	(٥٢١)	وسم إصلاح
-js/app.js	(٥٢٢)	وسم إصلاح
-js/app.js	(٥٢٣)	وسم إصلاح
-js/app.js	(٥٢٩)	وسم إصلاح
-js/app.js	(٥٣٠)	وسم إصلاح
-js/app.js	(٥٣١)	وسم إصلاح
-js/app.js	(٥٣٢)	وسم إصلاح
-js/app.js	(٥٣٣)	وسم إصلاح
-js/app.js	(٥٣٤)	وسم إصلاح
-js/app.js	(٥٣٥)	وسم إصلاح
-js/app.js	(٥٣٦)	وسم إصلاح
-js/app.js	(٥٣٧)	وسم إصلاح
-js/app.js	(٥٣٨)	وسم إصلاح
-js/app.js	(٥٣٩)	وسم إصلاح
-js/app.js	(٥٤٠)	وسم إصلاح
-js/app.js	(٥٤١)	وسم إصلاح
-js/app.js	(٥٤٢)	وسم إصلاح
-js/app.js	(٥٤٣)	وسم إصلاح
-js/app.js	(٥٤٤)	وسم إصلاح
-js/app.js	(٥٤٥)	وسم إصلاح
-js/app.js	(٥٤٦)	وسم إصلاح
-js/app.js	(٥٤٧)	وسم إصلاح
-js/app.js	(٥٤٨)	وسم إصلاح
-js/app.js	(٥٤٩)	وسم إصلاح
-js/app.js	(٥٥٠)	وسم إصلاح
-js/app.js	(٥٥١)	وسم إصلاح
-js/app.js	(٥٥٢)	وسم إصلاح
-js/app.js	(٥٥٣)	وسم إصلاح
-js/app.js	(٥٥٤)	وسم إصلاح
-js/app.js	(٥٥٥)	وسم إصلاح
-js/app.js	(٥٥٦)	وسم إصلاح
-js/app.js	(٥٥٧)	وسم إصلاح
-js/app.js	(٥٥٨)	وسم إصلاح
-js/app.js	(٥٥٩)	وسم إصلاح
-js/app.js	(٥٦٠)	وسم إصلاح
-js/app.js	(٥٦١)	وسم إصلاح
-js/app.js	(٥٦٢)	وسم إصلاح
-js/app.js	(٥٦٣)	وسم إصلاح
-js/app.js	(٥٦٤)	وسم إصلاح
-js/app.js	(٥٦٥)	وسم إصلاح
-js/app.js	(٥٦٦)	وسم إصلاح
-js/app.js	(٥٦٧)	وسم إصلاح
-js/app.js	(٥٦٨)	وسم إصلاح
-js/app.js	(٥٦٩)	وسم إصلاح
-js/app.js	(٥٧٠)	وسم إصلاح
-js/app.js	(٥٧١)	وسم إصلاح
-js/app.js	(٥٧٢)	وسم إصلاح
-js/app.js	(٥٧٣)	وسم إصلاح
-js/app.js	(٥٧٤)	وسم إصلاح
-js/app.js	(٥٧٥)	وسم إصلاح
-js/app.js	(٥٧٦)	وسم إصلاح
-js/app.js	(٥٧٧)	وسم إصلاح
-js/app.js	(٥٧٨)	وسم إصلاح
-js/app.js	(٥٧٩)	وسم إصلاح
-js/app.js	(٥٨٠)	وسم إصلاح
-js/app.js	(٥٨١)	وسم إصلاح
-js/app.js	(٥٨٢)	وسم إصلاح
-js/app.js	(٥٨٣)	وسم إصلاح
-js/app.js	(٥٨٤)	وسم إصلاح
-js/app.js	(٥٨٥)	وسم إصلاح
-js/app.js	(٥٨٦)	وسم إصلاح
-js/app.js	(٥٨٧)	وسم إصلاح
-js/app.js	(٥٨٨)	وسم إصلاح
-js/app.js	(٥٨٩)	وسم إصلاح
-js/app.js	(٥٩٠)	وسم إصلاح
-js/app.js	(٥٩١)	وسم إصلاح
-js/app.js	(٥٩٢)	وسم إصلاح
-js/app.js	(٥٩٣)	وسم إصلاح
-js/app.js	(٥٩٤)	وسم إصلاح
-js/app.js	(٥٩٥)	وسم إصلاح
-js/app.js	(٥٩٦)	وسم إصلاح
-js/app.js	(٥٩٧)	وسم إصلاح
-js/app.js	(٥٩٨)	وسم إصلاح
-js/app.js	(٥٩٩)	وسم إصلاح
-js/app.js	(٦٠٠)	وسم إصلاح
-js/app.js	(٦٠١)	وسم إصلاح
-js/app.js	(٦٠٢)	وسم إصلاح
-js/app.js	(٦٠٣)	وسم إصلاح
-js/app.js	(٦٠٤)	وسم إصلاح
-js/app.js	(٦٠٥)	وسم إصلاح
-js/app.js	(٦٠٦)	وسم إصلاح
-js/app.js	(٦٠٧)	وسم إصلاح
-js/app.js	(٦٣٥)	وسم إصلاح
-js/app.js	(٦٣٦)	وسم إصلاح
-js/app.js	(٦٣٧)	وسم إصلاح
-js/app.js	(٦٣٨)	وسم إصلاح
-js/app.js	(٦٣٩)	وسم إصلاح
-js/app.js	(٦٤٠)	وسم إصلاح
-js/app.js	(٦٤١)	وسم إصلاح
-js/app.js	(٦٤٣)	وسم إصلاح
-js/app.js	(٦٤٤)	وسم إصلاح
-js/app.js	(٦٤٥)	وسم إصلاح
-js/app.js	(٦٤٦)	وسم إصلاح
-js/app.js	(٦٤٧)	وسم إصلاح
-js/app.js	(٦٤٨)	وسم إصلاح
-js/app.js	(٦٤٩)	وسم إصلاح
-js/app.js	(٦٥٠)	وسم إصلاح
-js/app.js	(٦٥١)	وسم إصلاح
-js/app.js	(٦٥٢)	وسم إصلاح
-js/app.js	(٦٥٣)	وسم إصلاح
-js/app.js	(٦٥٤)	وسم إصلاح
-js/app.js	(٦٥٥)	وسم إصلاح
-js/app.js	(٦٥٦)	وسم إصلاح
-js/app.js	(٦٥٧)	وسم إصلاح
-js/app.js	(٦٥٨)	وسم إصلاح
-js/app.js	(٦٥٩)	وسم إصلاح
-js/app.js	(٦٦٠)	وسم إصلاح
-js/app.js	(٦٦٢)	وسم إصلاح
-js/app.js	(٦٦٤)	وسم إصلاح
-js/app.js	(٦٦٥)	وسم إصلاح
-js/app.js	(٦٦٦)	وسم إصلاح
-js/app.js	(٦٦٧)	وسم إصلاح
-js/app.js	(٦٦٨)	وسم إصلاح
-js/app.js	(٦٦٩)	وسم إصلاح
-js/app.js	(٦٧٠)	وسم إصلاح
-js/app.js	(٦٧١)	وسم إصلاح
-js/app.js	(٦٧٢)	وسم إصلاح
-js/app.js	(٦٧٣)	وسم إصلاح
-js/app.js	(٦٧٤)	وسم إصلاح
-js/app.js	(٦٧٥)	وسم إصلاح
-js/app.js	(٦٧٦)	وسم إصلاح
-js/app.js	(٦٧٧)	وسم إصلاح
-js/app.js	(٦٧٨)	وسم إصلاح
-js/app.js	(٦٧٩)	وسم إصلاح
-js/app.js	(٦٨٠)	وسم إصلاح
-js/app.js	(٦٨١)	وسم إصلاح
-js/app.js	(٦٨٢)	وسم إصلاح
-js/app.js	(٦٨٣)	وسم إصلاح
-js/app.js	(٦٨٤)	وسم إصلاح
-js/app.js	(٦٨٥)	وسم إصلاح
-js/app.js	(٦٨٦)	وسم إصلاح
-js/app.js	(٦٨٧)	وسم إصلاح
-js/app.js	(٦٨٨)	وسم إصلاح
-js/app.js	(٦٨٩)	وسم إصلاح
-js/app.js	(٦٩٠)	وسم إصلاح
-js/app.js	(٦٩١)	وسم إصلاح
-js/app.js	(٦٩٢)	وسم إصلاح
-js/app.js	(٦٩٣)	وسم إصلاح
-js/app.js	(٦٩٤)	وسم إصلاح
-js/app.js	(٦٩٥)	وسم إصلاح
-js/app.js	(٧٠١)	وسم إصلاح
-js/app.js	(٧٠٣)	وسم إصلاح
-js/app.js	(٧٠٤)	وسم إصلاح
-js/app.js	(٧٠٥)	وسم إصلاح
-js/app.js	(٧٠٧)	وسم إصلاح
-js/app.js	(٧٠٨)	وسم إصلاح
-js/app.js	(٧٠٩)	وسم إصلاح
-js/app.js	(٧١٠)	وسم إصلاح
-js/app.js	(٧١١)	وسم إصلاح
-js/app.js	(٧١٣)	وسم إصلاح
-js/app.js	(٧١٤)	وسم إصلاح
-js/app.js	(٧١٥)	وسم إصلاح
-js/app.js	(٧١٦)	وسم إصلاح
-js/app.js	(٧١٨)	وسم إصلاح
-js/app.js	(٧١٩)	وسم إصلاح
-js/app.js	(٧٢٠)	وسم إصلاح
-js/app.js	(٧٢١)	وسم إصلاح
-js/app.js	(٧٢٢)	وسم إصلاح
-js/app.js	(٧٢٣)	وسم إصلاح
-js/app.js	(٧٢٤)	وسم إصلاح
-js/app.js	(٧٢٥)	وسم إصلاح
-js/app.js	(٧٢٧)	وسم إصلاح
-js/app.js	(٧٢٨)	وسم إصلاح
-js/app.js	(٧٢٩)	وسم إصلاح
-js/app.js	(٧٣٢)	وسم إصلاح
-js/app.js	(٧٣٣)	وسم إصلاح
-js/app.js	(٧٣٤)	وسم إصلاح
+js/modules/plan-engine.js	(٤٦٤)	وسم إصلاح
+js/modules/plan-engine.js	(٤٦٥)	وسم إصلاح
+js/modules/plan-engine.js	(٤٦٦)	وسم إصلاح
+js/modules/settings-programs.js	(٤٦٧)	وسم إصلاح
+js/modules/teacher.js	(٤٦٨)	وسم إصلاح
+js/modules/teacher.js	(٤٦٩)	وسم إصلاح
+js/modules/teacher.js	(٤٧١)	وسم إصلاح
+js/modules/facilities.js	(٤٧٢)	وسم إصلاح
+js/modules/facilities.js	(٤٧٣)	وسم إصلاح
+js/modules/facilities.js	(٤٧٤)	وسم إصلاح
+js/modules/facilities.js	(٤٧٥)	وسم إصلاح
+js/modules/users-reports.js	(٤٧٦)	وسم إصلاح
+js/modules/attendance-audio.js	(٤٧٨)	وسم إصلاح
+js/modules/teacher.js	(٤٧٩)	وسم إصلاح
+js/modules/teacher.js	(٤٨٠)	وسم إصلاح
+js/modules/teacher.js	(٤٨١)	وسم إصلاح
+js/modules/teacher.js	(٤٨٢)	وسم إصلاح
+js/modules/teacher.js	(٤٨٣)	وسم إصلاح
+js/modules/teacher.js	(٤٨٤)	وسم إصلاح
+js/modules/attendance-audio.js	(٤٨٥)	وسم إصلاح
+js/modules/student-record.js	(٤٨٦)	وسم إصلاح
+js/modules/points-payroll.js	(٤٨٧)	وسم إصلاح
+js/modules/bulk-operations.js	(٤٨٨)	وسم إصلاح
+js/modules/teacher.js	(٤٨٩)	وسم إصلاح
+js/modules/plan-engine.js	(٤٩٠)	وسم إصلاح
+js/modules/duty.js	(٥٠٢)	وسم إصلاح
+js/modules/duty.js	(٥٠٣)	وسم إصلاح
+js/modules/student-parent.js	(٥٠٥)	وسم إصلاح
+js/modules/admin-students.js	(٥٠٦)	وسم إصلاح
+js/modules/admin-students.js	(٥٠٧)	وسم إصلاح
+js/modules/users-reports.js	(٥٠٨)	وسم إصلاح
+js/modules/points-payroll.js	(٥٠٩)	وسم إصلاح
+js/modules/plan-engine.js	(٥١٠)	وسم إصلاح
+js/modules/plan-engine.js	(٥١١)	وسم إصلاح
+js/modules/points-payroll.js	(٥١٢)	وسم إصلاح
+js/modules/points-payroll.js	(٥١٣)	وسم إصلاح
+js/modules/router.js	(٥١٤)	وسم إصلاح
+js/modules/router.js	(٥١٥)	وسم إصلاح
+js/modules/router.js	(٥١٦)	وسم إصلاح
+js/modules/audit-terms.js	(٥١٧)	وسم إصلاح
+js/modules/audit-terms.js	(٥١٩)	وسم إصلاح
+js/modules/audit-terms.js	(٥٢٠)	وسم إصلاح
+js/modules/audit-terms.js	(٥٢١)	وسم إصلاح
+js/modules/registration-reports.js	(٥٢٢)	وسم إصلاح
+js/modules/audit-terms.js	(٥٢٣)	وسم إصلاح
+js/modules/settings-programs.js	(٥٢٩)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣٠)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣١)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣٢)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣٣)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣٤)	وسم إصلاح
+js/modules/settings-programs.js	(٥٣٥)	وسم إصلاح
+js/modules/plan-engine.js	(٥٣٦)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٣٧)	وسم إصلاح
+js/modules/data-boot.js	(٥٣٨)	وسم إصلاح
+js/modules/exams.js	(٥٣٩)	وسم إصلاح
+js/modules/exams.js	(٥٤٠)	وسم إصلاح
+js/modules/exams.js	(٥٤١)	وسم إصلاح
+js/modules/exams.js	(٥٤٢)	وسم إصلاح
+js/modules/exams.js	(٥٤٣)	وسم إصلاح
+js/modules/exams.js	(٥٤٤)	وسم إصلاح
+js/modules/exams.js	(٥٤٥)	وسم إصلاح
+js/modules/exams.js	(٥٤٦)	وسم إصلاح
+js/modules/exams.js	(٥٤٧)	وسم إصلاح
+js/modules/exams.js	(٥٤٨)	وسم إصلاح
+js/modules/exams.js	(٥٤٩)	وسم إصلاح
+js/modules/exams.js	(٥٥٠)	وسم إصلاح
+js/modules/data-boot.js	(٥٥١)	وسم إصلاح
+js/modules/users-reports.js	(٥٥٢)	وسم إصلاح
+js/modules/users-reports.js	(٥٥٣)	وسم إصلاح
+js/modules/exams.js	(٥٥٤)	وسم إصلاح
+js/modules/exams.js	(٥٥٥)	وسم إصلاح
+js/modules/exams.js	(٥٥٦)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٥٧)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٥٨)	وسم إصلاح
+js/modules/settings-programs.js	(٥٥٩)	وسم إصلاح
+js/modules/admin-students.js	(٥٦٠)	وسم إصلاح
+js/modules/users-reports.js	(٥٦١)	وسم إصلاح
+js/modules/exams.js	(٥٦٢)	وسم إصلاح
+js/modules/exams.js	(٥٦٣)	وسم إصلاح
+js/modules/exams.js	(٥٦٤)	وسم إصلاح
+js/modules/exams.js	(٥٦٥)	وسم إصلاح
+js/modules/exams.js	(٥٦٦)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٦٧)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٦٨)	وسم إصلاح
+js/modules/settings-programs.js	(٥٦٩)	وسم إصلاح
+js/modules/settings-programs.js	(٥٧٠)	وسم إصلاح
+js/modules/settings-programs.js	(٥٧١)	وسم إصلاح
+js/modules/points-payroll.js	(٥٧٢)	وسم إصلاح
+js/modules/settings-programs.js	(٥٧٣)	وسم إصلاح
+js/modules/points-payroll.js	(٥٧٤)	وسم إصلاح
+js/modules/points-payroll.js	(٥٧٥)	وسم إصلاح
+js/modules/audit-terms.js	(٥٧٦)	وسم إصلاح
+js/modules/audit-terms.js	(٥٧٧)	وسم إصلاح
+js/modules/audit-terms.js	(٥٧٨)	وسم إصلاح
+js/modules/audit-terms.js	(٥٧٩)	وسم إصلاح
+js/modules/registration-reports.js	(٥٨٠)	وسم إصلاح
+js/modules/teacher.js	(٥٨١)	وسم إصلاح
+js/modules/teacher.js	(٥٨٢)	وسم إصلاح
+js/modules/teacher.js	(٥٨٣)	وسم إصلاح
+js/modules/router.js	(٥٨٤)	وسم إصلاح
+js/modules/teacher.js	(٥٨٥)	وسم إصلاح
+js/modules/router.js	(٥٨٦)	وسم إصلاح
+js/modules/teacher-plans.js	(٥٨٧)	وسم إصلاح
+js/modules/attendance-audio.js	(٥٨٨)	وسم إصلاح
+js/modules/plan-engine.js	(٥٨٩)	وسم إصلاح
+js/modules/points-payroll.js	(٥٩٠)	وسم إصلاح
+js/modules/teacher-plans.js	(٥٩١)	وسم إصلاح
+js/modules/teacher-plans.js	(٥٩٢)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٩٣)	وسم إصلاح
+js/modules/bulk-operations.js	(٥٩٤)	وسم إصلاح
+js/modules/settings-programs.js	(٥٩٥)	وسم إصلاح
+js/modules/plan-engine.js	(٥٩٦)	وسم إصلاح
+js/modules/attendance-audio.js	(٥٩٧)	وسم إصلاح
+js/modules/teacher-plans.js	(٥٩٨)	وسم إصلاح
+js/modules/admin-students.js	(٥٩٩)	وسم إصلاح
+js/modules/plan-engine.js	(٦٠٠)	وسم إصلاح
+js/modules/bulk-operations.js	(٦٠١)	وسم إصلاح
+js/modules/teacher.js	(٦٠٢)	وسم إصلاح
+js/modules/plan-engine.js	(٦٠٣)	وسم إصلاح
+js/modules/data-boot.js	(٦٠٤)	وسم إصلاح
+js/modules/audit-terms.js	(٦٠٥)	وسم إصلاح
+js/modules/attendance-audio.js	(٦٠٦)	وسم إصلاح
+js/modules/attendance-audio.js	(٦٠٧)	وسم إصلاح
+js/modules/data-boot.js	(٦٣٥)	وسم إصلاح
+js/modules/teacher.js	(٦٣٦)	وسم إصلاح
+js/modules/student-record.js	(٦٣٧)	وسم إصلاح
+js/modules/audit-terms.js	(٦٣٨)	وسم إصلاح
+js/modules/student-record.js	(٦٣٩)	وسم إصلاح
+js/modules/settings-programs.js	(٦٤٠)	وسم إصلاح
+js/modules/registration-reports.js	(٦٤١)	وسم إصلاح
+js/modules/settings-programs.js	(٦٤٣)	وسم إصلاح
+js/modules/facilities.js	(٦٤٤)	وسم إصلاح
+js/modules/settings-programs.js	(٦٤٥)	وسم إصلاح
+js/modules/facilities.js	(٦٤٦)	وسم إصلاح
+js/modules/student-record.js	(٦٤٧)	وسم إصلاح
+js/modules/settings-programs.js	(٦٤٨)	وسم إصلاح
+js/modules/router.js	(٦٤٩)	وسم إصلاح
+js/modules/data-boot.js	(٦٥٠)	وسم إصلاح
+js/modules/student-record.js	(٦٥١)	وسم إصلاح
+js/modules/facilities.js	(٦٥٢)	وسم إصلاح
+js/modules/registration-reports.js	(٦٥٣)	وسم إصلاح
+js/modules/bulk-operations.js	(٦٥٤)	وسم إصلاح
+js/modules/settings-programs.js	(٦٥٥)	وسم إصلاح
+js/modules/settings-programs.js	(٦٥٦)	وسم إصلاح
+js/modules/settings-programs.js	(٦٥٧)	وسم إصلاح
+js/modules/audit-terms.js	(٦٥٨)	وسم إصلاح
+js/modules/plan-engine.js	(٦٥٩)	وسم إصلاح
+js/modules/settings-programs.js	(٦٦٠)	وسم إصلاح
+js/modules/users-reports.js	(٦٦٢)	وسم إصلاح
+js/modules/teacher.js	(٦٦٤)	وسم إصلاح
+js/modules/plan-engine.js	(٦٦٥)	وسم إصلاح
+js/modules/users-reports.js	(٦٦٦)	وسم إصلاح
+js/modules/registration-reports.js	(٦٦٧)	وسم إصلاح
+js/modules/teacher.js	(٦٦٨)	وسم إصلاح
+js/modules/teacher.js	(٦٦٩)	وسم إصلاح
+js/modules/data-boot.js	(٦٧٠)	وسم إصلاح
+js/modules/plan-engine.js	(٦٧١)	وسم إصلاح
+js/modules/settings-programs.js	(٦٧٢)	وسم إصلاح
+js/modules/router.js	(٦٧٣)	وسم إصلاح
+js/modules/data-boot.js	(٦٧٤)	وسم إصلاح
+js/modules/teacher.js	(٦٧٥)	وسم إصلاح
+js/modules/settings-programs.js	(٦٧٦)	وسم إصلاح
+js/modules/router.js	(٦٧٧)	وسم إصلاح
+js/modules/teacher.js	(٦٧٨)	وسم إصلاح
+js/modules/users-reports.js	(٦٧٩)	وسم إصلاح
+js/modules/plan-engine.js	(٦٨٠)	وسم إصلاح
+js/modules/data-boot.js	(٦٨١)	وسم إصلاح
+js/modules/data-boot.js	(٦٨٢)	وسم إصلاح
+js/modules/plan-engine.js	(٦٨٣)	وسم إصلاح
+js/modules/teacher.js	(٦٨٤)	وسم إصلاح
+js/modules/admin-students.js	(٦٨٥)	وسم إصلاح
+js/modules/plan-engine.js	(٦٨٦)	وسم إصلاح
+js/modules/teacher.js	(٦٨٧)	وسم إصلاح
+js/modules/plan-engine.js	(٦٨٨)	وسم إصلاح
+js/modules/plan-engine.js	(٦٨٩)	وسم إصلاح
+js/modules/plan-engine.js	(٦٩٠)	وسم إصلاح
+js/modules/data-boot.js	(٦٩١)	وسم إصلاح
+js/modules/teacher.js	(٦٩٢)	وسم إصلاح
+js/modules/plan-engine.js	(٦٩٣)	وسم إصلاح
+js/modules/teacher.js	(٦٩٤)	وسم إصلاح
+js/modules/users-reports.js	(٦٩٥)	وسم إصلاح
+js/modules/users-reports.js	(٧٠١)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٣)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٤)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٥)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٧)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٨)	وسم إصلاح
+js/modules/audit-terms.js	(٧٠٩)	وسم إصلاح
+js/modules/audit-terms.js	(٧١٠)	وسم إصلاح
+js/modules/audit-terms.js	(٧١١)	وسم إصلاح
+js/modules/audit-terms.js	(٧١٣)	وسم إصلاح
+js/modules/audit-terms.js	(٧١٤)	وسم إصلاح
+js/modules/audit-terms.js	(٧١٥)	وسم إصلاح
+js/modules/router.js	(٧١٦)	وسم إصلاح
+js/modules/teacher.js	(٧١٨)	وسم إصلاح
+js/modules/facilities.js	(٧١٩)	وسم إصلاح
+js/modules/teacher.js	(٧٢٠)	وسم إصلاح
+js/modules/users-reports.js	(٧٢١)	وسم إصلاح
+js/modules/users-reports.js	(٧٢٢)	وسم إصلاح
+js/modules/student-parent.js	(٧٢٣)	وسم إصلاح
+js/modules/facilities.js	(٧٢٤)	وسم إصلاح
+js/modules/admin-students.js	(٧٢٥)	وسم إصلاح
+js/modules/student-record.js	(٧٢٧)	وسم إصلاح
+js/modules/users-reports.js	(٧٢٨)	وسم إصلاح
+js/modules/facilities.js	(٧٢٩)	وسم إصلاح
+js/modules/users-reports.js	(٧٣٢)	وسم إصلاح
+js/modules/users-reports.js	(٧٣٣)	وسم إصلاح
+js/modules/data-boot.js	(٧٣٤)	وسم إصلاح
 js/auth.js	(٤٢٥)	وسم إصلاح
 js/auth.js	(٤٢٦)	وسم إصلاح
 js/auth.js	(٤٢٩)	وسم إصلاح
@@ -309,73 +309,73 @@ login.html	(٦٩٨)	وسم إصلاح
 login.html	(٦٩٩)	وسم إصلاح
 login.html	(٧٢١)	وسم إصلاح
 signup.html	(٧٢٢)	وسم إصلاح
-js/app.js	function attPctCounts(present, late, absent) {	نسبة الحضور الموحّدة (٧٢٤)
-js/app.js	function objUndo(o) {	الحفظ بعد قبول الخادم (٧٢٥)
-js/app.js	function reciteSaveAfter(rec, st) {	التسميع لا يُغلق الواجب قبل القبول (٧٢٥)
-js/app.js	function teacherRecsOf(u, list) {	ربط الحساب بسجلّه بالأولوية (٧٢٨)
-js/app.js	const AYAH_COUNTS = [7,286,200,	عدد آيات السور الاحتياطي (٧٢٩)
-js/app.js	      const ecTChg = !!(ecTEl && ecTRec && ecTId !== String(ecTEl.dataset.orig || ""));	الحلقة تُحفظ قبل نقل طلابها (٧٣٢)
-js/app.js	function mgrMayAccount(acc, actor) {	مدير المسجد يدير حسابات منشأته (٧٣٣)
-js/app.js	      if (_userAct) LINK_ACT = Date.now();	حارس الارتباط لا يُسقط ما يتبع الحفظ (٧٣٤)
+js/modules/facilities.js	function attPctCounts(present, late, absent) {	نسبة الحضور الموحّدة (٧٢٤)
+js/modules/data-boot.js	function objUndo(o) {	الحفظ بعد قبول الخادم (٧٢٥)
+js/modules/mushaf.js	function reciteSaveAfter(rec, st) {	التسميع لا يُغلق الواجب قبل القبول (٧٢٥)
+js/modules/data-boot.js	function teacherRecsOf(u, list) {	ربط الحساب بسجلّه بالأولوية (٧٢٨)
+js/modules/student-record.js	const AYAH_COUNTS = [7,286,200,	عدد آيات السور الاحتياطي (٧٢٩)
+js/modules/attendance-audio.js	      const ecTChg = !!(ecTEl && ecTRec && ecTId !== String(ecTEl.dataset.orig || ""));	الحلقة تُحفظ قبل نقل طلابها (٧٣٢)
+js/modules/router.js	function mgrMayAccount(acc, actor) {	مدير المسجد يدير حسابات منشأته (٧٣٣)
+js/modules/data-boot.js	      if (_userAct) LINK_ACT = Date.now();	حارس الارتباط لا يُسقط ما يتبع الحفظ (٧٣٤)
 firestore.rules	      return sv(d, 'mosqueId') != '' && (r == "mosqueManager" || (r == "teacher" && hasMosque()));	المعلّم محصور في مسجده (٧٣١)
 functions/index.js	async function requireAdminOrScopedManager(req, target) {	الدوال: المدير لحسابات منشأته (٧٣٣)
 zat-deploy.ps1	# (٧٣٠) يُحفظ هذا الملفُّ بترميز UTF-8 مع BOM	بوابة النشر تعمل في Windows PowerShell 5 (٧٣٠)
 firestore.rules	      allow update: if role() in ['mosqueManager', 'supervisor'] && mineMosque(docId)	(٧٣٥) مدير المسجد يحفظ إعدادات مسجده
-js/app.js	(٧٣٥) «في اليوم التالي يكون التثبيتُ هو ما سمعه أمس	(٧٣٥) التثبيت حفظ الأمس
-js/app.js	let CFG_EXTRA = [];	(٧٣٥) طبقة المسجد لكل الإعدادات
-js/app.js	(٧٣٥) عنوانُ حقل المنشآت يتبع الدور	(٧٣٥) المعلّم لا يظهر مشرفاً
+js/modules/plan-engine.js	(٧٣٥) «في اليوم التالي يكون التثبيتُ هو ما سمعه أمس	(٧٣٥) التثبيت حفظ الأمس
+js/modules/settings-programs.js	let CFG_EXTRA = [];	(٧٣٥) طبقة المسجد لكل الإعدادات
+js/modules/users-reports.js	(٧٣٥) عنوانُ حقل المنشآت يتبع الدور	(٧٣٥) المعلّم لا يظهر مشرفاً
 css/styles.css	.us-fac-tch .fp-cx { display: none !important; }	(٧٣٥) إخفاء المجمّعات في حقل المعلّم
-js/app.js	(٧٣٥) «زرّ لنقل الطالب إلى المستوى الآخر عند انتهائه من مرحلته»	(٧٣٥) زر نقل المستوى في بطاقة الطالب
-js/app.js	(٧٣٥) «في اليوم الأوّل لا يكون له مراجعة	(٧٣٥) لا مراجعة لحفظ اليوم
-js/app.js	else if (nearer && !room) return { none: true, dir: dir, back: back };	(٧٣٥) لا مراجعة ما دام التثبيت يغطي المحفوظ
-js/app.js	(٧٣٥) «التثبيتُ هنا تجاوز الحفظ»	(٧٣٥) جهة التثبيت من سير الطالب
-js/app.js	(٧٣٨) «في التثبيت بعض الطلاب تُضبط معهم وبعضهم لا»	(٧٣٨) الدرس قبل نقل الموضع لا يُبنى عليه التثبيت
-js/app.js	(٧٣٩) معاييرُ التثبيت الثابتة — «لا أريد أن تختلف المعايير مرّةً أخرى»	(٧٣٩) معايير التثبيت الثابتة
-js/app.js	  let start = fixPrevAyah(up.s, up.a, back);	(٧٣٩) بلا دروس: قبل الحفظ مباشرة
-js/app.js	(٧٤٠) «عددُ أيام التثبيت يُقرأ من الإعدادات الفعلية لخطة الطالب»	(٧٤٠) N من بطاقة الطالب
-js/app.js	function asgNoOverlap(out) {	(٧٤٠) حارس التداخل
-js/app.js	(٧٤٠) «التثبيتُ يعتمد على آخر N أيام حفظٍ مكتملة قبل اليوم»	(٧٤٠) بلا شرط الاتصال
-js/app.js	(٧٤١) «إذا التزم الطالبُ بالخطة الافتراضية يكون عنده نفسُ بياناتها	(٧٤١) الخطة الافتراضية تسري على طلابها
-js/app.js	(٧٤١) طالبُ الخطة الافتراضية: ما لم يُحفظ في بطاقته يُعرض من الخطة الافتراضية	(٧٤١) بطاقة طالب الخطة الافتراضية
-js/app.js	(٧٤١) الخطةُ الافتراضية تسري على طلابها كما في «الخيارات»	(٧٤١) plSave يسري
-js/app.js	(٧٤٢) «في الخطة الافتراضية لا حفظَ بتعويض	(٧٤٢) لا تعويض لطالب الخطة الافتراضية
-js/app.js	(٧٤٢) طالبُ الخطة الافتراضية لا تعويضَ له: ما رُحّل إليه قبلُ لا يُعرض	(٧٤٢) لا يُعرض تعويض
-js/app.js	(٧٤٢) «ألغِ الرسائل الهائلة التي تظهر عندما أقيّم الطالب»	(٧٤٢) بلا رسائل الأيام الماضية
-js/app.js	(٧٤٣) «درجةُ الالتزام تعمل بالشكل المطلوب»	(٧٤٣) درجة الالتزام تحكم المطالبة
-js/app.js	(٧٤٣) «اتجاهُ المراجعة»	(٧٤٣) اتجاه المراجعة
-js/app.js	(٧٤٣) «عند وضع الطالب في الخطة الافتراضية من صفحته	(٧٤٣) النسب إلى الخطة الافتراضية
-js/app.js	function sysDefaultPlanVals(cfgOrSt) {	(٧٤٣) مصدر قيم الخطة الافتراضية
-js/app.js	(٧٤٣) طالبُ الخطة الافتراضية (بلا برنامج) كان لا يُوجد له برنامجٌ	(٧٤٣) التزام طالب الخطة الافتراضية
-js/app.js	function tsdCapEnd(r, fS, fA, dir) {	(٧٤٤) قص مدى المراجعة في صحيفة التفاصيل
-js/app.js	(a.edited || tsdCappedShown(a)) && Number(a.toS) > 0	(٧٤٤) المدى المقصوص يعرض كما في البطاقة
-js/app.js	function asgDayFrozen(list, saved) {	(٧٤٥) واجبات اليوم لا تتغير بعد أول اعتماد
-js/app.js	try { if (a && a.daySnap !== true) asgDaySnap(a); }	(٧٤٥) تثبيت واجبات اليوم عند أول اعتماد
-js/app.js	let QL_HDR = null;	(٧٤٦) أسطر عناوين السور في الوجه التنازلي
-js/app.js	(back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {	(٧٤٦) طرف المدى إلى الوراء
-js/app.js	if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&	(٧٤٦) مقدار طالب الخطة الافتراضية منها
-js/app.js	function asgDaySnapView(sid, day, saved) {	(٧٤٦) حفظ واجبات اليوم عند عرضها
-js/app.js	if (typeof asgSnapFrozen === "function" && asgSnapFrozen(a)) return a;	(٧٤٦) المحفوظ يعرض كما حفظ
-js/app.js	function revDirFor(plan, st) {	(٧٤٧) اتجاه المراجعة من خطة الطالب
-js/app.js	rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);	(٧٤٧) المحرك يولد المراجعة باتجاه الطالب
-js/app.js	function defRevDirStored(st) {	(٧٤٧) اتجاه مراجعة الخطة الافتراضية المضبوط فعلا
-js/app.js	function asgRevResync(sid, day, saved) {	(٧٤٧) تصحيح المراجعة المثبتة باتجاه خاطئ
-js/app.js	if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);	(٧٤٧) مقدار مراجعة الطالب من بطاقته
-js/app.js	function revProjectStart(a, plan, baseS, baseA, n, dir) {	(٧٤٨) مراجعة الأيام القادمة بقواعدها يوما يوما
-js/app.js	revProjectStart(a, plan, baseS, baseA, n, dir)	(٧٤٨) التقدير يمر بقواعد المراجعة
+js/modules/student-record.js	(٧٣٥) «زرّ لنقل الطالب إلى المستوى الآخر عند انتهائه من مرحلته»	(٧٣٥) زر نقل المستوى في بطاقة الطالب
+js/modules/plan-engine.js	(٧٣٥) «في اليوم الأوّل لا يكون له مراجعة	(٧٣٥) لا مراجعة لحفظ اليوم
+js/modules/plan-engine.js	else if (nearer && !room) return { none: true, dir: dir, back: back };	(٧٣٥) لا مراجعة ما دام التثبيت يغطي المحفوظ
+js/modules/plan-engine.js	(٧٣٥) «التثبيتُ هنا تجاوز الحفظ»	(٧٣٥) جهة التثبيت من سير الطالب
+js/modules/plan-engine.js	(٧٣٨) «في التثبيت بعض الطلاب تُضبط معهم وبعضهم لا»	(٧٣٨) الدرس قبل نقل الموضع لا يُبنى عليه التثبيت
+js/modules/plan-engine.js	(٧٣٩) معاييرُ التثبيت الثابتة — «لا أريد أن تختلف المعايير مرّةً أخرى»	(٧٣٩) معايير التثبيت الثابتة
+js/modules/plan-engine.js	  let start = fixPrevAyah(up.s, up.a, back);	(٧٣٩) بلا دروس: قبل الحفظ مباشرة
+js/modules/plan-engine.js	(٧٤٠) «عددُ أيام التثبيت يُقرأ من الإعدادات الفعلية لخطة الطالب»	(٧٤٠) N من بطاقة الطالب
+js/modules/plan-engine.js	function asgNoOverlap(out) {	(٧٤٠) حارس التداخل
+js/modules/plan-engine.js	(٧٤٠) «التثبيتُ يعتمد على آخر N أيام حفظٍ مكتملة قبل اليوم»	(٧٤٠) بلا شرط الاتصال
+js/modules/settings-programs.js	(٧٤١) «إذا التزم الطالبُ بالخطة الافتراضية يكون عنده نفسُ بياناتها	(٧٤١) الخطة الافتراضية تسري على طلابها
+js/modules/bulk-operations.js	(٧٤١) طالبُ الخطة الافتراضية: ما لم يُحفظ في بطاقته يُعرض من الخطة الافتراضية	(٧٤١) بطاقة طالب الخطة الافتراضية
+js/modules/settings-programs.js	(٧٤١) الخطةُ الافتراضية تسري على طلابها كما في «الخيارات»	(٧٤١) plSave يسري
+js/modules/plan-engine.js	(٧٤٢) «في الخطة الافتراضية لا حفظَ بتعويض	(٧٤٢) لا تعويض لطالب الخطة الافتراضية
+js/modules/teacher.js	(٧٤٢) طالبُ الخطة الافتراضية لا تعويضَ له: ما رُحّل إليه قبلُ لا يُعرض	(٧٤٢) لا يُعرض تعويض
+js/modules/data-boot.js	(٧٤٢) «ألغِ الرسائل الهائلة التي تظهر عندما أقيّم الطالب»	(٧٤٢) بلا رسائل الأيام الماضية
+js/modules/plan-engine.js	(٧٤٣) «درجةُ الالتزام تعمل بالشكل المطلوب»	(٧٤٣) درجة الالتزام تحكم المطالبة
+js/modules/plan-engine.js	(٧٤٣) «اتجاهُ المراجعة»	(٧٤٣) اتجاه المراجعة
+js/modules/student-record.js	(٧٤٣) «عند وضع الطالب في الخطة الافتراضية من صفحته	(٧٤٣) النسب إلى الخطة الافتراضية
+js/modules/settings-programs.js	function sysDefaultPlanVals(cfgOrSt) {	(٧٤٣) مصدر قيم الخطة الافتراضية
+js/modules/settings-programs.js	(٧٤٣) طالبُ الخطة الافتراضية (بلا برنامج) كان لا يُوجد له برنامجٌ	(٧٤٣) التزام طالب الخطة الافتراضية
+js/modules/student-record.js	function tsdCapEnd(r, fS, fA, dir) {	(٧٤٤) قص مدى المراجعة في صحيفة التفاصيل
+js/modules/teacher.js	(a.edited || tsdCappedShown(a)) && Number(a.toS) > 0	(٧٤٤) المدى المقصوص يعرض كما في البطاقة
+js/modules/teacher.js	function asgDayFrozen(list, saved) {	(٧٤٥) واجبات اليوم لا تتغير بعد أول اعتماد
+js/modules/plan-engine.js	try { if (a && a.daySnap !== true) asgDaySnap(a); }	(٧٤٥) تثبيت واجبات اليوم عند أول اعتماد
+js/modules/plan-engine.js	let QL_HDR = null;	(٧٤٦) أسطر عناوين السور في الوجه التنازلي
+js/modules/plan-engine.js	(back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {	(٧٤٦) طرف المدى إلى الوراء
+js/modules/plan-engine.js	if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&	(٧٤٦) مقدار طالب الخطة الافتراضية منها
+js/modules/teacher.js	function asgDaySnapView(sid, day, saved) {	(٧٤٦) حفظ واجبات اليوم عند عرضها
+js/modules/teacher.js	    if (asgSnapFrozen(a)) return a;	(٧٤٦) المحفوظ يعرض كما حفظ
+js/modules/plan-engine.js	function revDirFor(plan, st) {	(٧٤٧) اتجاه المراجعة من خطة الطالب
+js/modules/plan-engine.js	rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);	(٧٤٧) المحرك يولد المراجعة باتجاه الطالب
+js/modules/plan-engine.js	function defRevDirStored(st) {	(٧٤٧) اتجاه مراجعة الخطة الافتراضية المضبوط فعلا
+js/modules/teacher.js	function asgRevResync(sid, day, saved) {	(٧٤٧) تصحيح المراجعة المثبتة باتجاه خاطئ
+js/modules/plan-engine.js	if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);	(٧٤٧) مقدار مراجعة الطالب من بطاقته
+js/modules/teacher.js	function revProjectStart(a, plan, baseS, baseA, n, dir) {	(٧٤٨) مراجعة الأيام القادمة بقواعدها يوما يوما
+js/modules/teacher.js	revProjectStart(a, plan, baseS, baseA, n, dir)	(٧٤٨) التقدير يمر بقواعد المراجعة
 js/app.js	function circleTeacherFollow(c, oldId, newT) {	(٧٤٩) ما يتبع تغيير معلم الحلقة في دالة واحدة
 js/app.js	return saveOrUndo("circles", c, undo).then(ok => ok ? circleTeacherFollow(c, oldId, t) : 0);	(٧٤٩) نموذج المعلم: الحلقة أولا ثم التوابع
 js/app.js	function stuTeacherFromCircle(st, c) {	(٧٥٠) معلم الطالب هو معلم حلقته — وحلقة بلا معلم = طالب بلا معلم
 js/app.js	function circleStudentsFollow(c) {	(٧٥٠) طلاب الحلقة يتبعون معلمها بعد قبولها
 js/app.js	return saveOrUndo("circles", c, undo).then(ok => { if (ok) circleStudentsFollow(c); return ok; });	(٧٥٠) إفراغ الحلقة وإسنادها يمسان طلابها بعد القبول
-js/app.js	function persistDiff(base, data) {	(٧٥١) الحفظ يكتب ما تغيّر وحده عن آخر لقطة من الخادم
-js/app.js	const _w = !_df ? _ref.set(data) : (_df.keys.length ? _ref.update(_df.patch) : Promise.resolve());	(٧٥١) update بالفرق لا set بالسجل كله
-js/app.js	(_df && _code === "not-found");	(٧٥١→٧٥٢) المستند المحذوف لا يحيا بنصفه (ضمن الرفض الدائم)
-js/app.js	else if (x.op === "patch") {	(٧٥١) الطابور يرفع الفرق ويبقي ما غيره غيرك أثناء الانقطاع
-js/app.js	remote.push({ type: x.type, doc: x.doc, prev });	(٧٥٢) المزامنة تعرف النسخة السابقة من الخادم
-js/app.js	if (Object.prototype.hasOwnProperty.call(obj, k) && persistEq(obj[k], _pv[k])) delete obj[k];	(٧٥٢) ما حذفه غيرك يحذف من الذاكرة
-js/app.js	function liveMe() {	(٧٥٢) ملف صاحب الجلسة يتابع
-js/app.js	try { liveMe(); } catch (e) { console.warn("liveMe:", e); }	(٧٥٢) المتابعة تبدأ مع التحميل
-js/app.js	const _perm = denied || ["invalid-argument", "failed-precondition"].indexOf(_code) > -1 ||	(٧٥٢) الرفض الدائم ليس حفظا ولا طابورا
+js/modules/data-boot.js	function persistDiff(base, data) {	(٧٥١) الحفظ يكتب ما تغيّر وحده عن آخر لقطة من الخادم
+js/modules/data-boot.js	const _w = !_df ? _ref.set(data) : (_df.keys.length ? _ref.update(_df.patch) : Promise.resolve());	(٧٥١) update بالفرق لا set بالسجل كله
+js/modules/data-boot.js	(_df && _code === "not-found");	(٧٥١→٧٥٢) المستند المحذوف لا يحيا بنصفه (ضمن الرفض الدائم)
+js/modules/data-boot.js	else if (x.op === "patch") {	(٧٥١) الطابور يرفع الفرق ويبقي ما غيره غيرك أثناء الانقطاع
+js/modules/data-boot.js	remote.push({ type: x.type, doc: x.doc, prev });	(٧٥٢) المزامنة تعرف النسخة السابقة من الخادم
+js/modules/data-boot.js	if (Object.prototype.hasOwnProperty.call(obj, k) && persistEq(obj[k], _pv[k])) delete obj[k];	(٧٥٢) ما حذفه غيرك يحذف من الذاكرة
+js/modules/data-boot.js	function liveMe() {	(٧٥٢) ملف صاحب الجلسة يتابع
+js/modules/data-boot.js	try { liveMe(); } catch (e) { console.warn("liveMe:", e); }	(٧٥٢) المتابعة تبدأ مع التحميل
+js/modules/data-boot.js	const _perm = denied || ["invalid-argument", "failed-precondition"].indexOf(_code) > -1 ||	(٧٥٢) الرفض الدائم ليس حفظا ولا طابورا
 js/app.js	function attRowHtml(r) {	(٧٥٣) قالبُ صفّ الحضور الواحد للوحات
 js/app.js	function factCardHtml(f, title) {	(٧٥٣) قالبُ بطاقة العدد الواحد للوحات
 firestore.rules	allow delete: if (canWrite() || isTeacher()) && oldScopeOk();	(٧٥٣) التنبيهات واعتماد الجلسات داخل النطاق
@@ -383,10 +383,10 @@ firestore.rules	allow delete: if teacherMay('delay_manage', true) && oldScopeOk(
 functions/index.js	async function assertNotLastAdmin(target) {	(٧٥٣) آخر مدير أو مالك لا يحذف
 functions/index.js	هذا الحسابُ ليس طلباً معلَّقاً	(٧٥٣) رفض الطلب لا يحذف حساباً فعالاً
 firestore.rules	allow list, delete: if isAdmin();	(٧٥٣) لا كتابة في pwVault — للمحو وحده
-js/app.js	(function pwVaultPurge() {	(٧٥٣) محو كلمات المرور المحفوظة
+js/modules/users-reports.js	(function pwVaultPurge() {	(٧٥٣) محو كلمات المرور المحفوظة
 firestore.rules	(٧٥٣) ومديرُ المنشأة رسائلَه هو وحدَها	(٧٥٣) مدير المسجد لا يقرأ رسائل غيره
-js/app.js	  const _mgrRead = !_r || _r === "admin" || _r === "owner";	(٧٥٣) مدير المنشأة يحمّل رسائله وحدها
+js/modules/data-boot.js	  const _mgrRead = !_r || _r === "admin" || _r === "owner";	(٧٥٣) مدير المنشأة يحمّل رسائله وحدها
 js/app.js	function dbArr(c) { return Array.isArray(DB[c]) ? DB[c] : []; }	(٧٥٣) مرآة المجموعة مصفوفة
 js/app.js	function meUser() { return STATE.user || {}; }	(٧٥٣) حساب الجلسة
-js/app.js	function isoLocal(d) {	(٧٥٣) اليوم بتوقيت الجهاز لا غرينتش
-js/app.js	const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));	(٧٥٣) نطاق الشهر لا يبدأ من آخر يوم في الشهر السابق
+js/modules/attendance-audio.js	function isoLocal(d) {	(٧٥٣) اليوم بتوقيت الجهاز لا غرينتش
+js/modules/facilities.js	const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));	(٧٥٣) نطاق الشهر لا يبدأ من آخر يوم في الشهر السابق

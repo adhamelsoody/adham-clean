@@ -34,7 +34,7 @@
 /* v8 (PWA): العاملُ لا يخزّن إلّا ملفّاتِ الموقع نفسِه. كانت قاعدةُ «الصور من الكاش أوّلاً»
    تشمل صوراً من نطاقاتٍ أخرى — ومنها صورُ المستخدمين في Firebase Storage بروابط فيها
    رموزُ وصولها — فتبقى في الجهاز بلا انتهاء. ورفعُ الرقم يمحو ما خُزّن منها. */
-const SW_VERSION = "mirath-v8";
+const SW_VERSION = "mirath-v9";
 const SHELL_CACHE = SW_VERSION + "-shell";
 const QURAN_CACHE = SW_VERSION + "-quran";
 
@@ -43,6 +43,26 @@ const SHELL = [
   "/", "/index.html", "/js/app.js", "/css/styles.css",
   "/js/auth.js", "/js/firebase-config.js", "/js/quran.js",
   "/js/topbar-dates.js",
+  /* (٧٥٤) أجزاءُ التطبيق — كانت ملفاً واحداً js/app.js */
+  "/js/modules/facilities.js",
+  "/js/modules/admin-students.js",
+  "/js/modules/users-reports.js",
+  "/js/modules/exams.js",
+  "/js/modules/bulk-operations.js",
+  "/js/modules/duty.js",
+  "/js/modules/settings-programs.js",
+  "/js/modules/plan-engine.js",
+  "/js/modules/points-payroll.js",
+  "/js/modules/audit-terms.js",
+  "/js/modules/registration-reports.js",
+  "/js/modules/teacher.js",
+  "/js/modules/mushaf.js",
+  "/js/modules/teacher-plans.js",
+  "/js/modules/student-parent.js",
+  "/js/modules/router.js",
+  "/js/modules/student-record.js",
+  "/js/modules/attendance-audio.js",
+  "/js/modules/data-boot.js",
   "/admin/shell.js", "/admin/dashboard.html", "/admin/soon.html",
 
   /* الملحقات: مربوطةٌ بكلّ صفحة، فتخزينُها يوفّر مئةَ كيلو في كلّ فتحة */
