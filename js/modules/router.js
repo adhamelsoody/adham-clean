@@ -928,8 +928,8 @@ function mountChrome() {
   try { offqBadge(); } catch (e) {}
   /* منتقيات ما بعد الرسم: عناصرُها تُبنى مع الصفحة فتُملأ بعدها */
   try {
-    if (document.getElementById("tmsgBox") && typeof tmsgRender === "function") tmsgRender();
-    if (document.getElementById("usKidBox") && typeof usKidRender === "function") usKidRender();
+    if (document.getElementById("tmsgBox")) tmsgRender();
+    if (document.getElementById("usKidBox")) usKidRender();
   } catch (e) {}
   try { updateNotifBadge(); } catch (e) {}
   /* صورة الشريط تُحدَّث مع كل رسم، فتظهر فور الحفظ بلا إعادة تحميل */
@@ -956,7 +956,7 @@ function sbTermCard() {
   if (!sb) return;
   let el = document.getElementById("sbTerm");
   const staff = ["admin", "adm", "edu", "teacher"].indexOf(String(STATE.iface || "")) > -1;
-  const tid = staff && typeof viewTermId === "function" ? viewTermId() : "";
+  const tid = staff ? viewTermId() : "";
   const t = tid ? (DB.terms || []).find(x => String(x.id) === String(tid)) : null;
   if (!t) { if (el) el.remove(); return; }
   if (!el) {
@@ -967,7 +967,7 @@ function sbTermCard() {
   const nS = (cur("students") || []).filter(s => s && s.status !== "متوقف").length;
   const nT = (cur("teachers") || []).filter(x => x && x.active !== false).length;
   const nC = (cur("circles") || []).length;
-  const st = (typeof TRM_STATE_AR !== "undefined" && typeof trmState === "function") ? (TRM_STATE_AR[trmState(t)] || "") : "";
+  const st = (typeof TRM_STATE_AR !== "undefined") ? (TRM_STATE_AR[trmState(t)] || "") : "";
   const n = (k, l) => `<div><strong>${toArabicDigits(k)}</strong><span>${l}</span></div>`;
   el.innerHTML = `<div class="sb-term-h">${ic("calendar", 15)}<span class="sb-term-name">${esc(t.name || "—")}</span>${
       st ? `<small>${esc(st)}${viewReadOnly() ? " · للقراءة" : ""}</small>` : ""}</div>
@@ -1006,7 +1006,7 @@ function mount() {
   /* (٦٧٧) مستوى الطالب في كلّ الشاشات من خطته — في الذاكرة وحدها */
   try { stuLevelAlign(); } catch (e) {}
   /* مغادرةُ المصحف تُغلق مستمعَه اللحظيّ */
-  try { if (STATE.page !== "mushaf" && typeof musLiveStop === "function" && MUS_LIVE.off) musLiveStop(); } catch (e) {}
+  try { if (STATE.page !== "mushaf" && MUS_LIVE.off) musLiveStop(); } catch (e) {}
   /* الواجهة تُصحَّح عند كل رسم، فلا يكفي تعديل STATE.iface يدوياً للتحايل */
   const allow = allowedIface();
   if (allow && STATE.iface !== allow) {
@@ -1681,7 +1681,7 @@ function circleCapBlock(circleId, studentId, silent) {
                ? DB.students.find(x => String(x.id) === String(studentId || "")) : null);
   if (st && String(st.circleId || "") === cid) return false;   /* فيها أصلاً */
   if (!circleFull(c)) return false;
-  if (!silent && typeof showToast === "function") {
+  if (!silent) {
     showToast("حلقة " + (c.name || "") + " مكتملة (" +
       toArabicDigits(Number(c.capacity) || 0) + " طالباً) — ارفع الحدَّ أو اختر حلقةً أخرى",
       "warn");
@@ -2238,7 +2238,7 @@ window.admInterviewDo = function (state) {
 
   /* القبول يُبلَّغ به وليّ الأمر — الطلب الصامت يُنسي صاحبه */
   try {
-    if (state === "accepted" && typeof msgFire === "function") {
+    if (state === "accepted") {
       msgFire("accepted", { student: { id: a.id, name: a.name, parent: a.phone },
                             name: a.name, date: todayISO() });
     }
@@ -2399,7 +2399,7 @@ function adminAdmissions() {
 
   const rows = list.length ? list.map(a => `<tr>
     <td><strong>${esc(a.name || "—")}</strong>
-      ${a.birth && typeof ageFromBirth === "function"
+      ${a.birth
         ? `<div class="muted" style="font-size:11px">${
             toArabicDigits(ageFromBirth(a.birth) ?? "—")} سنة</div>` : ""}</td>
     <td dir="ltr" class="pt-num" style="font-size:12px">${esc(a.phone || "—")}</td>

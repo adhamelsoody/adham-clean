@@ -1391,7 +1391,7 @@ function sardDirOfPlan(plan) {
 function sardStart(studentId, dir, beforeDate) {
   const l = sardLast(studentId, beforeDate);
   const _st = (cur("students") || []).find(x => String(x.id) === String(studentId));
-  const _pl = _st && typeof planOfStudent === "function" ? planOfStudent(_st) : null;
+  const _pl = _st ? planOfStudent(_st) : null;
   /* (٦٤٥) «أرجعه إلى سورة»: بدايةٌ كتبها المديرُ في بطاقة الطالب بعد آخر جلسة سرد تعلو المتابعة
      من حيث وقف — الأحدثُ هو القول، كموضع الحفظ (hifzPosTs). وما سُرد بعدها يمضي منه كالمعتاد */
   if (_pl && Number(_pl.sardPosTs) > 0 && Number(_pl.sardFromS) > 0) {
@@ -1505,9 +1505,9 @@ window.sardFinishDo = function (studentId) {
             const dir = H.dir === "forward" ? "forward" : H.dir === "backward" ? "backward"
               : (Number(H.fromS) > Number(H.toS) ? "backward" : "forward");
             const nx0 = stepFrom(last.s, last.a, dir);
-            const nx = nx0 && typeof reciteNorm === "function" ? reciteNorm(nx0, dir) : nx0;
+            const nx = nx0 ? reciteNorm(nx0, dir) : nx0;
             const lo = Math.min(Number(H.fromS), Number(H.toS)), hi = Math.max(Number(H.fromS), Number(H.toS));
-            const nmS = nx && nx.s && typeof surahName === "function" ? surahName(nx.s) : "";
+            const nmS = (nx && nx.s) ? surahName(nx.s) : "";
             if (nx && nx.s >= lo && nx.s <= hi && nmS) {
               st.plan = Object.assign({}, st.plan || {}, { hifzOn: true, hifzSura: nmS, hifzAyah: Math.max(1, Number(nx.a) || 1) });
               persistSet("students", st);
@@ -1901,7 +1901,7 @@ window.plBackStu = function () {
   const sid = PL_RETURN;
   PL_RETURN = "";
   try { closePanel(); } catch (e) {}
-  if (sid && typeof panelStudent === "function") panelStudent(sid);
+  if (sid) panelStudent(sid);
 };
 
 /* «زرّ الخيارات الخاصّ بالخطة الافتراضية: امسح ما بداخله فقط، والزرُّ يبقى»
@@ -3235,9 +3235,9 @@ function stuCommitOf(st) {
   /* (٧٤٣) طالبُ الخطة الافتراضية (بلا برنامج) كان لا يُوجد له برنامجٌ فيُحسب «حضور وغياب» دائماً،
      مهما ضُبطت درجةُ الالتزام في الخطة. وتُقرأ من خطة مسجد الطالب لا من مسجد مَن يعرض. */
   try {
-    if (!pg && st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st))
+    if (!pg && st && stuOnDefaultPlan(st))
       pg = (sysPrograms()).find(x => String(x.id) === "sys_default") || null;
-    if (pg && st && typeof planForStudent === "function") return planForStudent(st.id, () => dedCommitOf(pg));
+    if (pg && st) return planForStudent(st.id, () => dedCommitOf(pg));
   } catch (e) { console.warn("stuCommitOf:", e); }
   return dedCommitOf(pg);
 }
@@ -3294,7 +3294,7 @@ function prgStudentRows(p2) {
      يكرّر الطلابَ بزرّ «إنهاء البرنامج». فيُضمّ إليه من أُسند إلى السرد في سجلّه بلا خطة،
      ويُعرض موضعُه من آخر جلسة سرد، ويُنقل من هنا إلى البرنامج المحدَّد في إعداده */
   const _sard = String(id) === SARD_ID;
-  if (_sard && typeof sardStudents === "function") sardStudents().forEach(st => {
+  if (_sard) sardStudents().forEach(st => {
     if (!sIds[String(st.id)]) studs.push({ st: st, plan: {} });
   });
   return studs;
@@ -3306,7 +3306,7 @@ function prgStudentsSection(p2) {
   const id = p2.id;
   const studs = prgStudentRows(p2);
   const _sard = String(id) === SARD_ID;
-  const _sCfg = _sard && typeof sysPrgCfg === "function" ? sysPrgCfg(SARD_ID) : {};
+  const _sCfg = _sard ? sysPrgCfg(SARD_ID) : {};
   const _sardBtn = _sCfg.onEnd === "auto" && _sCfg.nextProgram ? "نقل إلى " + _sCfg.nextProgram : "إنهاء البرنامج";
   /* (السرد) ما يراه المعلّمُ لطالب السرد يُعرض هنا نفسُه: النطاقُ المضبوط في خطته (sardFromS…sardToS)
      والاتجاه، وآخرُ موضعٍ سُرد، وجلساتُ السرد المسجَّلة — كان الجدولُ يعرض المستوى والموضعَ ونسبةَ
@@ -4599,7 +4599,7 @@ window.lvbDel = function (rid) {
     const k = (DB.levels || []).findIndex(x => String(x.id) === String(r.rec.id));
     if (k > -1) DB.levels.splice(k, 1); }
   lvbRedraw();
-  if (r.rec && typeof mount === "function") mount();
+  if (r.rec) mount();
 };
 window.lvbPTog = function (rid, k) {
   const r = lvbRow(rid); const v = lvbPillar(r, k);

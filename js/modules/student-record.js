@@ -1715,7 +1715,7 @@ function stuCollect() {
     /* (٦٤٥) قائمةُ السور لم تُملأ بعد ورقمُ البداية القادمة معلّق: يُؤخذ اسمُه من رقمه، لا الاسمُ المؤقّت */
     const _fe = document.querySelector("#spSardFromSura");
     const _sx = _fe && _fe.dataset && _fe.dataset.sidx ? Number(_fe.dataset.sidx) : 0;
-    const _nm = _sx && typeof surahName === "function" ? surahName(_sx) : "";
+    const _nm = _sx ? surahName(_sx) : "";
     out.plan.sardFromSura = _sx ? (_nm || g("#spSardFromSura")) : g("#spSardFromSura");
     SP_SARD_PENDING = !!(_sx && !_nm);
     out.plan.sardFromAyah = Number(g("#spSardFromAyah")) || 1;
@@ -2488,7 +2488,7 @@ function panelStudent(id, keepDraft) {
       ${(function () {
         /* (٦٤٥) بعد أوّل جلسة: «من» هي البدايةُ القادمة نفسُها — من حيث وقف، أو ما أُرجع إليه.
            فتغييرُها إرجاعٌ للطالب إلى ما تختار، وتركُها كما هي لا يغيّر شيئاً */
-        const _nx = sardLast(s.id) && typeof sardStart === "function"
+        const _nx = sardLast(s.id)
           ? sardStart(s.id, sardDirOfPlan(planOfStudent(s))) : null;
         return _nx ? sardRow("spSardFrom", "من", sp0.sardFromSura, _nx.a, _nx.s)
                    : sardRow("spSardFrom", "من", sp0.sardFromSura, sp0.sardFromAyah);
@@ -2557,7 +2557,7 @@ function panelStudent(id, keepDraft) {
              وبلا اختيارٍ يتبع ما في خيارات برنامجه */ (function () {
           const _pg = (cur("programs") || []).concat(sysPrograms())
             .find(x => String(x.name) === String(s.program));
-          const _def = _pg && typeof dedCommitOf === "function" ? dedCommitOf(_pg) : "presentAbsent";
+          const _def = _pg ? dedCommitOf(_pg) : "presentAbsent";
           const _defH = ((typeof SYS_COMMIT !== "undefined" ? SYS_COMMIT : []).find(x => x.k === _def) || {}).h || "—";
           return `<div class="field"><label for="sp_commit">درجة الالتزام</label>
             <select id="sp_commit">
@@ -2876,7 +2876,7 @@ window.ayahCap = function (ayahId, suraId) {
   /* خانةٌ تعرض بعدّ صاحب النظام (ayahShow) حدُّها بذلك العدّ لا بعدّ
      المصحف: الفاتحةُ سبعٌ في المصحف وستٌّ في العرض، فلا يُسمح بسابعةٍ
      تُخزَّن ثامنةً لا وجودَ لها. */
-  if (el.dataset && el.dataset.shown === "1" && typeof ayahShow === "function") {
+  if (el.dataset && el.dataset.shown === "1") {
     cnt = ayahShow(Number(src ? src.value : 0) || 0, cnt) || cnt;
   }
   /* =======================================================================
@@ -3112,7 +3112,7 @@ window.tsdQtyRange = function (force) {
   }).then(function (r) {
     if (!r || r.error) {
       /* «أظهر خطأً واضحاً إن نقصت البيانات، بدل نهايةٍ خاطئة» */
-      if (r && r.error && typeof showToast === "function") showToast(r.error, "warn");
+      if (r && r.error) showToast(r.error, "warn");
       return;
     }
     /* النهايةُ سورةً وآيةً معاً — وقد تقع في سورةٍ تالية إن عبرتها الصفحة */
@@ -3444,7 +3444,7 @@ function spSyncEnginePlan(st, opts) {
       const changed = rec.sardFromS !== sfS || rec.sardFromA !== sfA || rec.sardToS !== stS || rec.sardToA !== stA;
       /* (٦٤٥) بعد أوّل جلسة: بدايةٌ غيرُ البداية القادمة إرجاعٌ صريحٌ للطالب — يُوسَم وقتُه فتعلو
          المتابعةَ من حيث وقف (sardStart). وتركُ «من» كما عُرضت لا يُوسَم */
-      if (!SP_SARD_PENDING && typeof sardLast === "function" && sardLast(st.id)) {
+      if (!SP_SARD_PENDING && sardLast(st.id)) {
         const _nx = sardStart(st.id, sardDirOfPlan(rec));
         if (_nx && (Number(_nx.s) !== sfS || Math.max(1, Number(_nx.a) || 1) !== sfA)) rec.sardPosTs = Date.now();
       }
@@ -3648,7 +3648,7 @@ function spSardProgress(s) {
   const pos = (o) => o && o.s ? (nameOf(o.s) || "سورة " + toArabicDigits(o.s)) + (o.a ? " — آية " + toArabicDigits(o.a) : "") : "";
   const last = sardLast(s.id);
   const pl = planOfStudent(s);
-  const next = last && typeof sardStart === "function" ? sardStart(s.id, sardDirOfPlan(pl)) : null;
+  const next = last ? sardStart(s.id, sardDirOfPlan(pl)) : null;
   const rows = dbArr("recitations").filter(r => r &&
     String(r.studentId) === String(s.id) && String(r.kind || "") === SARD_KIND);
   const lastDate = rows.map(r => String(r.date || "")).sort().pop() || "";
@@ -3661,7 +3661,7 @@ function spSardProgress(s) {
       const L = (list || []).filter(x => x && x.i && x.n); if (!L.length) return;
       if (!(Array.isArray(SP_SURAHS) && SP_SURAHS.length)) SP_SURAHS = L;
       if (!QSURAHS) QSURAHS = list;
-      if (last && !next && typeof sardStart === "function") {
+      if (last && !next) {
         const nx = sardStart(s.id, sardDirOfPlan(pl));
         const el = document.querySelector('[data-spsard-next="' + String(s.id).replace(/"/g, "") + '"]');
         if (nx && nx.s && el) { el.setAttribute("data-spsard-s", nx.s); el.setAttribute("data-spsard-a", nx.a || 0); }
@@ -3735,7 +3735,7 @@ window.sardBackSave = function (sid, sS, aA) {
     if (r[0] === false) { showToast("لم يُحفظ الإرجاع — راجع الصلاحيات", "warn"); return; }
     closeModal();
     showToast("سيبدأ " + (st.name || "الطالب") + " جلستَه القادمة من " + (name || ("سورة " + toArabicDigits(S))) + " " + toArabicDigits(A), "success");
-    try { if (document.querySelector(".sp-page") && typeof panelStudent === "function") panelStudent(st.id); else mount(); } catch (e) {}
+    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) {}
   });
 };
 
@@ -3751,7 +3751,7 @@ window.sardBackSave = function (sid, sS, aA) {
 function planBackStart(pl) {
   try {
     const lv = pl && pl.levelId ? (cur("levels") || []).find(x => String(x.id) === String(pl.levelId)) : null;
-    const rg = lv && typeof lvRangeOf === "function" ? lvRangeOf(lv) : null;
+    const rg = lv ? lvRangeOf(lv) : null;
     if (rg && rg.start && Number(rg.start.s) > 0) return { s: Number(rg.start.s), a: Number(rg.start.a) || 1, lv: lv.name };
   } catch (e) {}
   return dirOf(pl && pl.direction) === "backward" ? { s: 114, a: 1 } : { s: 1, a: 1 };
@@ -3763,7 +3763,7 @@ window.planBackOpen = function (sid) {
   if (!pl) { showToast("لا خطةَ لهذا الطالب", "warn"); return; }
   if (planIsSard(pl)) { window.sardBackOpen(sid); return; }
   const r0 = meUser().role || "";
-  if (r0 === "teacher" && typeof teacherCan === "function" && !teacherCan("editPlan")) {
+  if (r0 === "teacher" && !teacherCan("editPlan")) {
     showToast("تعديلُ موضع الخطة غيرُ متاحٍ في صلاحياتك", "warn"); return;
   }
   const dir = dirOf(pl.direction);
@@ -3812,7 +3812,7 @@ window.planBackSave = function (sid, sS, aA) {
     try { if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) Object.keys(CUR_MEMO).forEach(k => delete CUR_MEMO[k]); } catch (e) {}
     closeModal();
     showToast("سيبدأ " + (st.name || "الطالب") + " حفظَه القادم من " + (name || ("سورة " + toArabicDigits(S))) + " " + toArabicDigits(A), "success");
-    try { if (document.querySelector(".sp-page") && typeof panelStudent === "function") panelStudent(st.id); else mount(); } catch (e) {}
+    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) {}
   });
 };
 function planBackBtn(sid) {
@@ -4139,7 +4139,7 @@ function planSupersedeOthers(rec) {
     if (!o || String(o.id) === String(rec.id) || o.superseded === true) return;
     if (String(o.studentId == null ? "" : o.studentId) !== sid) return;
     o.superseded = true; o.supersededBy = String(rec.id); o.supersededAt = now;
-    if (typeof PLAN_EXTRA !== "undefined" && PLAN_EXTRA[o.id] && typeof persistPlan === "function") persistPlan(o.id);
+    if (typeof PLAN_EXTRA !== "undefined" && PLAN_EXTRA[o.id]) persistPlan(o.id);
     else persistSet("plans", o);
   });
 }
@@ -4392,8 +4392,7 @@ window.stuSave = function (id) {
        ===================================================================== */
     const _cRec0 = stuCircleRec(before || s, s.circle);
     const _newCid = _cRec0 ? String(_cRec0.id) : "";
-    if (_newCid && String(_newCid) !== String(s.circleId || "") &&
-        typeof circleCapBlock === "function" && circleCapBlock(_newCid, s.id)) {
+    if (_newCid && String(_newCid) !== String(s.circleId || "") && circleCapBlock(_newCid, s.id)) {
       /* ويُردُّ السجلُّ إلى ما كان: اسمُ الحلقة كُتب في الذاكرة قبل الحارس،
          فلو تُرك بقي الاسمُ الجديدُ مع معرّفٍ قديمٍ — تناقضٌ بلا حفظ. */
       if (before) {
@@ -4427,7 +4426,7 @@ window.stuSave = function (id) {
        ===================================================================== */
     let pin = dys;
     try {
-      if (Array.isArray(dys) && typeof studentCircleDays === "function") {
+      if (Array.isArray(dys)) {
         const cDays = studentCircleDays(s) || [];
         const same = cDays.length === dys.length &&
                      cDays.every(function (x) { return dys.indexOf(x) > -1; });

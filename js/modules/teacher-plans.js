@@ -912,8 +912,7 @@ async function saveBulkDuty() {
        ولا يُكرَّر: نوعٌ واحدٌ في يومٍ واحدٍ يُحدَّث ولا يُضاعف.
        ===================================================================== */
     try {
-      const base = (typeof TSTU !== "undefined" && TSTU && String(TSTU.id) === String(st.id)
-                    && typeof tstuDay === "function")
+      const base = (typeof TSTU !== "undefined" && TSTU && String(TSTU.id) === String(st.id))
         ? tstuDay()
         : (attDate());
       const dAsg = draft.day === "tomorrow"

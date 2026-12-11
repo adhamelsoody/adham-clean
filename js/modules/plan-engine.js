@@ -201,7 +201,7 @@ function planPillarDays(kind, plan, studentId) {
   if (Array.isArray(own)) return own;
   const sid = studentId != null ? studentId : (plan && plan.studentId);
   const st = (DB.students || []).find(x => String(x.id) === String(sid));
-  const sd = (st && typeof stuDutyDays === "function") ? (stuDutyDays(st) || []) : [];
+  const sd = st ? (stuDutyDays(st) || []) : [];
   if (sd.length) return sd;
   /* ولا أيامَ دوامٍ له: فأيامُ الدراسة في النظام كلُّها (جامعُ أيام الأنواع)
      — الركنُ يُولَّد في كلّ يوم دراسة، ولا يُولَّد في يومٍ لا دراسةَ فيه */
@@ -930,9 +930,7 @@ window.manuAssignDo = function () {
          ================================================================= */
       direction: MANU.dir
         ? spDirKey(MANU.dir)
-        : (plan && typeof planDirOf === "function"
-            ? planDirOf(plan, MANU.kind)
-            : (plan ? dirOf(plan.direction) : "forward")),
+        : (plan ? planDirOf(plan, MANU.kind) : "forward"),
       termId: activeTermId(),
       ts: Date.now()
     };
@@ -1220,7 +1218,7 @@ function quotaState(studentId, dateISO) {
   const plan = (cur("plans") || []).find(p => String(p.studentId) === String(studentId));
   /* السردُ بلا مقدار (٤٦٤): كان النصابُ يأخذ لكلّ نوعٍ لا واجبَ له مقدارَه الافتراضيّ،
      فيُعرض لطالب السرد «حفظ ٠/١ · مراجعة ٠/٢» — نصابٌ ليس من برنامجه */
-  if (plan && typeof planIsSard === "function" && planIsSard(plan)) return null;
+  if (plan && planIsSard(plan)) return null;
   const cfg = quotaCfg(plan);
   if (!cfg) return null;
 
@@ -1238,7 +1236,7 @@ function quotaState(studentId, dateISO) {
     /* المنجز: ما سُمّع فعلاً — الجلسات الجزئية تُحسب بمقدارها */
     const done = list.reduce((n, a) => {
       /* (E12) المنجَزُ بالمعيار الواحد asgDone كعلامات الحلقة */
-      if (typeof asgDone === "function" ? asgDone(a) : a.status === "done") return n + (Number(a.doneQty) || Number(a.qty) || 0);
+      if (asgDone(a)) return n + (Number(a.doneQty) || Number(a.qty) || 0);
       return n + (Number(a.doneQty) || 0);        /* جلساتٌ جزئية على واجبٍ مفتوح */
     }, 0);
     const need = list.reduce((n, a) => n + (Number(a.qty) || 0), 0) || (_fb ? Number(t.qty) || 0 : 0);
@@ -2455,7 +2453,7 @@ function revFixBound(a) {
   try {
     const st = (cur("students") || []).find(x =>
       String(x.id) === String(a && a.studentId));
-    const plan = (st && typeof planOfStudent === "function")
+    const plan = st
       ? planOfStudent(st) : null;
     if (!plan) return null;
     /* بالحارسين نفسِهما اللذين يولّدان التثبيت: ركنٌ مضبوطٌ في خطة هذا
@@ -2485,7 +2483,7 @@ function revFixBound(a) {
 function revPriorSpan(a, dir) {
   try {
     const st = (cur("students") || []).find(x => String(x.id) === String(a && a.studentId));
-    const plan = (st && typeof planOfStudent === "function") ? planOfStudent(st) : null;
+    const plan = st ? planOfStudent(st) : null;
     if (!plan) return null;
     let ps = 0, pa = 1;
     const cp = (plan.carryPos || {}).hifz;
@@ -2527,7 +2525,7 @@ function hifzLimitFor(a) {
     let hd = "";
     try {
       const pl = planOfStudent({ id: a.studentId });
-      hd = pl && typeof planDirOf === "function" ? planDirOf(pl, "hifz") : "";
+      hd = pl ? planDirOf(pl, "hifz") : "";
     } catch (e) { hd = ""; }
     if (hd && hd !== dir) {
       const Lh = hifzLimitFor(Object.assign({}, a, { direction: hd, _revConv: true }));
@@ -3109,13 +3107,13 @@ function asgOf(studentId) {
    ========================================================================= */
 function planPctOf(plan, st) {
   let lp = null;
-  try { lp = plan && typeof levelProgress === "function" ? levelProgress(plan) : null; } catch (e) {}
+  try { lp = plan ? levelProgress(plan) : null; } catch (e) {}
   if (lp) return Number(lp.pct) || 0;
   return Number(plan && plan.progress) || Number(st && st.progress) || 0;
 }
 /* للطالب: خطتُه ثمّ تقدّمُها */
 function stuPctOf(st) {
-  return planPctOf(st && typeof planOfStudent === "function" ? planOfStudent(st) : null, st);
+  return planPctOf(st ? planOfStudent(st) : null, st);
 }
 
 /* واجباتُ طالبٍ في الفترة النشطة — بالفرز نفسِه الذي في asgTermList */
@@ -3632,7 +3630,7 @@ function repeatState(plan) {
   return {
     mode: cfg.mode, times: cfg.times, done: cur_,
     modeAr: (REPEAT_MODES.find(m => m.k === cfg.mode) || {}).h || "",
-    surah: last && typeof surahName === "function" ? surahName(last.toS) : ""
+    surah: last ? surahName(last.toS) : ""
   };
 }
 
@@ -3700,7 +3698,7 @@ window.ayahStore = ayahStore;
    ========================================================================= */
 function asgAyahShown(s, a, isStart) {
   const n = Number(a) || 0;
-  const raw = (isStart && typeof skipBasmala === "function")
+  const raw = isStart
     ? skipBasmala(s, n || 1) : n;
   return ayahShow(s, raw);
 }
@@ -3761,7 +3759,7 @@ function nextHifzFrom(plan, forDate) {
        ٣· فإن لم يُغلَق الواجبُ أصلاً وله تسميعٌ مسجَّل، فآخرُ تسميعِ حفظٍ
           في السجلّ — فالتسميعُ هو الواقعُ الذي بلغه الطالب. */
   let done = hifzDone(asgTermOf(plan.studentId));
-  if (!done && typeof asgOf === "function") done = hifzDone(asgOf(plan.studentId));
+  if (!done) done = hifzDone(asgOf(plan.studentId));
   if (!done) {
     const rec = dbArr("recitations")
       .filter(r => r && String(r.studentId) === String(plan.studentId) &&
@@ -3868,7 +3866,7 @@ function nextHifzFrom(plan, forDate) {
      الافتراضية، وإلا موضعُه الحالي. */
   const ps = pillarStartOf("hifz");
   const _s0 = Number(plan.hifzFromS) || ps || Number(plan.currentS) || 0;
-  const _pa = !Number(plan.hifzFromS) && ps && typeof pillarStartAyahOf === "function" ? pillarStartAyahOf("hifz") : 0;
+  const _pa = (!Number(plan.hifzFromS) && ps) ? pillarStartAyahOf("hifz") : 0;
   return { s: _s0,
            a: skipBasmala(_s0, Number(plan.hifzFromA) || _pa || Number(plan.currentA) || 1),
            after: false };
@@ -3931,7 +3929,7 @@ function revDirFor(plan, st) {
     if (String(p0.revDir || "").trim()) return dirOf(p0.revDir);
     /* وطالبُ الخطة الافتراضية: اتجاهُ مراجعتها إن حُدّد فيها فعلاً (خطة مسجده إن كانت) — لا الافتراضيُّ
        المبنيُّ في sysPrgCfg («من الفاتحة») الذي لم يختره أحد */
-    if (st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
+    if (st && stuOnDefaultPlan(st)) {
       const d = defRevDirStored(st);
       if (d) return dirOf(d);
     }
@@ -3956,7 +3954,7 @@ function defRevDirStored(st) {
    (٧٤٦) فيُستبدل مقدارُ الطالب. وغيرُه على حاله (planQtyOf). */
 function revQtyFor(st, q0) {
   try {
-    if (st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st)) {
+    if (st && stuOnDefaultPlan(st)) {
       /* ما في بطاقته، ثمّ ما ضُبط في الخطة — بلا «وجه» مفترضٍ لم يضبطه أحد */
       const dv = (sysDefaultPlanVals(st)) || {};
       const n = Number(PLAN_QTY_NUM[String(((st.plan || {}).revQty) || dv.revQty || "")]) || 0;
@@ -4043,8 +4041,7 @@ function planQtyOf(plan, hwKey) {
     try {
       const st1 = dbArr("students")
         .find(x => x && String(x.id) === String(plan.studentId));
-      if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&
-          typeof sysDefaultPlanVals === "function") {
+      if (st1 && stuOnDefaultPlan(st1)) {
         const dv = sysDefaultPlanVals(st1) || {};
         const dn = Number(PLAN_QTY_NUM[String(k === "hifz" ? dv.hifzQty : dv.revQty || "")]) || 0;
         if (dn > 0) return dn;
@@ -4250,7 +4247,7 @@ generateAssignments = (function (orig) {
     try {
       const st0 = dbArr("students")
         .find(x => x && String(x.id) === String(studentId));
-      const pl0 = st0 && typeof planOfStudent === "function" ? planOfStudent(st0) : null;
+      const pl0 = st0 ? planOfStudent(st0) : null;
       PLAN_SCOPE_CTX = (pl0 && pl0.lvScope) || null;
     } catch (e) { PLAN_SCOPE_CTX = null; }
     try { return orig.apply(this, arguments); }
@@ -4786,7 +4783,7 @@ function asgFollowsPlan(a) {
      لا يجعل الواجبَ بكراً فيُزاح موضعُه وقد سُمّع فعلاً. */
   const recs = dbArr("recitations");
   if (recs.some(function (r) { return r && String(r.asgId) === String(a.id); })) return false;
-  if (typeof asgDone === "function" && asgDone(a)) return false;
+  if (asgDone(a)) return false;
   return true;
 }
 
@@ -4934,7 +4931,7 @@ function todayAssignments(studentId, dateISO, persist) {
       }
       /* وما تحرّك موضعُه بتقدّم الخطة يُكتب — إن كان يتبعها أصلاً.
          والكتابةُ هنا وحدَها: العرضُ (persist=false) لا يكتب شيئاً. */
-      if (a !== old && typeof asgFollowsPlan === "function" && asgFollowsPlan(old)) {
+      if (a !== old && asgFollowsPlan(old)) {
         const d = asgPlanDiff(old, a);
         if (d) {
           Object.keys(d).forEach(function (k) { old[k] = d[k]; });
@@ -4963,7 +4960,7 @@ function todayAssignments(studentId, dateISO, persist) {
                      String(a.kind).indexOf("hifz") === 0 &&
                      a.status === "done" && a.toS && a.surahEnd === undefined)
         .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-      if (unmarked && typeof markSurahEnd === "function") {
+      if (unmarked) {
         markSurahEnd(unmarked).then(v => { if (v) mount(); });
       }
     } catch (e) {}
@@ -5133,7 +5130,7 @@ function rollForward(studentId, fromDate, toDate) {
   /* (٦٩٣) من أنهى مستواه لا واجبَ له، فلا تعويضَ يُرحَّل إليه */
   try {
     const _st = (cur("students") || []).find(x => String(x.id) === String(studentId));
-    if (_st && typeof stuLvDone === "function" && stuLvDone(_st)) return 0;
+    if (_st && stuLvDone(_st)) return 0;
   } catch (e) {}
   /* لا ترحيلَ من يومٍ في فترةٍ مؤرشفة: حسابُها أُقفل */
   try {
@@ -5152,7 +5149,7 @@ function rollForward(studentId, fromDate, toDate) {
   /* يوم إجازة الحلقة لا يُحاسَب عليه الطالب — نصّت المواصفات:
      «لكي لا يتأثّر الطلاب ولا تُحسب عليهم متأخّرات تعويضية» */
   const stRec = (cur("students") || []).find(x => String(x.id) === String(studentId));
-  if (stRec && typeof isHoliday === "function" &&
+  if (stRec &&
       isHoliday(stRec.circleId || "", fromDate)) {
     (cur("assignments") || []).forEach(a => {
       if (String(a.studentId) !== String(studentId)) return;
@@ -5168,7 +5165,7 @@ function rollForward(studentId, fromDate, toDate) {
      أوّلاً (ما يفعله فتحُ الشاشة نفسُه)، ثمّ تُعامَل كغيرها. ولا يعمل بأثرٍ رجعيّ: الترحيلُ
      يومٌ بيوم من حين يُنادى */
   if (!(cur("assignments") || []).some(a => a && String(a.studentId) === String(studentId) &&
-        String(a.date) === String(fromDate)) && typeof todayAssignments === "function") {
+        String(a.date) === String(fromDate))) {
     try { todayAssignments(studentId, fromDate, true); } catch (e) { console.warn("rollForward/gen:", e); }
   }
   const pend = (cur("assignments") || []).filter(a =>
@@ -5181,7 +5178,7 @@ function rollForward(studentId, fromDate, toDate) {
   /* (٧٤٢) «في الخطة الافتراضية لا حفظَ بتعويض — إذا كان له واجبان لا يزيد عن واجبين»: طالبُ الخطة
      الافتراضية لا يُرحَّل إليه تعويضٌ ولا فارق. ما فاته يُحسب فائتاً (يدخل العجزَ في التقارير)
      والخطةُ تحمله: الحفظُ يبدأ غداً من آخر ما سُمّع. */
-  const _noMk = !!(stRec && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(stRec));
+  const _noMk = !!(stRec && stuOnDefaultPlan(stRec));
 
   /* (٧٤٣) «درجةُ الالتزام تعمل بالشكل المطلوب»: كانت تُضبط في الخطة وفي بطاقة الطالب ولا يقرؤها شيء
      (stuCommitOf بلا مستدعٍ) — فيُطالَب الجميعُ بالشيء نفسِه أيّاً كانت. وهي «متى يُطالَب الطالبُ بما فاته»
@@ -5192,7 +5189,7 @@ function rollForward(studentId, fromDate, toDate) {
        withExcuse     حالَ الحضور والغياب والاستئذان: الاستئذانُ لا يُعفي
        short          حالَ تسميعِ أقلَّ من المطلوب: الغيابُ والاستئذانُ معفَيان، والناقصُ يُرحَّل */
   let _cm = "presentAbsent";
-  try { if (stRec && typeof stuCommitOf === "function") _cm = String(stuCommitOf(stRec) || "presentAbsent"); } catch (e) {}
+  try { if (stRec) _cm = String(stuCommitOf(stRec) || "presentAbsent"); } catch (e) {}
   const _cmExempt = (a, why) => { a.status = "excused"; a.settled = true; a.note = "درجة الالتزام: " + why; persistSet("assignments", a); };
 
   /* قواعد هذه الخطة: المعطَّلة منها لا تعمل — كانت تُعرض ولا تُقرأ */
@@ -5282,7 +5279,7 @@ function rollForward(studentId, fromDate, toDate) {
 
   /* من غادر بعد بلوغ الحدّ يُعفى ممّا لم يُسمَّع: حضر أكثر الحلقة ولم
      يتخلّف. ومن غادر قبله يُحتسب عليه — لا يُعفى من انصرف في أوّلها. */
-  const leftShare = (att && att.leftAt && typeof attendedShare === "function")
+  const leftShare = (att && att.leftAt)
     ? attendedShare(stRec, att, fromDate) : null;
 
   pend.forEach(a => {
@@ -6028,7 +6025,7 @@ window.planPromoteDo = function (planId, levelId) {
     showToast("رُقّي إلى " + lv.name, "success");
     mount();
     /* (٧٣٥) بطاقةُ الطالب المفتوحة تُعاد بالمستوى الجديد — mount لا يرسمها فبقيت على القديم */
-    try { if (st && document.querySelector(".sp-page") && typeof panelStudent === "function") panelStudent(st.id, true); } catch (e) {}
+    try { if (st && document.querySelector(".sp-page")) panelStudent(st.id, true); } catch (e) {}
     return true;
   });
 };

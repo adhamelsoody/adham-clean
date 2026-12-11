@@ -352,7 +352,7 @@ js/modules/teacher.js	function asgDayFrozen(list, saved) {	(٧٤٥) واجبات
 js/modules/plan-engine.js	try { if (a && a.daySnap !== true) asgDaySnap(a); }	(٧٤٥) تثبيت واجبات اليوم عند أول اعتماد
 js/modules/plan-engine.js	let QL_HDR = null;	(٧٤٦) أسطر عناوين السور في الوجه التنازلي
 js/modules/plan-engine.js	(back ? ln.segs.slice().reverse() : ln.segs).forEach(function (g) {	(٧٤٦) طرف المدى إلى الوراء
-js/modules/plan-engine.js	if (st1 && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(st1) &&	(٧٤٦) مقدار طالب الخطة الافتراضية منها
+js/modules/plan-engine.js	if (st1 && stuOnDefaultPlan(st1)) {	(٧٤٦) مقدار طالب الخطة الافتراضية منها
 js/modules/teacher.js	function asgDaySnapView(sid, day, saved) {	(٧٤٦) حفظ واجبات اليوم عند عرضها
 js/modules/teacher.js	    if (asgSnapFrozen(a)) return a;	(٧٤٦) المحفوظ يعرض كما حفظ
 js/modules/plan-engine.js	function revDirFor(plan, st) {	(٧٤٧) اتجاه المراجعة من خطة الطالب

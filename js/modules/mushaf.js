@@ -685,7 +685,7 @@ function saveMark(st, key, kind) {
      والقاعدةُ على الخادم تفحص المفتاحَ نفسَه بتاريخ الخادم. */
   const prevMk = DB.mushafMarks.find(x => String(x.id) === id);
   if (prevMk && prevMk.date && String(prevMk.date) !== todayISO() &&
-      u.role === "teacher" && typeof teacherCan === "function" && !teacherCan("editMarks")) {
+      u.role === "teacher" && !teacherCan("editMarks")) {
     showToast("تأشيرُ يومٍ مضى لا يُعدَّل — الصلاحيةُ غيرُ مفعَّلةٍ لحسابك", "warn");
     return;
   }
@@ -2136,7 +2136,7 @@ function mushafSheet(n) {
     const k = m.marks[key];
     const cls = k ? " marked " + musMark(k).cls : "";
     const dk = k ? (m.dkind || {})[key] : "";
-    const dc = dk && typeof musDutyColor === "function" ? musDutyColor(dk) : "";
+    const dc = dk ? musDutyColor(dk) : "";
     const sty = dc ? ` style="background:${esc(dc)}"` : "";
     const ttl = k ? ` title="${esc(musMark(k).h + (dk && MUSD.name && String(MUSD.kind) === String(dk)
       ? " — " + MUSD.name : ""))}"` : "";
@@ -2241,7 +2241,7 @@ function mushafSheet(n) {
       /* لونُ الخطأ بحسب نوع الواجب متى حدّدته الإدارةُ لركنه، وإلّا فلونُ
          نوع الخطأ كما هو — فلا يُفقد تمييزُ النسيان من التشكيل. */
       const dk = k ? (m.dkind || {})[key] : "";
-      const dc = dk && typeof musDutyColor === "function" ? musDutyColor(dk) : "";
+      const dc = dk ? musDutyColor(dk) : "";
       const sty = dc ? ` style="background:${esc(dc)}"` : "";
       const ttl = k ? ` title="${esc(musMark(k).h + (dk && MUSD.name && String(MUSD.kind) === String(dk)
         ? " — " + MUSD.name : ""))}"` : "";
@@ -2291,7 +2291,7 @@ function mushafPage() {
   try { musLiveSync(musSt ? musSt.id : ""); } catch (e) {}
   m.marks = musSt ? studentMarks(musSt) : (isReader ? {} : m.marks);
   /* نوعُ الواجب لكلّ علامة — ليُلوَّن الخطأُ بلون ركنه حين تحدّده الإدارة */
-  m.dkind = musSt && typeof studentMarkDuty === "function" ? studentMarkDuty(musSt) : {};
+  m.dkind = musSt ? studentMarkDuty(musSt) : {};
 
   /* الفرشة: الصفحة اليمنى هي الأقدم رقماً لأن القراءة من اليمين لليسار،
      تماماً كالمصحف الورقي المفتوح. الشاشات الضيقة تعرض صفحة واحدة. */
@@ -2446,7 +2446,7 @@ function mushafPage() {
       <span class="mus-duty-h">${ic("book", 15)} ${esc(a.kindName || MUSD.name || "واجب")}
         — ${esc((stn && stn.name) || "")}</span>
       ${a.fromS ? `<span class="muted">${esc(tstuRange(a))}</span>` : ""}
-      ${a.status === "pending" && typeof teacherCan === "function" && teacherCan("recite")
+      ${a.status === "pending" && teacherCan("recite")
         ? `<button type="button" class="btn btn-primary btn-sm"
             onclick="window.recvOpen('${jsAttr(a.id)}')">${ic("check", 15)} ${
             String(a.kind || "").replace("_makeup", "") === "sard" && !(Number(a.toS) > 0)

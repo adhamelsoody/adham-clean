@@ -533,7 +533,7 @@ function ptAcctOf(id) {
 
   const st = dbArr("students")
     .find(x => x && String(x.id) === sid);
-  if (st && typeof spAccountOf === "function") { u = spAccountOf(st); if (u) return u; }
+  if (st) { u = spAccountOf(st); if (u) return u; }
 
   const t = dbArr("teachers")
     .find(x => x && String(x.id) === sid);
@@ -950,7 +950,7 @@ function ptDeleteRecs() {
     }
     DB[coll] = (DB[coll] || []).filter(x => String(x.id) !== String(id));
     persistDelete(coll, id);
-    if (coll === "students" && r.idNo && typeof idIdxDrop === "function") {
+    if (coll === "students" && r.idNo) {
       try { idIdxDrop(r.idNo, id); } catch (e) { console.warn("idIdxDrop:", e); }
     }
     done++;

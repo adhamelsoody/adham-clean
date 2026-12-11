@@ -832,7 +832,7 @@ function rwdEligible(r, st) {
       r.levelIds.indexOf(String(st.levelId || "")) === -1) return false;
 
   /* العمر */
-  const age = (st.birth && typeof ageFromBirth === "function") ? ageFromBirth(st.birth) : null;
+  const age = (st.birth) ? ageFromBirth(st.birth) : null;
   if (age != null) {
     if (r.minAge && age < Number(r.minAge)) return false;
     if (r.maxAge && age > Number(r.maxAge)) return false;

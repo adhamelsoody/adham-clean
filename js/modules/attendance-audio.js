@@ -138,7 +138,7 @@ function attAbsentBar(studentId, dateISO, forStudent) {
 function attBlocksRecite(studentId, dateISO, silent) {
   const a = attStatusOf(studentId, dateISO);
   if (!a || !attIsAbsent(a.status)) return false;
-  if (!silent && typeof showToast === "function") {
+  if (!silent) {
     showToast("الطالبُ مُسجَّلٌ اليومَ «" +
       (attLabel(a.status, a.kind)) +
       "» — لا تسميعَ له. غيّر تحضيرَه إن حضر.", "warn");
@@ -1578,7 +1578,7 @@ window.attOf = attOf;
 /* سجلات يوم واحد لطلاب النطاق الحالي، على هيئة خريطة studentId -> سجل */
 /* الحلقةُ المعروضة في شاشة التحضير — الفجرُ أو العصر، ولكلٍّ سجلُّه */
 function attCircle() {
-  if (STATE.attCircle === undefined && typeof workCircleInit === "function") workCircleInit();
+  if (STATE.attCircle === undefined) workCircleInit();
   return String(STATE.attCircle || "");
 }
 window.attCircleSet = function (cid) {
@@ -2315,7 +2315,7 @@ function tcrcView() {
   /* (E12 · E20) «منجَز» بالمعيار الواحد asgDone، والمستأذنُ المُعفى ليس متبقّياً ولا مطلوباً —
      كان المستأذنُ يُعدّ متبقّياً، والمنجَزُ يُقرأ بالحالة وحدها هنا وبغيرها هناك */
   const _req = asg.filter(a => a && a.status !== "excused");
-  const left = _req.filter(a => !(typeof asgDone === "function" ? asgDone(a) : a.status === "done")).length;
+  const left = _req.filter(a => !(asgDone(a))).length;
   const pct = _req.length ? Math.round((_req.length - left) / _req.length * 100) : 0;
   const marked = studs.filter(s => map[String(s.id)]).length;
   const attPct = studs.length ? Math.round(marked / studs.length * 100) : 0;
@@ -3019,8 +3019,7 @@ document.addEventListener("click", (e) => {
         const _newCir = val("#es_circle", s.circle);
         const _esRec0 = stuCircleRec(s, _newCir);
         const _newId  = _esRec0 ? String(_esRec0.id) : "";
-        if (_newId && String(_newId) !== String(s.circleId || "") &&
-            typeof circleCapBlock === "function" && circleCapBlock(_newId, s.id)) { recRestore(s, _esSnap); break; }
+        if (_newId && String(_newId) !== String(s.circleId || "") && circleCapBlock(_newId, s.id)) { recRestore(s, _esSnap); break; }
       }
       let esCircleRec = stuCircleRec(s, val("#es_circle", s.circle));
       /* (D16) الحلقةُ من المسجد المختار: إن كانت باسمها حلقةٌ فيه فهي هي، وإلّا رُدّ الحفظ —
@@ -3078,7 +3077,7 @@ document.addEventListener("click", (e) => {
       saveOrUndo("students", s, () => recRestore(s, _esSnap)).then(ok => {
         if (!ok) return;
         /* برنامجٌ أو مستوىً أُسند هنا: منهجُه الذي يمشي عليه */
-        if (esChg && typeof stuAdoptLevel === "function") stuAdoptLevel(s);
+        if (esChg) stuAdoptLevel(s);
         closeModal(); mount();
         showToast("تم حفظ تعديلات الطالب");
       });

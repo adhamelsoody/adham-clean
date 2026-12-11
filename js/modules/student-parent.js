@@ -231,7 +231,7 @@ function studentDuties(st, forTomorrow) {
        • زرّ المقرأة إن فُعّلت لحلقته. */
   const stCircle = (cur("circles") || []).find(c =>
     String(c.id) === String(st.circleId) || String(c.name) === String(st.circle));
-  const maqBox = (stCircle && typeof maqraahBtn === "function") ? maqraahBtn(stCircle) : "";
+  const maqBox = stCircle ? maqraahBtn(stCircle) : "";
 
   /* خطٌّ أكبر وأزرارٌ أوسع — الصنف يُحقن على الحاوية */
   const elderCls = elderClass(st);
@@ -352,7 +352,7 @@ function parentDashboard() {
 
     const pl = (cur("plans") || []).find(p => String(p.studentId) === String(k.id));
     let prog = null;
-    try { prog = pl && typeof levelProgress === "function" ? levelProgress(pl) : null; } catch (e) {}
+    try { prog = pl ? levelProgress(pl) : null; } catch (e) {}
 
     const debts = (asgDebts(k.id)).length;
 
@@ -566,11 +566,11 @@ function stuStats(st) {
   const recs = studentRecs(st);
   /* (C9 · K01) الحضورُ من مصدر المعلّم نفسِه (tstuAttStats): cur يحصره في الفترة النشطة ويُسقط
      سجلّاتِ الدوام — كان الطالبُ ووليُّه يريان كلَّ الفترات فتختلف النسبةُ عمّا يراه المعلّم */
-  const att  = (typeof cur === "function" && st)
+  const att  = st
     ? (cur("attendance") || []).filter(a => a && !a.staffId && String(a.studentId) === String(st.id))
     : (studentAtt(st));
   const plan = studentPlan(st);
-  const lp = (plan && typeof levelProgress === "function") ? levelProgress(plan) : null;
+  const lp = plan ? levelProgress(plan) : null;
 
   const n = s => att.filter(r => r && r.status === s).length;
   const days = new Set(recs.map(r => String(r.date || ""))).size;
@@ -1558,7 +1558,7 @@ function stuLessonDate() {
   if (SLSN.tab === "next") {
     const _st = activeStudent();
     const _sid = (_st && _st.id) || meUser().studentId || "";
-    return _sid && typeof nextLessonDay === "function" ? nextLessonDay(_sid, t) : stuPrevDay(t, -1);
+    return _sid ? nextLessonDay(_sid, t) : stuPrevDay(t, -1);
   }
   return SLSN.tab === "prev" ? stuPrevDay(t, 1) : t;
 }
@@ -2176,7 +2176,7 @@ function studentNotifications() {
   const unread = all.filter(n => !n.read).length;
   const list = f === "unread" ? all.filter(n => !n.read) : all;
 
-  const kb = (STATE.user || {}).role === "parent" && typeof kidsBar === "function"
+  const kb = ((STATE.user || {}).role === "parent")
     ? kidsBar() : "";
 
   const bar = `<div class="chip-list" style="margin-bottom:14px;align-items:center">
@@ -2271,7 +2271,7 @@ function renderComplexSelect() {
 
      وهو أظهرُ تسريبٍ في النظام: يقع في الشريط الذي لا يفارق الشاشة.
      ======================================================================= */
-  const cxList = (typeof cur === "function" ? cur("complexes") : DB.complexes) || [];
+  const cxList = cur("complexes") || [];
 
   if (!cxList.length) {
     sel.innerHTML = `<option>لا توجد مجمعات — أضف مجمعاً</option>`;

@@ -627,7 +627,6 @@ async function loadDataFast(onData) {
   try {
     const role2 = meUser().role;
     if ((role2 === "admin" || isMgrRole(role2)) &&
-        typeof pubMosqueIndexBuild === "function" &&
         (Array.isArray(DB.mosques) ? DB.mosques.length : 0) > 0) {
       const db2 = FDB();
       if (db2) {
@@ -791,8 +790,7 @@ function denyReason(coll, u, rec) {
 
   const nm = n => {
     if (!n) return "";
-    const f = (typeof cur === "function"
-      ? (cur("mosques") || []).concat(cur("complexes") || []) : [])
+    const f = ((cur("mosques") || []).concat(cur("complexes") || []))
       .find(x => String(x.id) === String(n));
     return f ? f.name : n;
   };
@@ -1022,10 +1020,7 @@ function persistFail(where, coll, err, rec) {
        ===================================================================== */
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       try {
-        if (typeof swUpdateBar === "function") swUpdateBar();
-        else {
-          showToast("صدر تحديثٌ — أعد التحميل لتراه", "info");
-        }
+        swUpdateBar();
       } catch (e) {}
     });
   });
@@ -1401,7 +1396,7 @@ function guardSession(coll, obj, silent) {
      كان يقفل التحضيرَ في يومه نفسِه، فلا يصحّح المعلّمُ غائباً حضر متأخّراً.
      فتحضيرُ اليوم يبقى مفتوحاً طوال يومه؛ والقفلُ بعد الاعتماد للأيام السابقة،
      وللتسميع والواجبات كما كان. (صلاحيةُ attEdit ومهلةُ التعديل تبقيان كما هما.) */
-  if (coll === "attendance" && typeof todayISO === "function" && d === todayISO()) return false;
+  if (coll === "attendance" && d === todayISO()) return false;
 
   let cid = String(obj.circleId || "");
   if (!cid) {
@@ -1431,10 +1426,9 @@ function guardArchived(coll, obj, silent) {
      إدارةَ الفترات يصحّح سجلّاً قائماً (حضوراً · تسميعاً · واجباً …) في المؤرشفة المعروضة.
      ولا إضافةَ فيها، والموقوفةُ لا تقبل تعديلاً، وبياناتُ الطلاب والحلقات تبقى للقراءة. */
   const _vt = (viewReadOnly()) ? trmById(viewTermPicked()) : null;
-  const _arcFix = !!(_vt && _vt.archived === true && TERM_BOUND.indexOf(coll) > -1 && obj &&
-    typeof trmCanManage === "function" && trmCanManage() &&
+  const _arcFix = !!(_vt && _vt.archived === true && TERM_BOUND.indexOf(coll) > -1 && obj && trmCanManage() &&
     LOG_COLLS[coll] && auditShadow(coll, obj.id));
-  if (TERM_VIEW_LOCK.indexOf(coll) > -1 && typeof viewReadOnly === "function" && viewReadOnly() &&
+  if (TERM_VIEW_LOCK.indexOf(coll) > -1 && viewReadOnly() &&
       !_arcFix && !(isTopAdmin() && DB.__archiveOverride === true)) {
     /* تنبيهٌ واحد كل بضع ثوانٍ: الفحوص الدورية تحاول الكتابة كذلك فتُردّ صامتة */
     if (!silent && Date.now() - (guardArchived._ro || 0) > 4000) {
@@ -1665,7 +1659,7 @@ function linkGuard(coll, obj) {
     /* (٧٣٤) لا صمتَ بعد عمل المستخدم: كان الردُّ يُكتب في الكونسول وحدَه، والشاشةُ تقول
        «حُفظ»، ثمّ يختفي التغييرُ بعد إعادة التحميل. فإن جرى عقب عملٍ قريبٍ منه (دقيقتين)
        يُنبَّه صراحةً. والمزامناتُ التلقائيةُ المعلنة (linkAuto) تبقى صامتةً كما كانت */
-    if (LINK_AUTO === 0 && Date.now() - LINK_ACT < 120000 && typeof showToast === "function") {
+    if (LINK_AUTO === 0 && Date.now() - LINK_ACT < 120000) {
       try { showToast("لم يُحفظ تغييرُ الارتباط (الحلقة أو المعلّم أو البرنامج) — أعد المحاولة", "warn"); } catch (e) {}
     }
   }
@@ -1818,7 +1812,7 @@ function persistSet(coll, obj) {
   const db = FDB(); if (!db || obj == null) return Promise.resolve(false);
 
   /* حفظُ مدير المسجد للإعدادات يُكتب في طبقة مسجده لا في العامّ */
-  if (coll === "settings" && typeof cfgRouteSave === "function") {
+  if (coll === "settings") {
     const routed = cfgRouteSave(obj);
     if (routed) return routed;
   }
@@ -1867,7 +1861,7 @@ function persistSet(coll, obj) {
   } catch (e) {}
 
   /* مشرفُ اختبارٍ من مسجدٍ آخر: المرحلةُ وحقلا التحويل وحدَها (٤٥٧) */
-  if (coll === "exams" && typeof examForeignToMe === "function" && examForeignToMe(obj)) {
+  if (coll === "exams" && examForeignToMe(obj)) {
     return persistPatch("exams", obj, ["stage", "transferWhy", "transferAt"].filter(k => obj[k] !== undefined));
   }
 
@@ -1884,7 +1878,7 @@ function persistSet(coll, obj) {
   } catch (e) {}
 
   /* مشرفو الاختبار من التوجيه (٤٥٧): يُختمون عند إنشائه، ويحفظهم المشرفُ نفسُه كما هم */
-  if (coll === "exams" && typeof examinerUidsOf === "function") {
+  if (coll === "exams") {
     const _me = String(meUser().uid || "");
     const _was = Array.isArray(obj.examinerUids) ? obj.examinerUids : null;
     if (!(_was && _me && _was.indexOf(_me) > -1 && !isTopAdmin())) {
@@ -1952,7 +1946,7 @@ function persistSet(coll, obj) {
   return _w
     .then(() => {
       /* فهرسُ أرقام الهوية بين المساجد يتبع الطالبَ المحفوظ (٤٥٦) */
-      if (coll === "students" && typeof idIdxPut === "function") idIdxPut(data);
+      if (coll === "students") idIdxPut(data);
       /* (٧٣٤) ما يتبع حفظاً من عمل المستخدم (نقلُ طلاب الحلقة بعد قبولها…) جزءٌ من عمله: كان
          الردُّ البطيءُ (أكثر من ٨ ثوانٍ) يُخرجه من نافذة اللمسة فيُسقط حارسُ الارتباط تغييرَه بصمت،
          والشاشةُ تقول «نُقل» — ثمّ «يختفي» بعد إعادة التحميل. فيُجدَّد ختمُ اللمسة عند القبول */
@@ -1977,7 +1971,7 @@ function persistSet(coll, obj) {
           if (_base[k] === undefined) delete obj[k];
           else obj[k] = _base[k];
         });
-        if (!denied && typeof showToast === "function")
+        if (!denied)
           showToast(_code === "not-found" ? "تعذّر الحفظ — حُذف هذا السجلّ من الخادم"
                                           : "تعذّر الحفظ — لم يقبل الخادمُ هذه البيانات، ولم يُحفظ شيء", "warn");
         return false;
@@ -2340,7 +2334,7 @@ const SCOPE_SHARED = [
    يراه وهو قائم.
    ========================================================================= */
 window.SCOPED = function (coll, fallback) {
-  try { if (typeof cur === "function") return cur(coll) || []; } catch (e) {}
+  try { return cur(coll) || []; } catch (e) {}
   return Array.isArray(fallback) ? fallback : [];
 };
 
@@ -2787,7 +2781,7 @@ window.scopeReport = function () {
    "programs", "levels", "plans"].forEach(function (k) {
     out.الأعداد[k] = {
       "في الذاكرة": (Array.isArray(DB[k]) ? DB[k].length : 0),
-      "بعد التصفية": (typeof cur === "function" ? (cur(k) || []).length : 0)
+      "بعد التصفية": ((cur(k) || []).length)
     };
   });
   mos.forEach(function (m) {
@@ -3568,7 +3562,7 @@ function personFilter(coll, rows) {
     /* تقييمُ الإدارة للمعلّم يسكن reviews بلا طالبٍ ولا حلقة، فيُنسب إلى
        صاحبه بـ teacherId — وإلا حجبه الحصرُ الشخصيُّ عن المعلّم نفسِه
        فلا يرى تقييمَه. ولا يرى بهذا تقييمَ غيره: المطابقةُ بسجلّه هو. */
-    const myTid = ps.role === "teacher" && typeof myTeacherRecord === "function"
+    const myTid = (ps.role === "teacher")
       ? String((myTeacherRecord() || {}).id || "") : "";
     const mineByTeacher = x => !!myTid && x && x.kind === "teacherRating" &&
       String(x.teacherId || "") === myTid;
@@ -3739,7 +3733,7 @@ function pushNotif(rec) {
      معلّم: هو من عمله اليوميّ لا من فحوص النظام — كبلوغ الطالبِ سورةً
      جديدةً بعد اعتماد تسميعه — والقواعدُ تُجيز للمعلّم كتابتَه. ولولا هذا
      لبقي التنبيهُ في جهازه ولم يصل الإدارةَ أبداً. */
-  if (!full.byUser && typeof maySysWrite === "function" && !maySysWrite()) return true;
+  if (!full.byUser && !maySysWrite()) return true;
   persistSet("notifications", full);
   return true;
 }
@@ -3805,7 +3799,7 @@ function scanDataGaps() {
     if (!s.circleId) return false;             /* بلا حلقة: نُبّه به أعلاه */
     return !(cur("plans") || []).some(p =>
       String(p.studentId) === String(s.id) ||
-      (p.student && typeof nameKey === "function" && nameKey(p.student) === nameKey(s.name)));
+      (p.student && nameKey(p.student) === nameKey(s.name)));
   });
   if (noPlan.length) {
     fire("gap-stu-plan", "طلابٌ بلا خطة",
@@ -4188,7 +4182,7 @@ window.notifOpen = function (notifId) {
   /* التنبيهُ المحسوب ليس في DB، فيُفتح من حسابه مباشرةً */
   if (String(notifId).indexOf("virt-") === 0) {
     const v = tchAttNotif();
-    const tv = v && typeof notifTarget === "function" ? notifTarget(v) : null;
+    const tv = v ? notifTarget(v) : null;
     closePanel();
     if (tv && tv.page) go(tv.page);
     return;
@@ -4829,7 +4823,7 @@ function on(sel, evt, handler) {
 async function init() {
   $$(".iface-btn").forEach(b => b.addEventListener("click", () => setIface(b.dataset.iface)));
 
-  on("#btnNotif", "click", () => { if (typeof openNotifPanel === "function") openNotifPanel(); else if (typeof window.openNotifPanel === "function") window.openNotifPanel(); else showToast("لا توجد إشعارات جديدة", "info"); });
+  on("#btnNotif", "click", () => { openNotifPanel(); });
   /* زرُّ الرسائل عند المعلّم يفتح شاشةَ المحادثات بفلاترها لا نافذةَ
      «التواصل»: على الشاشات العريضة لا شريطَ سفليَّ يصلها، وقائمتُه
      الجانبيةُ خمسةُ بنودٍ بطلبِه — فكانت الشاشةُ لا تُفتح أصلاً. */

@@ -1121,8 +1121,7 @@ function teacherMessages() {
         "راجع الإدارة لربط حسابك، فتظهر حلقاتُك وطلابُك.")}</div></div>`;
   }
   /* الطالبُ ووليُّ أمره: المراسلةُ إذنٌ من الإدارة */
-  if ((r0 === "student" || r0 === "parent") &&
-      typeof stuChatTargets === "function" && !stuChatTargets().length) {
+  if ((r0 === "student" || r0 === "parent") && !stuChatTargets().length) {
     return `<div class="page">${pageHead("المحادثات", "")}
       <div class="card">${emptyState("المراسلةُ موقوفة",
         "أوقفت الإدارةُ المراسلةَ من التطبيق. راجع إدارةَ مجمّعك.")}</div></div>`;
@@ -1764,8 +1763,7 @@ window.tchOpenCircle = function (id) {
 
 window.tchEnterCircle = function () {
   try { closeModal(); } catch (e) {}
-  if (typeof go === "function") go("circle");
-  else { STATE.page = "circle"; mount(); }
+  go("circle");
 };
 
 /* واجباتُ الطالب اليوم — علامةٌ لكلّ واجب، وحالتُها تتغيّر بإتمامه */
@@ -1900,7 +1898,7 @@ function asgBasicOne(list, sid) {
      فواجباتُ يومه ما في خطته لا أكثر */
   try {
     const _st = (cur("students") || []).find(x => String(x.id) === String(sid));
-    if (_st && typeof stuOnDefaultPlan === "function" && stuOnDefaultPlan(_st))
+    if (_st && stuOnDefaultPlan(_st))
       list = list.filter(a => !(asgIsMakeup(a) && a.status !== "done"));
   } catch (e) { console.warn("asgBasicOne/noMakeup:", e); }
   const pick = {};
@@ -1932,7 +1930,7 @@ function dutiesOfDay(sid, d) {
   /* (٦٩٣) من أنهى مستواه: لا واجبَ اليوم ولا بعده — يبقى ما سُمّع فقط (سجلٌّ لا يُمحى) */
   try {
     const _st = (cur("students") || []).find(x => String(x.id) === String(sid));
-    if (_st && typeof stuLvDone === "function" && stuLvDone(_st)) return saved.filter(a => a.status === "done");
+    if (_st && stuLvDone(_st)) return saved.filter(a => a.status === "done");
   } catch (e) {}
   let gen = [];
   try { gen = generateAssignments(sid, day) || []; } catch (e) { gen = []; }
@@ -2266,7 +2264,7 @@ function asgProjectStarts(list, sid, dateISO, saved) {
       revProjectStart(a, plan, baseS, baseA, n, dir)
         .then(function (v) {
           TSTU_PRE_START[key] = v || 0;
-          if (v && typeof mount === "function") mount();
+          if (v) mount();
         })
         .catch(function (err) { console.warn("revProjectStart:", err); TSTU_PRE_START[key] = 0; });
       return;
@@ -2385,7 +2383,7 @@ function tcrcNoneWhy(sid, dayISO) {
       isHoliday(String(st.circleId), d)) return "إجازةُ الحلقة";
 
   const day = dayNameOf(d);
-  if (day && typeof hwType === "function" && typeof HW_DEFAULTS !== "undefined") {
+  if (day && typeof HW_DEFAULTS !== "undefined") {
     const any = HW_DEFAULTS.some(function (t) {
       const h = hwType(t.k);
       return h && h.on !== false && (h.days || []).indexOf(day) > -1;
@@ -2657,13 +2655,13 @@ window.tcrcAttOpen = function () {
   /* (٦٧٨) «إذا كتبتُ غائباً ثمّ اعتمدتُ التحضير لا يمكن أن أغيّر شيئاً لليوم الذي اعتمدتُه»:
      المحفوظُ الذي لا يملك المعلّمُ تعديلَه (attEdit مطفأة أو انتهت المهلة) يُعرض مقفلاً هنا —
      كان يُعرض قابلاً للنقر ثمّ يُتجاوز عند الحفظ بلا أثر */
-  const _lockedN = onD.filter(s => { const r = map[String(s.id)]; return r && typeof attEditOpen === "function" && !attEditOpen(r, true); }).length;
+  const _lockedN = onD.filter(s => { const r = map[String(s.id)]; return r && !attEditOpen(r, true); }).length;
   const body = `${tcrcAttLegend()}
        ${_lockedN ? `<div class="tat-locknote" style="margin:6px 0 10px;font-size:13px;color:var(--text-faint)">${ic("lock", 14)}
          التحضير المعتمد لهذا اليوم مقفل (${toArabicDigits(_lockedN)}) — التعديل من الإدارة</div>` : ""}
        <div class="tat-list">${onD.map(s => {
          const r = map[String(s.id)];
-         return tcrcAttRow(s, false, !!(r && typeof attEditOpen === "function" && !attEditOpen(r, true)));
+         return tcrcAttRow(s, false, !!(r && !attEditOpen(r, true)));
        }).join("")}</div>`;
 
   openModal("تسجيل الحضور والغياب", esc(c.name || ""), body,
@@ -2682,7 +2680,7 @@ window.tcrcAttOpen = function () {
 /* «التحضير لاحقاً»: يعود إلى اللوحة بلا كتابةِ شيء — تأجيلٌ لا تسجيل */
 window.tcrcAttLater = function () {
   showToast("أُجِّل التحضير — يبقى بانتظارك في هذه الحلقة", "info");
-  if (typeof go === "function") go("dashboard");
+  go("dashboard");
 };
 
 window.tcrcAttOne = function (sid) {
@@ -2693,7 +2691,7 @@ window.tcrcAttOne = function (sid) {
 
   const d = attDate();
   const r = attMap(d, String(c.id))[String(sid)];
-  if (r && typeof attEditOpen === "function" && !attEditOpen(r)) return;
+  if (r && !attEditOpen(r)) return;
   TATT.sel = TATT.sel || {};
   TATT.sel[String(sid)] = (r && r.status) || "حاضر";
 
@@ -2746,7 +2744,7 @@ window.tcrcAttSave = async function () {
     if (!st) { skip++; continue; }
     const old = map[String(sid)];
     /* المحفوظُ لا يُعدَّل بلا صلاحيته (attEdit ومهلةُ التعديل) — ويُعدّ (٤٣٢) */
-    if (old && typeof attEditOpen === "function" && !attEditOpen(old, true)) {
+    if (old && !attEditOpen(old, true)) {
       if (String(old.status || "") !== String(TATT.sel[sid] || "")) locked++;
       else ok++;                 /* محفوظٌ بالحالة نفسِها: لا تعديلَ فيه */
       continue;
@@ -2846,7 +2844,7 @@ window.tcrcAttSave = async function () {
   if (ok) {
     const _hid = "hol_" + d + "__" + c.id;
     const _hol = (DB.workflow || []).find(x => x && String(x.id) === _hid);
-    if (_hol && _hol.auto === true && typeof persistDelete === "function") {
+    if (_hol && _hol.auto === true) {
       DB.workflow.splice(DB.workflow.indexOf(_hol), 1);
       persistDelete("workflow", _hid);
     }
@@ -3005,8 +3003,7 @@ window.tcrcOpenStudent = function (id) {
   TSTU.id = String(id || "");
   TSTU.tab = "plan";
   TSTU.day = "";
-  if (typeof go === "function") go("student");
-  else { STATE.page = "student"; mount(); }
+  go("student");
 };
 
 /* المراسلة: الطالبُ محدَّدٌ مسبقاً في شاشة الرسائل القائمة */
@@ -3018,8 +3015,7 @@ window.tstuMsg = function () {
   }
   TMSG.to = "student";
   TMSG.picked = [String(st.id)];
-  if (typeof go === "function") go("messages");
-  else { STATE.page = "messages"; mount(); }
+  go("messages");
 };
 
 function teacherStudent() {
@@ -3602,7 +3598,7 @@ function tstuAttStats(st) {
 
 function tstuStatCards(st) {
   const plan = planOfStudent(st);
-  const lp = (plan && typeof levelProgress === "function") ? levelProgress(plan) : null;
+  const lp = plan ? levelProgress(plan) : null;
   const prog = planPctOf(plan, st);
   const debts = asgDebts(st.id).length;
   const att = tstuAttStats(st);
@@ -3745,7 +3741,7 @@ function tstuAsgOf(st, d) {
   let gen = [];
   /* (E9) ويومٌ مضى لا يُولَّد له — كما في dutiesOfDay: كانت المقارنةُ بتاريخ الشاشة، فإن
      كانت الشاشةُ على الأمس وُلّد للأمس هنا ولم يُولَّد في شاشة الحلقة */
-  if (String(d) >= String(todayISO()) && typeof todayAssignments === "function") {
+  if (String(d) >= String(todayISO())) {
     try {
       gen = todayAssignments(st.id, d, false) || [];
       tstuPreEnds(gen);
@@ -4018,8 +4014,7 @@ window.tstuQuickDone = async function (id, ev) {
   }
   /* المدى يُحسب قبل الاعتماد: سجلُّ التسميع يُكتب من منتهى الواجب */
   let end = null;
-  if (Number(a.fromS) > 0 && Number(a.qty) > 0 && !a.edited && !(Number(a.toS) > 0) &&
-      typeof rangeEnd === "function") {
+  if (Number(a.fromS) > 0 && Number(a.qty) > 0 && !a.edited && !(Number(a.toS) > 0)) {
     try {
       end = await rangeEnd(a.fromS, a.fromA, a.qty, a.unit, a.direction);
       end = await asgCapToHifz(a, end);
@@ -4132,8 +4127,7 @@ function asgEnsure(a) {
   if (has) {
     const rec = DB.assignments.find(x => String(x.id) === String(a.id));
     try {
-      if (asgFollowsPlan(rec) &&
-          typeof dutiesOfDay === "function" && typeof asgPlanDiff === "function") {
+      if (asgFollowsPlan(rec)) {
         const shown = (dutiesOfDay(rec.studentId, rec.date) || [])
           .find(x => String(x.id) === String(rec.id));
         const d = shown && shown !== rec ? asgPlanDiff(rec, shown) : null;
@@ -4421,9 +4415,9 @@ window.tstuDutySave = function (id, opts) {
     try {
       const stu = (cur("students") || []).find(x =>
         String(x.id) === String(a.studentId));
-      const pl = (stu && typeof planOfStudent === "function")
+      const pl = stu
         ? planOfStudent(stu) : null;
-      const pd = (pl && typeof planDirOf === "function")
+      const pd = pl
         ? planDirOf(pl, String(a.kind || "hifz").replace("_makeup", "")) : "";
       if (pd && dSave && pd !== dSave) {
         tail = dSave === "backward"
@@ -4643,7 +4637,7 @@ window.tstuDutyResult = function (id, res) {
   if (a.status === "done") {
     /* ويُسمّى الموضعُ بعدّ صاحب النظام كسائر ما في هذه النافذة */
     const backA = skipBasmala(a.fromS, a.fromA);
-    const back = (Number(a.fromS) > 0 && typeof surahName === "function")
+    const back = (Number(a.fromS) > 0)
       ? surahName(a.fromS) + " " + toArabicDigits(
           ayahShow(a.fromS, backA))
       : "";
@@ -4664,7 +4658,7 @@ window.tstuDutyResult = function (id, res) {
      كان يُكتب في القاعدة بلا «إلى» ولا يدخل الذاكرة، فتبقى الشاشةُ «معلّقاً» */
   const _stored = Array.isArray(DB.assignments) && DB.assignments.indexOf(a) > -1;
   const _snap = JSON.parse(JSON.stringify(a));
-  const _end = (Number(a.fromS) > 0 && Number(a.qty) > 0 && !(Number(a.toS) > 0) && typeof rangeEnd === "function")
+  const _end = (Number(a.fromS) > 0 && Number(a.qty) > 0 && !(Number(a.toS) > 0))
     ? Promise.resolve(rangeEnd(a.fromS, a.fromA, a.qty, a.unit, a.direction))
         .then(e => (asgCapToHifz(a, e))).catch(() => null)
     : Promise.resolve(null);
@@ -5982,7 +5976,7 @@ window.recvOpen = function (asgId) {
   const needEnd = Number(a.fromS) > 0 && Number(a.qty) > 0 && !a.edited &&
     (!(Number(a.toS) > 0) ||
      (Number(a.toS) === Number(a.fromS) && Number(a.toA) <= Number(a.fromA)));
-  if (needEnd && typeof rangeEnd === "function") {
+  if (needEnd) {
     const aid = String(a.id);
     Promise.resolve(rangeEnd(a.fromS, a.fromA, a.qty, a.unit, a.direction))
       .then(function (end) { return asgCapToHifz(a, end); })
@@ -6147,11 +6141,10 @@ window.recvSave = function () {
   RECV.noteSnap = val("#rcv_note") || "";
   RECV.gradeSnap = String(RECV.grade);
   }
-  if (!(Number(a.toS) > 0) && Number(a.fromS) > 0 && Number(a.qty) > 0 && !a.edited &&
-      typeof rangeEnd === "function" && !RECV.endWait) {
+  if (!(Number(a.toS) > 0) && Number(a.fromS) > 0 && Number(a.qty) > 0 && !a.edited && !RECV.endWait) {
     RECV.endWait = true;
     return Promise.resolve(rangeEnd(a.fromS, a.fromA, a.qty, a.unit, a.direction))
-      .then(e => (e && typeof asgCapToHifz === "function") ? asgCapToHifz(a, e) : e)
+      .then(e => e ? asgCapToHifz(a, e) : e)
       .catch(() => null)
       .then(end => {
         if (end && Number(end.surah) > 0 && !(Number(a.toS) > 0)) { a.toS = Number(end.surah); a.toA = Number(end.ayah) || 1; }
@@ -6315,7 +6308,7 @@ function recvNotifyAdmin(a, score) {
   const tom = nextLessonDay(a.studentId, a.date);
   let list = [];
   try {
-    list = tom && typeof dutiesOfDay === "function"
+    list = tom
       ? (dutiesOfDay(a.studentId, tom) || []) : [];
   } catch (e) { list = []; }
   /* نسخٌ للحساب: لا يُمَسُّ سجلٌّ محفوظٌ بمدىً يُحسب للعرض */
@@ -6533,7 +6526,7 @@ window.tstuEditSave = function () {
       mount();
       return false;
     }
-    if (lvChg && typeof stuAdoptLevel === "function") stuAdoptLevel(st);
+    if (lvChg) stuAdoptLevel(st);
     closeModal();
     showToast("حُفظت بياناتُ «" + nm + "»", "success");
     mount();
@@ -6806,7 +6799,7 @@ window.tchLogout = function () {
    ========================================================================= */
 function tchMyCircles() {
   const list = cur("circles") || [];
-  if (typeof myCircles !== "function") return list;
+  
 
   /* myCircles يُرجع { ids, names } مجموعتَي Set — لا مصفوفتين */
   let mine = null;
@@ -7455,8 +7448,8 @@ function teacherAttendance() {
   const attWhen = (function () {
     const cidW = attCircle();
     const cW = cidW ? (cur("circles") || []).find(x => String(x.id) === String(cidW)) : null;
-    const s0 = (cW && typeof circleStartAt === "function") ? (circleStartAt(cW, dateISO) || "") : "";
-    const e0 = (cW && typeof circleEndAt   === "function") ? (circleEndAt(cW, dateISO)   || "") : "";
+    const s0 = cW ? (circleStartAt(cW, dateISO) || "") : "";
+    const e0 = cW ? (circleEndAt(cW, dateISO)   || "") : "";
     return `<div class="att-when">
       <span>${ic("calendar", 14)} ${esc(dayNameOf(dateISO))} · ${toArabicDigits(dateISO)}</span>
       <span>${ic("clock", 14)} ${toArabicDigits(nowHHMM())}</span>

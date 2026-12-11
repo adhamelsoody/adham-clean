@@ -2012,7 +2012,7 @@ function adminDashboard() {
   /* (C4 · C6) اليومُ الواحد بحساب «متابعة الحضور» نفسِه (attvStudents): طالبٌ واحدٌ لا سجلّاتُه،
      ولا يُعدّ الموقوفُ ولا من ليس اليومُ يومَ دوامه — كان سجلّا طالبِ الحلقتين وسجلُّ الموقوف تُعدّ
      فيظهر «٣ / ٢» و١٥٠٪، والمقامُ يشمل من ليس اليومُ يومَه. وفي المدى يبقى العدُّ بالسجلّات كما كان */
-  const AV = !isRange && typeof attvStudents === "function" ? (() => {
+  const AV = !isRange ? (() => {
     const v = attvStudents(today); const due = (cur("students") || []).filter(s => s && s.status !== "متوقف" && ids[String(s.id)] &&
       ((() => { try { return isDutyDay(s, today); } catch (e) { return true; } })()));
     const one = due.map(s => v.by[String(s.id)]).filter(Boolean);

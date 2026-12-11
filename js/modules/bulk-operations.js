@@ -555,7 +555,7 @@ window.blkApplyDo = function () {
     if (cid) {
       const c = (cur("circles") || []).find(x => String(x.id) === String(cid));
       /* والمكتملةُ لا تُدخَل ولو جماعةً: يُتخطّى ويُعدّ ويُقال */
-      if (c && typeof circleCapBlock === "function" &&
+      if (c &&
           circleCapBlock(c.id, st.id, true)) { blkFull++; return; }
       if (c) {
         stuCircleSwap(st, st.circleId, c.id);
@@ -575,7 +575,7 @@ window.blkApplyDo = function () {
       if (ok === false) { recRestore(st, _snap); refused++; return; }
       if (cid) stuMoveFollow(st);
       /* المستوى المُسنَد منهجُه: تُطبَّق إعداداتُه ويبدأ من ابتدائه */
-      if (lvChg && typeof stuAdoptLevel === "function") stuAdoptLevel(st);
+      if (lvChg) stuAdoptLevel(st);
       done++;
       const pr = planned.find(r => String(r.st.id) === String(sid));
       if (pr) logRows.push(pr);
@@ -1644,9 +1644,9 @@ window.jzmApplyDo = function () {
     jobs.push(Promise.resolve(persistSet("students", st)).then(ok => {
       if (ok === false) { recRestore(st, _snap); refused++; return; }
       /* سجلُّ الخطة يتبع ملفَّ الطالب (البرنامج والمستوى) بالطريق القائم نفسِه */
-      if (moved && typeof spSyncEnginePlan === "function") { try { spSyncEnginePlan(st); } catch (e) {} }
+      if (moved) { try { spSyncEnginePlan(st); } catch (e) {} }
       /* والمستوى المُسنَد منهجُه: تُطبَّق إعداداتُه ويبدأ من ابتدائه */
-      if (st.levelId && typeof stuAdoptLevel === "function") stuAdoptLevel(st);
+      if (st.levelId) stuAdoptLevel(st);
       done++;
       const pr = planned.find(r => String(r.id) === String(st.id));
       if (pr) logged.push(pr);

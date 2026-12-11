@@ -3291,7 +3291,7 @@ function trmViewBanner() {
   return `<div class="trm-viewbar" role="status">
     ${ic("lock", 16)}
     <span>تعرض فترة <strong>${esc(t.name || "")}</strong>${t.archived ? " المؤرشفة" : t.paused ? " الموقوفة مؤقتاً" : ""} — ${
-      (t.archived && typeof trmCanManage === "function" && trmCanManage())
+      (t.archived && trmCanManage())
         ? "تصحيحُ سجلّاتها القائمة متاحٌ لك (حضورٌ · تسميعٌ · واجبات)، ولا إضافةَ فيها."
         : "للقراءة فقط، ولا يُحفظ فيها أي تعديل."}</span>
     <button type="button" class="btn btn-soft btn-sm" onclick="window.trmViewSet('')">العودة إلى الفترة النشطة</button>
@@ -4090,7 +4090,7 @@ function trmMigrateDoIn() {
         .sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
 
       const h = lastOf("hifz");
-      if (h && typeof stepFrom === "function") {
+      if (h) {
         const nx = stepFrom(h.toS, h.toA, dirP);
         myPlan.hifzFromS = nx.s; myPlan.hifzFromA = nx.a;
       }

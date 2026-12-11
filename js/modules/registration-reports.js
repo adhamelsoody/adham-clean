@@ -998,7 +998,7 @@ window.reglRegisterNew = function () {
       st.status = "نشط";
       persistSet("students", st);
       /* المستوى الذي سُجّل فيه منهجُه من أوّل يوم */
-      if (lv && typeof stuAdoptLevel === "function") stuAdoptLevel(st);
+      if (lv) stuAdoptLevel(st);
       done++;
     });
     if (okIds.size < ready.length) { mount(); return false; }
@@ -1081,7 +1081,7 @@ window.reglAsk = function () {
     jobs.push(Promise.resolve(persistSet("users", u)).then(ok => {
       if (ok === false) { if (had) u.transferAsked = prev; else delete u.transferAsked; return false; }
       try {
-        if (acc && typeof notifyUser === "function")
+        if (acc)
           notifyUser(acc.id, "regTransfer", "طلبُ تسجيلٍ في «" + (m.name || "مسجد") + "» برقم هويتك — راجع إدارتك للموافقة.", "طلب موافقة");
       } catch (e) {}
       return true;
@@ -2894,7 +2894,7 @@ function repStuRows() {
     const avg  = pct(hifzDone + revDone + fixDone, hifz + rev + fix);
     /* (C3 · K02 · Q8) تقدّمُ الخطة من مصدره الواحد planPctOf كقائمة الخطط وبطاقة المعلّم —
        كان هنا نسبةَ الواجبات المنجزة، فاختلف الرقمُ بين التقرير والقائمة للخطة نفسِها */
-    const _pp = pl.studentId && typeof planPctOf === "function" ? planPctOf(pl, st) : null;
+    const _pp = pl.studentId ? planPctOf(pl, st) : null;
     /* العجزُ يُقرأ من الواجبات لا من حقلٍ مخزَّن، فلا يتناقض مع مصدره */
     const _def = deficitOf(st.id);
 
@@ -3206,7 +3206,7 @@ function repRecRows() {
     const fix  = Number(pl.fixTotal)  || Number(ty.fixTotal)  || 0, fixDone  = Number(pl.fixDone)  || Number(ty.fixDone)  || 0;
     const avg  = pct(hifzDone + revDone + fixDone, hifz + rev + fix);
     /* (C3 · Q8) تقدّمُ الخطة من planPctOf كتقرير الطلاب والقائمة */
-    const _pp = pl.studentId && typeof planPctOf === "function" ? planPctOf(pl, st) : null;
+    const _pp = pl.studentId ? planPctOf(pl, st) : null;
 
     const att = byTerm(curAll("attendance") || []).filter(a => String(a.studentId) === String(st.id));
     const cnt = k => att.filter(a => a.status === k).length;
