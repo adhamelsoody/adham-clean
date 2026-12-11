@@ -399,3 +399,5 @@ js/modules/teacher.js	spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR, "tstuDirSet")
 js/modules/student-record.js	function spHifzCardHtml(	(٧٥٧) panelStudent مقسَّمةٌ إلى أقسامها
 js/modules/student-record.js	function spPlanFieldsHtml(k, pl, pos, sp, h) {	(٧٥٨) حقولُ ركن الخطة واحدةٌ للبطاقة وصفحة المعلّم
 js/modules/teacher.js	spPlanFieldsHtml("rev", pl, posR, sp, { qtyFn: "tstuQtyType", dirFn: "tstuDirSet" })	(٧٥٨) خطةُ المعلّم من الحقول المشتركة
+js/modules/points-payroll.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٥٩) الجزءُ في نطاقٍ خاصّ يُصدّر ما يُستعمل خارجَه وحدَه
+js/modules/teacher-plans.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٥٩) الجزءُ في نطاقٍ خاصّ يُصدّر ما يُستعمل خارجَه وحدَه

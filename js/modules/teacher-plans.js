@@ -2,9 +2,11 @@
    ذات القرآنية — خطط الطلاب عند المعلّم · الواجبات · الاعتماد التلقائيّ
    -------------------------------------------------------------------------
    جزءٌ من التطبيق، يُحمَّل بعد js/app.js بالترتيب المكتوب في الصفحات (٧٥٤).
-   الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
+   نطاقُه خاصّ (٧٥٩): ما يُستعمل خارجَه يُصدَّر إلى window في آخره، والباقي لا يراه غيرُه.
    ========================================================================= */
 "use strict";
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    خطط الطلاب عند المعلم — عرض وتعديل الواجب
@@ -1656,3 +1658,35 @@ function teacherApprove() {
 /* =========================================================
    STUDENT INTERFACE
    ========================================================= */
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    teacherCan,
+    permDefOn,
+    planPosText,
+    planOfStudent,
+    modalDuty,
+    saveDuty,
+    decideDuty,
+    adminDutyApprovals,
+    fabRender,
+    fabDuty,
+    dutySel,
+    modalBulkDuty,
+    saveBulkDuty,
+    modalLinkPlan,
+    saveLinkPlans,
+    teacherTomorrow,
+    teacherDuties,
+    teacherPlans,
+    teacherDelays,
+    sessionKey,
+    sessionOf,
+    circleStudentsOf,
+    autoApproveCheck,
+    approveSession,
+    canReopenSession,
+    unapproveSession,
+    teacherApprove
+  });
+})();
