@@ -3142,14 +3142,7 @@ function tstuPlanBox(st) {
           onclick="window.spTog(this,'spHifzOn')"><span class="bpl-knob"></span></button>
         <input type="hidden" id="spHifzOn" value="${pl.hifzOn ? 1 : 0}">
       </div>
-      <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spHifzType", pl.hifzType,
-          _fxQ ? [PLAN_QTY_TYPE[0]] : PLAN_QTY_TYPE, _fxQ ? "" : "window.tstuQtyType(this,'spHifzQty')")}</div>
-        <div class="sp-field" id="spHifzQtyBox">${_fxQ ? spQtyFixed("spHifzQty", _fxQ) : spQtyCtl("spHifzQty", pl.hifzQty, pl.hifzType)}</div>
-        <div class="sp-field"><label>الاتجاه</label>${spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR, "tstuDirSet")}</div>
-      </div>
-      ${spStartRow("spHifz", (posH && posH.sura) || sp.hifzSura,
-                 (posH && posH.ayah) || sp.hifzAyah, "spHifzDir", pl.hifzDir, posH && posH.sidx)}
+      ${spPlanFieldsHtml("hifz", pl, posH, sp, { fxQ: _fxQ, qtyFn: "tstuQtyType", dirFn: "tstuDirSet" })}
       ${/* (٦٦٨) */ st && st.id ? planBackBtn(st.id) : ""}
     </section>
 
@@ -3181,14 +3174,7 @@ function tstuPlanBox(st) {
           onclick="window.spTog(this,'spRevOn')"><span class="bpl-knob"></span></button>
         <input type="hidden" id="spRevOn" value="${pl.revOn ? 1 : 0}">
       </div>
-      <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spRevType", pl.revType,
-          PLAN_QTY_TYPE, "window.tstuQtyType(this,'spRevQty')")}</div>
-        <div class="sp-field" id="spRevQtyBox">${spQtyCtl("spRevQty", pl.revQty, pl.revType)}</div>
-        <div class="sp-field"><label>اتجاه المراجعة</label>${spDirBtns("spRevDir", pl.revDir, PLAN_DIR_REV, "tstuDirSet")}</div>
-      </div>
-      ${spStartRow("spRev", (posR && posR.sura) || sp.revSura,
-                 (posR && posR.ayah) || sp.revAyah, "spRevDir", pl.revDir, posR && posR.sidx)}
+      ${spPlanFieldsHtml("rev", pl, posR, sp, { qtyFn: "tstuQtyType", dirFn: "tstuDirSet" })}
     </section>
     ${spLevelDutiesHtml(st, false)}
 

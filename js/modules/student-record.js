@@ -2259,6 +2259,26 @@ function spStartRow(pfx, sura, ayah, dirId, dirVal, sidx) {
     </div>`;
 }
 
+/* حقولُ ركنٍ من أركان الخطة (الحفظ أو المراجعة): نوعُ الكمية والكمية والاتجاه وموضعُ الابتداء.
+   واحدةٌ لبطاقة الطالب وخطته عند المعلّم (٧٥٧)؛ وما يختلف بينهما دالّتا الأزرار وحدَهما.
+   k: "hifz" | "rev" · pos: الموضعُ الحيّ (spLivePos) · sp: st.plan
+   h: { fxQ: مقدارُ البرنامج الثابت (للحفظ) · qtyFn: spQtyType | tstuQtyType · dirFn: spDir | tstuDirSet } */
+function spPlanFieldsHtml(k, pl, pos, sp, h) {
+  h = h || {};
+  sp = sp || {};
+  const K = k === "rev" ? "Rev" : "Hifz";
+  const fxQ = k === "rev" ? "" : h.fxQ;
+  const qtyFn = h.qtyFn || "spQtyType";
+  return `
+      <div class="sp-grid">
+        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("sp" + K + "Type", pl[k + "Type"],
+          fxQ ? [PLAN_QTY_TYPE[0]] : PLAN_QTY_TYPE, fxQ ? "" : "window." + qtyFn + "(this,'sp" + K + "Qty')")}</div>
+        <div class="sp-field" id="sp${K}QtyBox">${fxQ ? spQtyFixed("sp" + K + "Qty", fxQ) : spQtyCtl("sp" + K + "Qty", pl[k + "Qty"], pl[k + "Type"])}</div>
+        <div class="sp-field"><label>${k === "rev" ? "اتجاه المراجعة" : "الاتجاه"}</label>${spDirBtns("sp" + K + "Dir", pl[k + "Dir"], k === "rev" ? PLAN_DIR_REV : PLAN_DIR, h.dirFn)}</div>
+      </div>
+      ${spStartRow("sp" + K, (pos && pos.sura) || sp[k + "Sura"], (pos && pos.ayah) || sp[k + "Ayah"], "sp" + K + "Dir", pl[k + "Dir"], pos && pos.sidx)}`;
+}
+
 /* شارةُ معلومةٍ في رأس بطاقة الطالب — لا تُرسم إن خلت */
 function spChip(icon, text) {
   return text ? `<span class="sp-chip">${ic(icon, 14)}${esc(String(text))}</span>` : "";
@@ -2770,13 +2790,7 @@ function spHifzCardHtml(pl, _fxQ, spHifzPos, s) {
           onclick="window.spTog(this,'spHifzOn')"><span class="bpl-knob"></span></button>
         <input type="hidden" id="spHifzOn" value="${pl.hifzOn ? 1 : 0}">
       </div>
-      <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spHifzType", pl.hifzType,
-          _fxQ ? [PLAN_QTY_TYPE[0]] : PLAN_QTY_TYPE, _fxQ ? "" : "window.spQtyType(this,'spHifzQty')")}</div>
-        <div class="sp-field" id="spHifzQtyBox">${_fxQ ? spQtyFixed("spHifzQty", _fxQ) : spQtyCtl("spHifzQty", pl.hifzQty, pl.hifzType)}</div>
-        <div class="sp-field"><label>الاتجاه</label>${spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR)}</div>
-      </div>
-      ${spStartRow("spHifz", (spHifzPos && spHifzPos.sura) || (s.plan || {}).hifzSura, (spHifzPos && spHifzPos.ayah) || (s.plan || {}).hifzAyah, "spHifzDir", pl.hifzDir, spHifzPos && spHifzPos.sidx)}
+      ${spPlanFieldsHtml("hifz", pl, spHifzPos, s.plan, { fxQ: _fxQ })}
       ${/* (٦٦٨) */ s && s.id && !String(s.id).startsWith("new") ? planBackBtn(s.id) : ""}
       <div class="sp-klabel">${ic("layers", 14)} أركان متفرّعة من الحفظ</div>
       <div class="sp-kidrow">
@@ -2813,13 +2827,7 @@ function spRevCardHtml(pl, spRevPos, s) {
           onclick="window.spTog(this,'spRevOn')"><span class="bpl-knob"></span></button>
         <input type="hidden" id="spRevOn" value="${pl.revOn ? 1 : 0}">
       </div>
-      <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spRevType", pl.revType, PLAN_QTY_TYPE,
-          "window.spQtyType(this,'spRevQty')")}</div>
-        <div class="sp-field" id="spRevQtyBox">${spQtyCtl("spRevQty", pl.revQty, pl.revType)}</div>
-        <div class="sp-field"><label>اتجاه المراجعة</label>${spDirBtns("spRevDir", pl.revDir, PLAN_DIR_REV)}</div>
-      </div>
-      ${spStartRow("spRev", (spRevPos && spRevPos.sura) || (s.plan || {}).revSura, (spRevPos && spRevPos.ayah) || (s.plan || {}).revAyah, "spRevDir", pl.revDir, spRevPos && spRevPos.sidx)}
+      ${spPlanFieldsHtml("rev", pl, spRevPos, s.plan)}
     </section>`;
 }
 
