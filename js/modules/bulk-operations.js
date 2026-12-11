@@ -903,10 +903,6 @@ window.bplStep = function (id, delta) {
   bplSyncBtn();
 };
 
-window.bplCols = function (key, on) {
-  BPL.cols[key] = on ? 1 : 0;
-  mount();
-};
 
 function bplSyncBtn() {
   const btn = document.getElementById("bplApply");
@@ -1167,9 +1163,6 @@ function adminBulkPlans() {
     </tr>`;
   }).join("") : `<tr><td colspan="20" class="pt-muted" style="text-align:center;padding:22px">لا طلاب في نطاقك.</td></tr>`;
 
-  const colBox = (key, label) =>
-    `<label class="bpl-chk"><input type="checkbox" ${C[key] ? "checked" : ""}
-      onchange="window.bplCols('${key}', this.checked)"><span>${esc(label)}</span></label>`;
 
   const n = Object.keys(BPL.edit).length;
 
@@ -1311,12 +1304,6 @@ function jzmCurJuz(st) {
   if (j) return j;
   const p = jzmPlan(st);
   return jzmJuzAt(p.currentS || p.hifzFromS, p.currentA || p.hifzFromA);
-}
-/* مستوياتُ الجزء — بحدودها لا بأسمائها */
-function jzmLevels(j) {
-  j = Number(j) || 0;
-  return (cur("levels") || []).filter(l => j && jzmLvJuz(l) === j)
-    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 }
 /* «نقل إلى برنامج» برامجُ المدير الموجودة — لا الأجزاء — ما عدا البرنامجَ
    الذي يُنقل منه الطالب. و«اختيار المستوى» ترتيبُ المستوى في البرنامج
@@ -1508,7 +1495,6 @@ function jzmSetLabel(kind) {
   const n = set ? Object.keys(set).length : all;
   return JZM_HEADS[kind] + " (" + toArabicDigits(n) + " / " + toArabicDigits(all) + ")";
 }
-function jzmNameLabel() { return jzmSetLabel("name"); }
 
 window.jzmPickOpen = function (btn, kind) {
   kind = kind || "name";

@@ -183,7 +183,6 @@ function facToolbar(coll, presetCount, opt) {
   const S = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><rect x="8.8" y="8.8" width="6.4" height="6.4" rx="1.2" fill="currentColor" stroke="none"/></svg>';
   const P = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.3l6 3.7-6 3.7z" fill="currentColor" stroke="none"/></svg>';
   const SR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>';
-  const MQ = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 2.8M6 10c0-1.2 6-2.4 6-2.4s6 1.2 6 2.4M6 10v10M18 10v10M6 20h12M10 20v-3.6a2 2 0 014 0V20"/></svg>';
   const CH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   return `<div class="fac-toolbar">
     <!-- الفرزُ أزرارٌ ظاهرةٌ بأعدادها، كما في جدول الأشخاص، فلا يختلف
@@ -285,9 +284,6 @@ function isStaffManager(rec) {
   return !!rec && String(rec.staffRole || "") === "manager";
 }
 
-function staffRoleLabel(rec) {
-  return isStaffManager(rec) ? "مدير" : "معلّم";
-}
 
 /* مدراءُ المنشأة من سجلّ الكادر — نظيرُ facilityTeachers */
 function facilityManagers(kind, id) {
@@ -995,7 +991,6 @@ function facStudentRowsHtml(students, shown, recs) {
 }
 
 
-
 /* ---------------------------------------------------------------
    المنشآت التعليمية — المجمعات وحدها.
    كانت الصفحة تخلط المجمعات والمساجد في شبكة واحدة، فيصعب تمييز
@@ -1067,7 +1062,6 @@ function adminFacilities() {
   }
 
   const activeCount = cx.filter(x => x.status === "نشط").length;
-  const mqN = (cur("mosques")).length;
 
   return `<div class="page">
     ${pageHead("المنشآت التعليمية",
@@ -1212,92 +1206,6 @@ function attPctOf(recs) {
   return attPctCounts(p, l, a);
 }
 
-function perfSeries(months) {
-  const n = Math.max(3, Number(months) || 7);
-  const out = [];
-  const now = new Date();
-
-  for (let k = n - 1; k >= 0; k--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    const from = isoLocal(d);
-    const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-
-    const att = (cur("attendance") || []).filter(a =>
-      a && !a.staffId && String(a.date) >= from && String(a.date) <= to);
-    const here = att.filter(a => a.status === "حاضر" || a.status === "متأخر").length;
-
-    out.push({
-      label: ["يناير","فبراير","مارس","أبريل","مايو","يونيو",
-              "يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"][d.getMonth()],
-      pct: attPctOf(att)
-    });
-  }
-  return out;
-}
-
-function perfChart(months) {
-  const data = perfSeries(months);
-  /* العرض قريبٌ من عرض البطاقة الفعليّ: كان ٦٤٠ يُمدّ إلى ١١٠٠ بالتمطيط،
-     فتتباعد النقاط ويرقّ الخطّ ويتشوّه النصّ. */
-  const W = 1080, H = 260, PL = 56, PR = 24, PT = 22, PB = 40;
-  const iw = W - PL - PR, ih = H - PT - PB;
-
-  /* المدى يبدأ من الصفر: بدؤه من أدنى قيمةٍ يضخّم فروقاً يسيرة */
-  const max = 100;
-  const px = i => PL + (data.length < 2 ? iw / 2 : (iw * i) / (data.length - 1));
-  const py = v => PT + ih - (ih * v) / max;
-
-  const pts = data.map((d, i) => [px(i), py(d.pct)]);
-
-  /* منحنى ناعم بنقطتَي تحكّمٍ أفقيّتين. وشدّةُ الانحناء تخفّ كلّما اشتدّ
-     الفرق بين النقطتين: القفزةُ من صفرٍ إلى مئةٍ كانت تُرسم صعوداً شبهَ
-     عموديّ يشوّه القراءة. */
-  let line = "M " + pts[0][0] + " " + pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-    const dy = Math.abs(y1 - y0) / ih;                 /* 0 إلى 1 */
-    const k = 0.5 - Math.min(0.28, dy * 0.30);         /* الفرق الكبير يُسطَّح */
-    const c0 = x0 + (x1 - x0) * k;
-    const c1 = x1 - (x1 - x0) * k;
-    line += " C " + c0 + " " + y0 + ", " + c1 + " " + y1 + ", " + x1 + " " + y1;
-  }
-  const area = line + " L " + pts[pts.length - 1][0] + " " + (PT + ih) +
-               " L " + pts[0][0] + " " + (PT + ih) + " Z";
-
-  const grid = [0, 25, 50, 75, 100].map(v =>
-    `<line x1="${PL}" y1="${py(v)}" x2="${W - PR}" y2="${py(v)}"
-       stroke="var(--border-soft)" stroke-width="1" stroke-dasharray="4 7"/>
-     <text x="${PL - 14}" y="${py(v) + 4}" text-anchor="end"
-       font-size="12.5" fill="var(--text-faint)">${toArabicDigits(v)}٪</text>`).join("");
-
-  const labels = data.map((d, i) =>
-    `<text x="${px(i)}" y="${H - 12}" text-anchor="middle"
-       font-size="13" fill="var(--text-faint)">${esc(d.label)}</text>`).join("");
-
-  const dots = pts.map(([x, y], i) =>
-    `<circle cx="${x}" cy="${y}" r="5" fill="var(--surface)"
-       stroke="var(--brand-main)" stroke-width="3"/>
-     <title>${esc(data[i].label)}: ${toArabicDigits(data[i].pct)}٪</title>`).join("");
-
-  return `<div class="perf-card">
-    <div class="section-head"><h3>ملخّص الأداء</h3>
-      <span class="badge b-teal">${toArabicDigits(data[data.length - 1].pct)}٪ هذا الشهر</span></div>
-    <svg viewBox="0 0 ${W} ${H}" class="perf-svg" preserveAspectRatio="xMidYMid meet">
-      <defs>
-        <linearGradient id="perfFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"   stop-color="var(--brand-main)" stop-opacity=".26"/>
-          <stop offset="100%" stop-color="var(--brand-main)" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      ${grid}
-      <path d="${area}" fill="url(#perfFill)"/>
-      <path d="${line}" fill="none" stroke="var(--brand-main)"
-            stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      ${dots}
-      ${labels}
-    </svg>
-  </div>`;
-}
 
 /* =========================================================================
    لوحة المشرف
@@ -1818,7 +1726,6 @@ window.cxdMsgSend = function () {
 };
 
 function supervisorDashboard() {
-  const sc = myScope();
   const day = attDate();
 
   /* في اليوم المختار: ما كان قائماً فيه (٤٧٤) */
@@ -2183,12 +2090,6 @@ function mqFilter() {
   return STATE.mqFilter;
 }
 
-window.mqPickComplex = function (id) {
-  const f = mqFilter();
-  f.complexId = String(id || "");
-  f.kind = f.complexId ? "one" : "all";
-  mount();
-};
 
 /* تبويبُ المساجد — كان شاشةً مستقلّة، وبقيت أدواتُه كما هي */
 function facilitiesMosques() {

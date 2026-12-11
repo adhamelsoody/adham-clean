@@ -468,7 +468,6 @@ function saveDuty() {
   }
 
   const u = (STATE && STATE.user) || {};
-  const isAdmin = u.role === "admin" || isMgrRole(u.role);
 
   /* الصلاحياتُ الفرعية لمسار الخطة — تُفحص على ما تغيّر فعلاً لا على النموذج
      كلّه، فمن مُنع تغيير البداية يستطيع كتابة ملاحظة أو تحديد النوع */
@@ -1361,12 +1360,6 @@ function sessionOf(dateISO, circleId) {
 }
 
 /* هل حلقة الطالب معتمدة اليوم؟ يُستعمل لقفل شاشة التحضير */
-function studentSessionLocked(st, dateISO) {
-  if (!st) return false;
-  const cid = st.circleId || idByName("circles", st.circle || "");
-  if (!cid) return false;
-  return !!sessionOf(dateISO || attDate(), cid);
-}
 
 function circleStudentsOf(c) {
   return circleMembers(c);

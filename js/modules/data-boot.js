@@ -1454,7 +1454,6 @@ function guardArchived(coll, obj, silent) {
 
   /* المالك يفتحها عند الضرورة: تصحيحُ خطأٍ في شهادةٍ صدرت قد يلزم، ولا
      يُترك النظام بلا مخرج. وكلّ فتحةٍ تُرصد في سجل العمليات. */
-  const r = meUser().role || "";
   if (isTopAdmin() && DB.__archiveOverride === true) return false;
 
   if (!silent) {
@@ -1470,10 +1469,6 @@ window.archiveOverride = function (on) {
   if (on) showToast("الفترات المؤرشفة للقراءة فقط — لا تُفتح للتعديل", "warn");
 };
 
-window.archiveOverrideDo = function () {
-  /* (٧٠٣) أُلغي الفتحُ المؤقّت — يبقى الاسمُ لمن يستدعيه ولا يفتح شيئاً */
-  DB.__archiveOverride = false;
-};
 
 /* =========================================================================
    بصمُ النطاق على كلّ كتابة
@@ -2293,13 +2288,6 @@ function scopeDenied() {
   const sc = userScopeOf();
   return !!(sc && sc.deny);
 }
-function scopeCircleIds(sc) {
-  const all = dbArr("circles");
-  return all.filter(c => (sc.mosqueId && String(c.mosqueId) === sc.mosqueId) ||
-                         (sc.complexId && String(c.complexId) === sc.complexId))
-            .map(c => String(c.id));
-}
-/* حصر المنشأة: المجمع أو المسجد المرتبط به المستخدم */
 /* مجموعاتٌ مشتركةٌ بطبعها: يضعها النظام مرّةً وتُستعمل في كلّ منشأة،
    فلا تُحجب عمّن لم تُبصَم باسمه. وما عداها يلزمه نطاق. */
 const SCOPE_SHARED = [
@@ -3610,16 +3598,6 @@ function personFilter(coll, rows) {
 
    ومن كان على مستوى المسجد لا يرى إلا ما يخصّه — لا لأن الشاشة تُخفيه بل
    لأن البيانات لم تصله. */
-const LEVEL_SCOPED = {
-  circles: "direct", students: "circle", teachers: "direct",
-  attendance: "circle", recitations: "circle", assignments: "circle",
-  plans: "circle", mushafMarks: "circle", exams: "circle",
-  admissions: "direct", storeOrders: "direct", sysAlerts: "circle",
-
-  /* المنشآت نفسُها: كانت خارج الحصر، فيرى المشرفُ على مسجدٍ قائمةَ
-     المساجد كلِّها وإن لم يُشرف عليها. */
-  mosques: "self", complexes: "self"
-};
 
 /* =========================================================================
    levelFilter — تُحيل إلى facilityFilter
@@ -3743,9 +3721,6 @@ function notifToday() {
   try { return attDate(); } catch (e) { return todayISO(); }
 }
 
-/* معرّفات الإدارة — التنبيهات الموجَّهة إليهم تُكتب بدورٍ لا بمعرّف،
-   فلا تتكرّر بعدد المدراء */
-function isAdminRole(r) { return r === "admin" || r === "owner"; }
 
 /* =========================================================================
    الأحداث السبعة

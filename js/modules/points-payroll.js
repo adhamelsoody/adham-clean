@@ -22,7 +22,6 @@ function scanAlerts() {
      كلُّ فحصٍ يعيد إنشاءَ ما لا يراه. تجري من جلسةِ من يملكها وحدَه. */
   if (!maySysWrite()) return 0;
   const out = [];
-  const today = todayISO();
 
   /* السجلّاتُ تُجمَّع لكلّ طالبٍ مرّةً واحدةً قبل الدوران: كانت تُقرأ
      وتُصفّى كاملةً لكلّ طالبٍ على حدة (طلابٌ × سجلّات)، فتتعلّق الصفحةُ
@@ -1244,13 +1243,6 @@ window.orderCancel = function (orderId) {
 
 /* خصمُ طلبٍ أنشأه الطالب ولم يُخصم بعد — عند الاعتماد أو التسليم (٤٣٢).
    يُرجع false إن لم يكفِ الرصيد، فلا يُعتمد الطلب. */
-function orderDebit(o) {
-  if (!o || o.debited !== false) return true;
-  const st = orderDebitCheck(o);
-  if (!st) return false;
-  orderDebitApply(o, st);
-  return true;
-}
 /* (٥٧٢) الخصمُ قسمان: فحصُ الرصيد بلا كتابة، ثمّ الكتابة. الاعتمادُ والتسليمُ يفحصان
    أوّلاً، ثمّ يحفظان الطلبَ، ولا يُخصم إلا بعد قبول الخادم للطلب — كان الخصمُ يُكتب قبل
    حفظ الطلب، فإن رُفض الطلبُ بقي «معلّقاً غيرَ مخصوم» على الخادم والنقاطُ مخصومة،
@@ -1473,7 +1465,6 @@ function pendingOrders() {
 function adminPoints() {
   /* التحفيز تربويّ: يراه المعلّم والمشرف. وإدارة الجوائز والطلبات للإدارة
      والمشرف — لا للمعلّم، لئلّا يُنشئ جوائز أو يمنح رصيداً بلا حدّ. */
-  const finRO = !canEditMotivation();
   const seeFin = canEditMotivation();
 
   const pend = pendingOrders();
@@ -2389,8 +2380,6 @@ window.payPrint = function (onlyId) {
    المالُ يُقرأ ولا يُكتب إلا لمن يملكه: المدير والمالك.
    ========================================================================= */
 
-/* ما يُعدّ مالياً — تُحصر به قواعد هذا الباب */
-const FINANCE_AREAS = ["payroll", "rewards", "store", "donations", "revenue"];
 
 /* من يرى المال: الإدارة والمشرف والداعم — لا المعلّم ولا الطالب */
 function canSeeFinance() {

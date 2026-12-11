@@ -63,7 +63,6 @@ function adminSettings() {
    أول ٢٠ طالباً في النظام كلّه بدل طلاب حلقاته. */
 
 
-
 /* =========================================================================
    الملفّ التعريفيّ للمعلّم
    -------------------------------------------------------------------------
@@ -232,8 +231,6 @@ function tmsgKids() {
   return list;
 }
 
-window.tmsgTo = function (k) { TMSG.to = k; TMSG.picked = []; mount(); };
-window.tmsgSearch = function (v) { TMSG.q = String(v || ""); tmsgRender(); };
 
 window.tmsgPick = function (id, on) {
   const i = TMSG.picked.indexOf(String(id));
@@ -242,10 +239,6 @@ window.tmsgPick = function (id, on) {
   tmsgRender();
 };
 
-window.tmsgAll = function (on) {
-  TMSG.picked = on ? tmsgKids().map(x => String(x.id)) : [];
-  tmsgRender();
-};
 
 function tmsgRender() {
   const box = document.getElementById("tmsgBox");
@@ -277,13 +270,6 @@ function tmsgRender() {
    ========================================================================= */
 const TCHAT = { filter: "all", kind: "", id: "", name: "", q: "" };
 
-/* رُفعت رقاقةُ «الإدارة وحلقتي» بطلبٍ صريح. وفرعُها في tchatVisible باقٍ
-   كما هو ولم يُحذف — فمحادثاتُ الإدارة والحلقة ما زالت تظهر في «الكل». */
-const TCHAT_FILTERS = [
-  ["all",    "الكل",         "chat"],
-  ["kids",   "طلابي",        "users"],
-  ["unread", "غير المقروء",  "bell"]
-];
 
 window.tchatFilter = function (k) {
   TCHAT.filter = String(k || "all");
@@ -944,10 +930,6 @@ function tchatVoiceSend(dataUrl, secs) {
 }
 window.tchatVoiceSend = tchatVoiceSend;
 
-/* الأزرارُ التي لا نظامَ لها في المشروع تقول ذلك بدل أن تصمت */
-window.tchatSoon = function (what) {
-  showToast((what || "هذه الميزة") + " غير متاحٍ بعد في النظام", "info");
-};
 
 /* زرُّ الطرف: صوتٌ حين يخلو الحقل، وإرسالٌ حين يُكتب فيه */
 window.tchatGo = function () {
@@ -1127,19 +1109,6 @@ function teacherMessages() {
         "أوقفت الإدارةُ المراسلةَ من التطبيق. راجع إدارةَ مجمّعك.")}</div></div>`;
   }
 
-  const inbox = myMessages();
-  const kids = tmsgKids();
-
-  const rows = inbox.length
-    ? inbox.slice(0, 30).map(m => `<div class="msg-row${m.read ? "" : " unread"}">
-        <div class="msg-top">
-          <strong>${esc(m.title || m.fromName || "رسالة")}</strong>
-          <span class="muted">${timeAgo(m.ts)}</span>
-        </div>
-        <div class="msg-body">${esc(m.text || "")}</div>
-      </div>`).join("")
-    : emptyState("لا رسائل بعد", "ما يصلك من أولياء الأمور أو الإدارة يظهر هنا.");
-
   /* الإدارة وجهةٌ بلا اختيار: تصل المشرفَ والمدير، والحلقةُ تُختار بنفسها */
   const tabs = tmsgTabs();
   if (r0 === "teacher" && !tabs.length) {
@@ -1148,7 +1117,6 @@ function teacherMessages() {
         "صلاحياتُ المراسلة غيرُ مفعَّلةٍ — راجع الإدارة.")}</div></div>`;
   }
   if (tabs.length && !tabs.some(x => x[0] === TMSG.to)) TMSG.to = tabs[0][0];
-  const needPick = TMSG.to !== "admin" && TMSG.to !== "circle";
 
   return `<div class="page">
     ${/* الشاشةُ محادثاتٌ وحدَها بطلبٍ صريح: «لا أريد الشكل الخارجي
@@ -2604,7 +2572,6 @@ window.tcrcAttOpen = function () {
      وفي الحالين لا يُثبَّت له «حاضر» ابتداءً — فلا يُكتب له شيءٌ ما لم
      يختر المعلّمُ بنفسه. وما سُجِّل له من قبلُ يبقى ويُعرض.
      ======================================================================= */
-  const offMode = (DB.settings || {}).offDutyMode === "split" ? "split" : "dim";
   const onD = [], offD = [];
   studs.forEach(s => {
     /* =====================================================================
@@ -3129,9 +3096,6 @@ function tstuPlanBox(st) {
   const posH = spLivePos(st, "hifz");
   const posR = spLivePos(st, "rev");
 
-
-
-
   return `<div class="sp-page tstu-plan">
     <section class="sp-card sp-hifz${pl.hifzOn ? "" : " sp-off"}">
       <div class="sp-plrow">
@@ -3396,7 +3360,6 @@ window.tstuPlanOpen = function () {
   }, 900);
 };
 
-window.tstuTab = function (k) { TSTU.tab = String(k || "plan"); mount(); };
 
 /* =========================================================================
    طلبُ الاختبار — يصل الإدارةَ في «رصد الاختبارات» أوّلَ مراحله
@@ -4960,11 +4923,6 @@ function tsdReactSheet(cfg) {
                       onClick: function () { window.numStep(o.id, -1); } }, "−"));
     };
 
-    const row = function (k, body, cls) {
-      return h("div", { className: "tsd-row" + (cls ? " " + cls : "") },
-        h("span", { className: "tsd-k" }, k),
-        h("span", { className: "tsd-v" }, body));
-    };
 
     const rows = [];
 
@@ -5106,13 +5064,9 @@ window.tstuDuty = function (id) {
   /* صلاحيةُ المقدار باقيةٌ ولم تُحذف: خانتُه رُفعت من هذه الصحيفة، وهي
      ما تزال تحرس كتابةَ المقدار في tstuDutySave و tstuQtySave وتعديلَه
      في بطاقة الطالب والخطة. */
-  const canQty   = teacherCan("planQty");
   /* وتقسيمُ الجلسات تقييمٌ كذلك: يُمنع على واجبٍ لم يأتِ يومُه.
      والصلاحيةُ باقيةٌ تُحسب ولم تُلغَ: صندوقُ التقسيم رُفع من هذه الصحيفة
      («شيل دول»)، وهي ما تزال تحرس tsplSave و asgPart ونافذةَ الجلسات. */
-  const canSplit = teacherCan("splitDuty") &&
-    !(asgNotYet(a)) &&
-    (asgSplittable(a));
   /* =======================================================================
      الواجبُ القديمُ لا يُعرض مبتدَؤه بالبسملة
      -----------------------------------------------------------------------
@@ -5181,9 +5135,6 @@ window.tstuDuty = function (id) {
         .map(x => `<option value="${x.i}"${Number(sel) === x.i ? " selected" : ""}>${
         esc(x.n)}</option>`).join("")
     : `<option value="${Number(sel) || 1}" selected>${esc(surahName(sel) || "—")}</option>`;
-  const unitOpts = (sel) => (typeof HW_UNITS !== "undefined" ? HW_UNITS : [{ k: "وجه", h: "وجه" }])
-    .map(u => `<option value="${esc(u.k)}"${String(sel || "وجه") === u.k ? " selected" : ""}>${
-      esc(u.h)}</option>`).join("");
 
   /* =======================================================================
      «شيل الثلاثةَ أزرار (تم التسميع · لم يسمّع · إعادة التسميع)، وحطّ زرَّ
@@ -6345,7 +6296,6 @@ function tmsgCircleId() {
   if (TMSG.circleId && list.some(c => String(c.id) === String(TMSG.circleId))) return String(TMSG.circleId);
   return list.length ? String(list[0].id) : "";
 }
-window.tmsgCircle = function (id) { TMSG.circleId = String(id || ""); mount(); };
 
 /* =========================================================================
    طلباتُ الاختبارات — ما رفعه المعلّمُ وأين صار
@@ -6996,72 +6946,9 @@ window.tchCircleInfo = function (id) {
 };
 
 function teacherDashboard() {
-  const students = inWorkCircle(cur("students"));
-  const circles  = cur("circles");
-  const map      = attMap(todayISO(), attCircle());
-  const total    = students.length;
-
-  const n   = s => students.filter(x => (map[String(x.id)] || {}).status === s).length;
-  const pct = v => total ? Math.round(v / total * 100) : 0;
-
-  const present = n("حاضر"), late = n("متأخر"), excused = n("مستأذن"), absent = n("غائب");
-  const marked  = students.filter(s => map[String(s.id)]).length;
-  const left    = total - marked;
-
-  /* ---- بطاقة الحضور — نفس مكوّن لوحة التحكم ---- */
-  const attRows = [
-    { cls: "att-present", ico: "check", label: "الحضور", num: present, pct: pct(present), head: true },
-    { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
-    { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
-    { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(attRowHtml).join("");
-
-  /* ---- بطاقات الأعداد — قابلة للضغط تنقل لصفحتها ---- */
-  const cards = [
-    { tint: "t-green",  icon: "grid",   num: circles.length, label: "حلقاتي",     page: "today" },
-    { tint: "t-purple", icon: "users",  num: total,          label: "طلابي",      page: "today" },
-    { tint: "t-amber",  icon: "attend", num: left > 0 ? left : 0, label: "لم يُسجَّل", page: "attendance" },
-    { tint: "t-blue",   icon: "clock",  num: cur("delays").length, label: "متأخرات", page: "delays" }
-  ].map(f => factCardHtml(f, "الانتقال إلى " + f.label)).join("");
-
-  /* ---- حلقة الإنجاز — نسبة اكتمال تحضير اليوم ---- */
-  const achievement = total ? Math.round(marked / total * 100) : 0;
-  const donut = `<div class="donut-wrap">
-    ${donutSvg(achievement, (achievement) + "%")}
-    <div class="donut-label">تحضير اليوم</div>
-  </div>`;
-
   /* ---- تنبيه الحالة ----
      أُخرج من اللوحة بطلبٍ صريح وصار تنبيهاً في جرس التنبيهات
      (tchAttNotif)، فلم يُحذف خبرُه بل انتقل موضعُه. */
-  const banner = "";
-
-  /* ---- الحلقات ---- */
-  const circleRows = circles.length ? circles.map(c => {
-    const inC = students.filter(s =>
-      String(s.circleId || "") === String(c.id) || String(s.circle || "") === String(c.name || ""));
-    const done = inC.filter(s => map[String(s.id)]).length;
-    const p = inC.length ? Math.round(done / inC.length * 100) : 0;
-    return `<div class="face-row">
-      <span class="face-name">${esc(c.name || "—")}</span>
-      <div class="face-bar">${progressRow(p, p === 100 ? "green" : "blue")}</div>
-      <span class="face-val">${done} / ${inC.length}</span>
-    </div>`;
-  }).join("")
-    : `<div class="muted" style="padding:14px;text-align:center">لا توجد حلقات مسندة لحسابك. راجع الإدارة.</div>`;
-
-  /* ---- طلاب لم يُسجَّلوا بعد ---- */
-  const pending = students.filter(s => !map[String(s.id)]);
-  const pendingRows = pending.length
-    ? pending.slice(0, 8).map(s => `<div class="list-row">
-        <div class="mini-avatar">${initials(s.name)}</div>
-        <div style="flex:1"><strong style="font-size:13.5px">${esc(s.name)}</strong>
-          <div class="muted" style="font-size:12px">${esc(s.circle || "—")}</div></div>
-        <button class="btn btn-primary btn-sm" data-action="att-set"
-          data-student="${esc(String(s.id))}" data-status="حاضر">${ic("check", 15)} حاضر</button>
-      </div>`).join("") + (pending.length > 8
-        ? `<div class="muted" style="padding:12px;text-align:center">و${pending.length - 8} طالباً آخرين — افتح صفحة التحضير</div>` : "")
-    : `<div class="muted" style="padding:14px;text-align:center">لا أحد متبقٍّ — اكتمل تحضير اليوم.</div>`;
 
   return `<div class="page">
     ${/* اللوحةُ بالتصميم المطلوب: ترويسةٌ خضراء، ثمّ الإحصائيات، ثمّ الحلقات.

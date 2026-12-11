@@ -123,7 +123,6 @@ function val(sel, def) {
 /* ---------------------------------------------------------
    DATA STORE
 --------------------------------------------------------- */
-const SAMPLE = {};
 
 /* assignments: واجب اليوم لكل طالب — قلب محرّك الخطط.
    planRules: قواعد كل خطة، بدل PLAN_EXTRA الذي كان كائناً في الذاكرة. */
@@ -257,7 +256,6 @@ window.delAskYes = function () {
   try { closeModal(); } catch (e) { softFail("delAskYes", e); }
   if (typeof f === "function") f();
 };
-
 
 
 /* =========================================================

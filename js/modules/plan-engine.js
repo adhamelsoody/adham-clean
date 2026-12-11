@@ -2979,7 +2979,6 @@ function scopeNext(kind, lastToS, lastToA, dir) {
   const sc = scopeOf(kind);
   if (!sc) return null;
 
-  const rank = (s, a) => (Number(s) || 0) * 1000 + (Number(a) || 0);
 
   /* النطاق يُقرأ بالاتجاه: «من البقرة إلى المائدة» تصاعدياً تبدأ بالبقرة
      وتلفّ عند المائدة، وتنازلياً تبدأ بالمائدة وتلفّ عند البقرة.
@@ -3037,7 +3036,6 @@ function linkedNext(kind, studentId, dir) {
   if (!other) { const nx = stepFrom(mine.toS, mine.toA, dir);
                 return { surah: nx.s, ayah: nx.a, looped: false }; }
 
-  const rank = (s, a) => (Number(s) || 0) * 1000 + (Number(a) || 0);
 
   /* اللحاق يُقاس بالاتجاه: كانت المقارنة تصاعديةً دائماً، فطالبٌ تنازليّ
      مراجعتُه الكبرى عند «الناس» ومراجعته القريبة عند «البقرة» يُحسب لاحقاً
@@ -3063,7 +3061,6 @@ function linkedNext(kind, studentId, dir) {
 function asgId(dateISO, studentId, kind) {
   return "as_" + dateISO + "_" + studentId + "_" + kind;
 }
-
 
 
 /* واجبات الفترة النشطة وحدها.
@@ -5406,14 +5403,6 @@ function deficitOf(studentId, sinceISO) {
   return { faces: Math.round(faces * 10) / 10, pages, days };
 }
 
-/* نصٌّ مختصر للعرض في التقارير والبطاقات */
-function deficitText(studentId, sinceISO) {
-  const d = deficitOf(studentId, sinceISO);
-  if (!d.faces && !d.days) return "لا عجز";
-  return toArabicDigits(d.faces) + " وجه · " +
-         toArabicDigits(d.pages) + " صفحة · " +
-         toArabicDigits(d.days) + " يوم";
-}
 window.deficitOf = deficitOf;
 
 /* الفارق حين يُسمَّع أقلّ من المطلوب */
@@ -5604,7 +5593,6 @@ function prgSeedPlanRules(planId, programName) {
   persistSet("planRules", rec);
 
 }
-
 
 
 /* ---------------------------------------------------------------

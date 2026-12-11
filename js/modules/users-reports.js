@@ -270,7 +270,6 @@ function personAvatar(p) {
 }
 
 
-
 var PT_FIRST = 120, PT_CHUNK = 300, PT_TOKEN = 0, PT_REST = null;
 function ptBodyLive() {
   const b = document.getElementById("ptBody");
@@ -388,7 +387,6 @@ function personTable(opt) {
 /* شريط أدوات بزر إضافة نصّي + بحث + فلتر */
 function personToolbarAdd(opt, activeCount) {
   const SR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>';
-  const CH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const PL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>';
   /* الفرزُ أزرارٌ ظاهرةٌ بأعدادها بدل قائمةٍ منسدلة: الحالةُ أوّلُ ما
      يُنظر إليه في قائمة الأشخاص، وإخفاؤها خلف نقرةٍ يخفي العددَ معها.
@@ -503,22 +501,7 @@ window.facFilter = function (mode) {
   });
 };
 
-window.ptFilterOpen = function (btn) {
-  const pan = document.getElementById("ptFilterPanel");
-  if (pan) pan.style.display = pan.style.display === "block" ? "none" : "block";
-};
 
-/* تحديث حالة مجموعة مستخدمين */
-function ptSetActive(ids, val) {
-  let n = 0;
-  ids.forEach(id => {
-    const u = DB.users && DB.users.find(x => String(x.id) === String(id));
-    if (u) { u.active = val; persistSet("users", u); n++; }
-  });
-  return n;
-}
-
-/* إجراءات لوحة الجانب — كلها تعمل فعلياً */
 /* حسابُ الدخول الموافقُ لصفٍّ في الجدول: صفوفُ الكادر والمشرفين حساباتٌ
    في users بنفسها، وصفوفُ الطلاب والمعلّمين سجلّاتٌ في مجموعاتها لها
    حسابٌ منفصل — فيُبحث عن الحساب ولا يُفترض أنّ معرّف الصفّ هو معرّفُه. */
@@ -1014,7 +997,6 @@ function scopeSupervisors() {
 }
 
 
-
 /* (٦٦٢) «عايز مشرفين ومعلمين ولا أريد مدراء — ألغِها»: تبويبُ «المدراء» أُلغي من
    الصفحة لكلّ الأدوار، وتُفتح على المعلّمين. حساباتُ المدراء نفسُها لا تُمسّ —
    تُدار من صفحة المستخدمين والحسابات. والجدولُ (_mgrAcct) باقٍ في الكود: إعادةُ
@@ -1070,7 +1052,6 @@ function adminManagers() {
   /* الصفحةُ واحدةٌ واسمُها يتبع الناظر: مديرُ المسجد يرى فيها معلّميه
      ومشرفيه، ومديرُ النظام يرى مدراءَ المنشآت. والقائمةُ الجانبية تسمّيها
      بالاسم نفسه في shell.js، فلا يختلف البندُ عن العنوان. */
-  const _r = meUser().role || "";
   const _all  = cur("teachers");
   /* سجلاتُ الكادر المعلَّمة «مدير» لم تعد تُعرض في تبويبٍ: المدراء
      حساباتٌ في users لا سجلاتُ كادر. والحقلُ باقٍ فلا يُفقد تمييز. */
@@ -1124,7 +1105,6 @@ function adminManagers() {
      المجموعة الخطأ وتقول «صفر» وإن كان للمساجد مدراء. */
   /* داخل منشأةٍ بعينها يرى مديرُ النظام التبويبين: مدراؤها ومعلّموها.
      وخارجها تبقى الصفحةُ «مدراء المنشآت» فحسب — وهو معناها عنده. */
-  const _inFac   = !!facCtx();
   /* التبويبان يظهران للجميع: مديرُ النظام يحتاج المعلّمين كما يحتاج
      المدراء، وإخفاؤهما عنه كان يجعل الصفحةَ نصفَ صفحة. */
   const _onlyMgr = false;
@@ -1230,7 +1210,6 @@ function isTopAdmin(u) {
 }
 
 function assignableRoles(keep) {
-  const r = meUser().role || "";
   if (isTopAdmin()) return USER_ROLES;          /* المالك والمدير سواء */
   /* ما لا يملك منحَه لا يُعرض عليه (٤٣٩): كانت القائمةُ تعرض على مدير المجمّع
      «مدير مجمّع» و«مدير»، فيختاره ثمّ يردّه userSave وقواعدُ الخادم. ويبقى
@@ -1240,7 +1219,6 @@ function assignableRoles(keep) {
 
 /* المالك لا يُعدَّل ولا يُوقَف إلا من مالك — وإلا عُزل صاحب النظام بنقرة */
 function canEditUser(u) {
-  const me = meUser().role || "";
   if (isTopAdmin()) return true;                /* كلاهما يعدّل الآخر */
   return !u || u.role !== "owner";
 }
@@ -2111,7 +2089,6 @@ window.roleChanged = function (selEl) {
 
 window.userForm = function (id, presetRole) {
   const u = id ? (cur("users") || []).find(x => String(x.id) === String(id)) : null;
-  const facs = cur("complexes").concat(cur("mosques"));
   /* (٦٩٥) الدورُ المختار عند التبديل يحكم النموذج — ولو لحسابٍ قائم */
   const role = presetRole || (u ? u.role : "mosqueManager");
 

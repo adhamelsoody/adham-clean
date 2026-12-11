@@ -853,18 +853,7 @@ function badgeCfg(st) {
   return out;
 }
 
-/* الشروطُ المفعَّلةُ آلياً — إن لم يُفعَّل شيءٌ فلا شارةَ إلا باليد */
-function badgeOnRules(c) { return BADGE_RULES.filter(r => c[r.k] && c[r.k].on); }
 
-/* الشاراتُ الممنوحةُ يدوياً: على سجلّ الطالب نفسِه، لا مجموعةً جديدة.
-   { "2026-03": true } */
-function badgeGranted(st, ym) {
-  const g = st && st.badgeGrants;
-  return !!(g && typeof g === "object" && g[String(ym)]);
-}
-
-const BADGE_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-                      "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 /* أيقوناتُ الشارات — تختار الإدارةُ منها لكلّ شارةٍ أيقونتَها.
    «clock» مضافةٌ لشارة «عدم التأخّر على الدرس»؛ وما قبلها باقٍ كما كان. */
 const BADGE_ICONS  = ["star", "book", "target", "trophy", "flag", "shield",
@@ -947,49 +936,6 @@ function badgeRun(days, key) {
   return best;
 }
 
-/* حالُ شهرٍ بعينه: "ym" على هيئة 2026-03 */
-function badgeMonth(st, ym) {
-  const c = badgeCfg(st);
-  const days = badgeDays(st, ym);
-  const on = badgeOnRules(c);
-
-  const parts = BADGE_RULES.map(r => {
-    const need = c[r.k].days, run = badgeRun(days, r.k);
-    return { k: r.k, h: r.h, on: !!c[r.k].on, need, run, ok: run >= need };
-  });
-
-  const manual = badgeGranted(st, ym);
-  const autoOk = on.length > 0 && parts.every(p => !p.on || p.ok);
-  const earned = manual || autoOk;
-
-  /* سببُ عدم النيل — يُقال للطالب بدل أن يبقى يخمّن */
-  let why = "";
-  if (!earned) {
-    if (!on.length) why = "لا شرطَ مفعَّلٌ — الشارةُ تُمنح يدوياً";
-    else if (!days.length) why = "لا سجلَّ لهذا الشهر بعد";
-    else {
-      const miss = parts.filter(p => p.on && !p.ok)[0];
-      why = miss ? miss.h + ": " + toArabicDigits(miss.run) + " من " +
-            toArabicDigits(miss.need) + " يوماً" : "";
-    }
-  }
-
-  /* الأرقامُ القديمةُ تبقى في الناتج: شاشاتٌ ورسائلُ تقرؤها */
-  const attRecs = (studentAtt(st, ym))
-    .filter(r => r && r.status);
-  const scores = (studentRecs(st))
-    .filter(r => r && String(r.date || "").slice(0, 7) === ym)
-    .map(badgeScoreOf).filter(x => x > 0);
-  const avg = scores.length
-    ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-
-  return {
-    earned, manual, parts, why,
-    days: attRecs.length,
-    absent: attRecs.filter(r => String(r.status) === "غائب").length,
-    avg
-  };
-}
 
 /* =========================================================================
    مكتبةُ الشارات — تضعها الإدارةُ بنفسها، ولا علاقةَ لها بالشهور
@@ -1097,19 +1043,6 @@ function badgeState(st, b) {
 }
 window.badgeState = badgeState;
 
-/* السنواتُ التي للطالب فيها سجلّ — من الأحدث */
-function badgeYears(st) {
-  const ys = {};
-  (studentAtt(st)).forEach(r => {
-    const y = String(r.date || "").slice(0, 4); if (y) ys[y] = 1;
-  });
-  (studentRecs(st)).forEach(r => {
-    const y = String(r.date || "").slice(0, 4); if (y) ys[y] = 1;
-  });
-  const now = String(new Date().getFullYear());
-  ys[now] = 1;
-  return Object.keys(ys).sort().reverse();
-}
 
 window.badgeWhy = function (id) {
   const st = activeStudent();
@@ -1732,13 +1665,8 @@ function studentDashboard() {
   if (!st) return noKidPage("لوحة الطالب", "");
 
   const recs = studentRecs(st);
-  const att  = studentAtt(st);
   const p    = studentPlan(st);
 
-  const n = s => att.filter(r => r.status === s).length;
-  const present = n("حاضر"), late = n("متأخر"), excused = n("مستأذن"), absent = n("غائب");
-  const total = att.length;
-  const pct = v => total ? Math.round(v / total * 100) : 0;
 
   const faces = recs.reduce((a, r) => a + (Number(r.faces) || 0), 0);
   const prog = p ? planPctOf(p, st) : 0;
@@ -1746,14 +1674,6 @@ function studentDashboard() {
   /* صفوفُ الحضور رُفعت من صدر اللوحة بطلبٍ صريح وحلّ محلَّها «واجب اليوم».
      وسجلُّ الحضور كاملاً باقٍ في شاشة «سجل الحضور» وفي «تقاريري»، وهذه
      الحسبةُ باقيةٌ هنا لأنّ attRows قد يُستعمل من خارجها. */
-  const attRows = [
-    /* الأسماءُ من attLabel: ما سمّته الإدارةُ في «حالات التحضير» يظهر
-       للطالب كما يظهر للمعلّم — وكانت مكتوبةً هنا فلا يتبع أحدُهما الآخر. */
-    { cls: "att-present", ico: "check", label: attLabel("حاضر"),  num: present, pct: pct(present), head: true },
-    { cls: "att-late",    ico: "eye",   label: attLabel("متأخر"),  num: late,    pct: pct(late) },
-    { cls: "att-excused", ico: "eye",   label: attLabel("مستأذن"), num: excused, pct: pct(excused) },
-    { cls: "att-absent",  ico: "x",     label: attLabel("غائب"),   num: absent,  pct: pct(absent) }
-  ].map(attRowHtml).join("");
 
   const cards = [
     { tint: "t-green",  icon: "book",   num: faces,        label: "أوجه محفوظة", page: "results" },
@@ -1934,7 +1854,6 @@ function studentAttendance() {
   }
 
   const c = s => recs.filter(r => r.status === s).length;
-  const marked = recs.length;
   const rate = attPctCounts(c("حاضر"), c("متأخر"), c("غائب"));
 
   const monthName = new Date(Y, M - 1, 1).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
@@ -2176,8 +2095,6 @@ function studentNotifications() {
   const unread = all.filter(n => !n.read).length;
   const list = f === "unread" ? all.filter(n => !n.read) : all;
 
-  const kb = ((STATE.user || {}).role === "parent")
-    ? kidsBar() : "";
 
   const bar = `<div class="chip-list" style="margin-bottom:14px;align-items:center">
     <button type="button" class="chip ${f === "all" ? "active t-blue" : ""}"

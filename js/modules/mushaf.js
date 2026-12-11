@@ -329,7 +329,6 @@ function reciteSaveAfter(rec, st) {
        انتهى الفجرُ لا العصر، فيُعاد ما سُمّع. يُمدّ منتهى الواجب هنا.
        ================================================================= */
     if (asg && asg.status !== "pending" && rec.toS) {
-      const rank = (sv, av) => (Number(sv) || 0) * 1000 + (Number(av) || 0);
       const ahead = progRank(rec.toS, rec.toA, asg.direction) > progRank(asg.toS, asg.toA, asg.direction);
       if (ahead) {
         asg.toS = rec.toS; asg.toA = rec.toA;

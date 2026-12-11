@@ -242,7 +242,6 @@ function honorRows() {
 
     const att = (cur("attendance") || []).filter(a =>
       a && !a.staffId && String(a.studentId) === String(s.id) && String(a.date) >= since);
-    const present = att.filter(a => a.status === "حاضر" || a.status === "متأخر").length;
     const attend = attPctOf(att);
 
     /* الدرجة العامّة: الحفظ نصفها، والمواظبة والجودة ربعان.
@@ -359,7 +358,6 @@ function donorDashboard() {
 
   const att = (cur("attendance") || []).filter(a =>
     a && !a.staffId && sids.indexOf(String(a.studentId)) > -1 && String(a.date) >= since);
-  const present = att.filter(a => a.status === "حاضر" || a.status === "متأخر").length;
   const attPct = attPctOf(att);
 
   const circles = (cur("circles") || []).filter(c =>
@@ -1808,7 +1806,6 @@ const SP_NATS = [
 const SP_CC = ["+966", "+20", "+971", "+965", "+974", "+973", "+968", "+962", "+970", "+249", "+967"];
 
 
-
 /* أوّلُ رقمٍ يحدّد المفتاح: الخمسةُ سعوديّة. والصفرُ لم يعد يحوّل إلى مصر
    لأنّه صار صفرَ الصيغة المحليّة (٠٥…) يُسقَط ويُقبل ما بعده، فتحويلُه
    يُفسد رقمَ من كتب ٠٥. وما سوى الخمسة يُترك لاختيار المستخدم. */
@@ -1955,7 +1952,6 @@ window.spPhoneIn = function (el, ccId) {
 };
 
 
-
 /* شارةُ الكاميرا تفتح منتقي الصورة — وهو في تبويب البيانات، فيُنتقل
    إليه أوّلاً إن كان المعروضُ تبويبَ الخطة. */
 window.spPhotoPick = function (id) {
@@ -2017,7 +2013,6 @@ function spCopyFallback(txt, done) {
 }
 
 
-
 /* رمزُ QR يُولَّد من خدمةٍ عامّة عند الطلب: لا مكتبةَ في المشروع، ولا
 
    يُحمَّل شيءٌ ما لم يُضغط الزرّ. */
@@ -2066,7 +2061,6 @@ window.spQr = function (link) {
 };
 
 
-
 window.spMove = function (id) {
 
   try { sessionStorage.setItem("__moveIds", JSON.stringify([String(id)])); } catch (e) { softFail("spMove", e); }
@@ -2076,7 +2070,6 @@ window.spMove = function (id) {
   go("bulk-move");
 
 };
-
 
 
 window.spMsg = function (id) {
@@ -2090,7 +2083,6 @@ window.spMsg = function (id) {
   window.open("https://wa.me/" + num, "_blank");
 
 };
-
 
 
 /* المرفق: يُخزَّن كنصٍّ base64 كما تُخزَّن الصور، بحدٍّ للحجم — الملفُّ
@@ -2134,7 +2126,6 @@ window.spFilePick = function (input) {
 };
 
 
-
 window.spFileClear = function () {
 
   const n = document.getElementById("sp_fileName_v");
@@ -2156,7 +2147,6 @@ window.spFileClear = function () {
   if (inp) { try { inp.value = ""; } catch (e) { softFail("spFileClear", e); } }
 
 };
-
 
 
 /* =========================================================================
@@ -2371,7 +2361,6 @@ function panelStudent(id, keepDraft) {
     .filter(r => r && !r.staffId && String(r.studentId) === String(s.id));
   const cnt = k => recs.filter(r => r.status === k).length;
   const nPresent = cnt("حاضر"), nLate = cnt("متأخر"), nExc = cnt("مستأذن"), nAbs = cnt("غائب");
-  const totalRec = recs.length;
   const attPct = attPctCounts(nPresent, nLate, nAbs);
   const prog = stuPctOf(s);
   /* تاريخُ بداية الخطة: من الخطة إن سُجّل، وإلا يومُ انضمام الطالب */
@@ -2382,8 +2371,6 @@ function panelStudent(id, keepDraft) {
   const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
   const dayBtns = DAYS.map(d => `<button type="button" class="sp-day${days.indexOf(d) > -1 ? " on" : ""}"
       onclick="window.spDay(this,'${jsAttr(d)}')">${esc(d)}</button>`).join("");
-
-
 
   const spHifzPos = spLivePos(s, "hifz");
   const spRevPos  = spLivePos(s, "rev");
@@ -3613,78 +3600,6 @@ function spProcCard(s) {
   </section>`;
 }
 
-/* ---- الخطة الفعلية للطالب: من سجلّ الخطة وواجبات اليوم ---- */
-function spPlanLiveCard(s) {
-  const rec = planOfStudent(s);
-  if (s.attOnly) {
-    return `<section class="sp-card sp-wide2">
-      <div class="sp-cardhead">${ic("book", 17)}
-        <div><h3>خطة الطالب الحالية</h3><p>وضعُ الطالب: تحضير فقط</p></div></div>
-      <div class="muted" style="padding:16px;text-align:center">
-        هذا الطالب مسجَّلٌ للتحضير وحدَه — لا خطةَ تسميعٍ له.</div></section>`;
-  }
-  if (!rec) {
-    return `<section class="sp-card sp-wide2">
-      <div class="sp-cardhead">${ic("book", 17)}
-        <div><h3>خطة الطالب الحالية</h3><p>لا خطةَ مرتبطةً بهذا الطالب بعد</p></div></div>
-      ${noteCard(`لم تُنشأ خطةٌ لهذا الطالب. اختر له البرنامج والمستوى ثم احفظ إعدادات
-        الحفظ والمراجعة أدناه — تُنشأ خطتُه ويبدأ توليدُ واجباته اليومية.`)}</section>`;
-  }
-
-  const surah = i => (surahName(i)) || (i ? "سورة " + toArabicDigits(i) : "—");
-  const pos = typeof nextHifzFrom === "function" ? nextHifzFrom(rec) : null;
-  const lp = levelProgress(rec);
-  const tally = planTally(rec);
-  const dirAr = dirOf(rec.direction) === "backward" ? "من الناس" : "من الفاتحة";
-
-  /* واجباتُ اليوم كما يراها المحرّك — بلا كتابةٍ في قاعدة البيانات */
-  let duties = [];
-  try { duties = generateAssignments(s.id, todayISO()) || []; } catch (e) { duties = []; }
-  const stAr = { done: "أُنجز", pending: "معلَّق", failed: "لم يجتز", missed: "فات", excused: "معذور" };
-  const stCls = { done: "on", pending: "", failed: "off", missed: "off", excused: "" };
-
-  const dutyRows = duties.length
-    ? duties.map(a => `<tr>
-        <td><strong>${esc(a.kindName || a.kind)}</strong></td>
-        <td class="muted" style="font-size:12px">${a.fromS
-          ? esc(surah(a.fromS)) + " " +
-            toArabicDigits(asgAyahShown(a.fromS, a.fromA || 1, true)) +
-            (a.toS ? " — " + esc(surah(a.toS)) + " " +
-                     toArabicDigits(asgAyahShown(a.toS, a.toA || 1)) : "")
-          : "—"}</td>
-        <td class="pt-num">${toArabicDigits(a.qty || 0)} ${esc(a.unit || "وجه")}</td>
-        <td><span class="pt-badge ${stCls[a.status] || ""}">${esc(stAr[a.status] || a.status || "—")}</span>${
-          Number(a.doneQty) ? ` <span class="muted" style="font-size:11px">سُمّع ${toArabicDigits(a.doneQty)}</span>` : ""}</td>
-      </tr>`).join("")
-    : `<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">
-        لا واجبَ اليوم — إمّا ليس يومَ دوامه أو الخطة موقوفة.</td></tr>`;
-
-  const kv = (k, v) => `<div class="sp-field"><label>${esc(k)}</label>
-    <div class="sp-ro">${v == null || v === "" ? "—" : v}</div></div>`;
-
-  return `<section class="sp-card sp-wide2">
-    <div class="sp-cardhead">${ic("book", 17)}
-      <div><h3>خطة الطالب الحالية</h3>
-        <p>الخطة المرتبطة بهذا الطالب — تتحدّث مع تسميعه اليومي</p></div>
-      ${rec.status ? `<span class="sp-count">${esc(rec.status)}</span>` : ""}</div>
-    <div class="sp-grid">
-      ${kv("البرنامج", esc(rec.program || s.program || "—"))}
-      ${kv("المستوى", esc(rec.level || s.level || "—"))}
-      ${kv("اتجاه التسميع", esc(dirAr))}
-      ${kv("الموضع التالي", pos && pos.s ? esc(surah(pos.s)) + " — آية " + toArabicDigits(pos.a || 1) : "—")}
-      ${lp ? kv("إنجاز المستوى", toArabicDigits(lp.done) + " من " + toArabicDigits(lp.need) +
-        ` <div class="progress green" style="margin-top:6px"><span data-pct="${Math.min(100, lp.pct || 0)}"></span></div>`) : ""}
-      ${tally ? kv("المُسمَّع (الفترة الحالية)",
-        "حفظ " + toArabicDigits(tally.hifzDone) + " · مراجعة " + toArabicDigits(tally.revDone)) : ""}
-    </div>
-
-    <div class="sp-cardhead" style="margin-top:16px">${ic("list", 16)}
-      <div><h3 style="font-size:15px">واجبات اليوم</h3><p>حالتُها تتغيّر مع تسجيل التسميع</p></div></div>
-    <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-      <thead><tr><th>الواجب</th><th>المدى</th><th>المقدار</th><th>الحالة</th></tr></thead>
-      <tbody>${dutyRows}</tbody></table></div></div>
-  </section>`;
-}
 
 /* ---- تغيير البرنامج والمستوى: من مصدر البيانات نفسِه ---- */
 window.spProgLevel = function (id) {
@@ -4621,7 +4536,6 @@ function panelTeacher(id) {
 function panelProgram(id) {
   const p = DB.programs.find(x => x.id == id);
   if (!p) return;
-  const levelList = Array.isArray(p.levelList) ? p.levelList : [];
   openPanel(`<div class="panel-back" data-action="close-panel"></div>
     <aside class="side-panel" data-stop>
       <div class="panel-head"><div><h3>${esc(p.name)}</h3><div class="ph-sub">${p.levels} مستوى</div></div>

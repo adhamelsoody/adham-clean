@@ -737,7 +737,6 @@ window.qaPlay = function (rid, n, seek) {
   qaRemember();
   qaBarSync();
 };
-window.qaPause = function () { if (QA.el) QA.el.pause(); };
 window.qaToggle = function () {
   if (!QA.el || !QA.rid) return;
   if (QA.playing) QA.el.pause(); else window.qaPlay(QA.rid, QA.n);
@@ -846,7 +845,6 @@ window.qaBarSync = qaBarSync;
    ========================================================================= */
 const QAV = { rid: "", q: "", fav: false };
 window.qaOpen = function (rid) { QAV.rid = String(rid || ""); QAV.q = ""; QAV.fav = false; mount(); };
-window.qaBack = function () { QAV.rid = ""; QAV.fav = false; mount(); };
 window.qaSearch = function (v) {
   QAV.q = String(v || "").trim();
   const box = document.getElementById("qaList");

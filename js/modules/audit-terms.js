@@ -601,19 +601,6 @@ window.msgMarkSent = function (id) {
   return saveOrUndo("msgOutbox", m, _um);
 };
 
-/* فتح واتساب وتعليم الرسالة مرسَلة معاً */
-window.msgSendWa = function (id) {
-  const m = (cur("msgOutbox") || []).find(x => String(x.id) === String(id));
-  if (!m) return;
-  if (!m.wa) { showToast("لا رقم جوال مسجَّل لهذه الجهة", "warn"); return; }
-  /* الرابطُ من السجلّ: http(s) وحدَه يُفتح — لا javascript: */
-  const waUrl = safeUrl(m.wa);
-  if (!/^https?:/i.test(waUrl)) { showToast("رابط الواتساب غير صالح", "warn"); return; }
-  window.open(waUrl, "_blank", "noopener");
-  window.msgMarkSent(id);
-};
-
-
 
 /* =========================================================================
    شاشة صندوق الصادر
@@ -1764,25 +1751,6 @@ function plnTab() {
   return PLN_TABS.some(x => x.k === v) ? v : "prog";
 }
 
-window.plnTabSet = function (k) {
-  STATE.plnTab = k;
-  mount();
-};
-
-function setPanelPlansHub() {
-  const t = plnTab();
-  const bar = `<div class="pln-tabs">${PLN_TABS.map(x =>
-    `<button type="button" class="pln-tab${x.k === t ? " on" : ""}"
-      onclick="window.plnTabSet('${x.k}')">${esc(x.h)}</button>`).join("")}</div>`;
-
-  let body = "";
-  if (t === "prog")   body = setPanelLevels();
-  else if (t === "curr")   body = setPanelPrograms();
-  else if (t === "duties") body = setPanelDuties();
-  else if (t === "terms")  body = setPanelTerms();
-
-  return bar + body;
-}
 
 function setPanelLevels() {
   const all = cur("programs");
@@ -2396,17 +2364,6 @@ window.trmKindShow = function () {
   box.style.display = (el && el.value === "synced") ? "" : "none";
 };
 
-/* تحويلُ الفترة المرفوضة إلى متزامنةٍ مع فعّالةٍ قائمة — من رسالة التعارض */
-window.trmToSynced = function (withId) {
-  const el = document.querySelector('input[name="tmKind"][value="synced"]');
-  if (el) { el.disabled = false; el.checked = true; }
-  window.trmKindShow();
-  const sel = document.getElementById("tmSyncWith");
-  if (sel && withId) sel.value = String(withId);
-  const box = document.getElementById("tmClash");
-  if (box) box.innerHTML = "";
-  showToast("صارت متزامنة — راجع الاختيار ثمّ احفظ", "info");
-};
 window.trmSave = function () {
   /* الصلاحيةُ تُفحص هنا كما تُفحص في الخادم — لا بإخفاء الزرّ وحدَه */
   if (!trmCanManage()) { showToast("إنشاءُ الفترات وتعديلُها لمن يملكه", "warn"); return; }
@@ -2452,7 +2409,6 @@ window.trmSave = function () {
   if (!days.length) { showToast("اختر يوماً واحداً على الأقلّ من أيّام العمل", "warn"); return; }
 
   /* اختيارُ الترحيل يُقرأ من النموذج قبل إغلاقه — بعد الإغلاق لا DOM يُقرأ منه */
-  const migBoxWas = !!document.querySelector('input[name="tmMig"]');
   const migEl = document.querySelector('input[name="tmMig"]:checked');
   const migYes = !!(migEl && migEl.value === "yes");
   const migFrom = String(val("#tmMigFrom") || "");
@@ -3665,15 +3621,6 @@ function migChosenStu() {
     : migInSrc(() => (cur("students") || []).filter(s => MIG.pick[String(s.id)] && !migInTarget("students", s)));
 }
 
-/* المواصفات: «ترحيل مخصص: اختيار طلاب محددين — مثلاً نقل طلاب حلقة (أ)
-   إلى حلقة (ب) لأن مستواهم تقدّم». وكان الترحيل ينقل أو يوقف ولا ينقل
-   بين الحلقات، فيُرحَّل الطالب ثم يُنقل يدوياً واحداً واحداً. */
-window.trmMigDest = function (id, circleId) {
-  const v = String(circleId || "");
-  if (v) MIG.dest[String(id)] = v; else delete MIG.dest[String(id)];
-};
-
-window.trmMigStaff = function (on) { MIG.staff = !!on; };
 
 /* وجهةٌ واحدة لكلّ من حُدّد — أسرع من اختيارها لكلٍّ على حدة */
 window.trmMigDestAll = function (circleId) {
@@ -3701,16 +3648,6 @@ window.trmMigAll = function (on) {
   trmMigrateRender();
 };
 
-/* تنتقل الحلقةُ إن بقي فيها طالبٌ مُرحَّل، أو نُقل إليها أحد، أو كانت
-   بلا طلاب. والتي لا يُرحَّل منها أحدٌ تبقى في الفترة القديمة (تجميد). */
-function trmMigCircleMoves(c, studs) {
-  const cid = String(c.id);
-  const mine = studs.filter(x => String(x.circleId || "") === cid);
-  if (!mine.length) return true;
-  if (Object.keys(MIG.dest).some(k => MIG.pick[k] && String(MIG.dest[k]) === cid)) return true;
-  return mine.some(x => MIG.pick[String(x.id)] &&
-    (!MIG.dest[String(x.id)] || String(MIG.dest[String(x.id)]) === cid));
-}
 
 function trmMigrateRender() { return migInSrc(trmMigrateRenderIn); }
 function trmMigrateRenderIn() {
@@ -3720,10 +3657,8 @@ function trmMigrateRenderIn() {
   /* (٧١٤) من رُحِّل إلى الوجهة سلفاً لا يُعرض ثانية */
   const allStuds = (cur("students") || []).filter(s => !migInTarget("students", s));
   const studs = allStuds.filter(s => s.status !== "متوقف");
-  const picked = allStuds.filter(s => MIG.pick[String(s.id)]).length;
   const circles = (cur("circles") || []).filter(c =>
     !MIG.from || !c.termId || String(c.termId) === String(MIG.from));
-  const movingC = circles.filter(c => trmMigCircleMoves(c, studs)).length;
   const step = MIG.step || 1;
   const nStu = migChosenStu().length;
 
@@ -4002,7 +3937,6 @@ function trmMigrateDoIn() {
   const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
 
   /* الحلقات: تنتقل التي يستمرّ فيها أحد، وتبقى غيرُها في الفترة القديمة */
-  const activeStuds = (DB.students || []).filter(s2 => s2 && s2.status !== "متوقف");
   (DB.circles || []).forEach(c => {
     /* (٧١٣) حلقاتُ المصدر كما يعرضها المعالج (migCircles) — الموسومةُ به وحلقاتُ طلابه */
     if (!_srcC[String(c.id)]) return;

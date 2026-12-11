@@ -113,20 +113,6 @@ window.setOpt = function (key, v) {
   });
 };
 
-/* حقل بعنوان عائم على الحد */
-function setField(label, id, value, type, opts) {
-  if (type === "select") {
-    return `<div class="st-field">
-      <label for="${id}">${esc(label)}</label>
-      <select id="${id}">${opts.map(o =>
-        `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>
-    </div>`;
-  }
-  return `<div class="st-field">
-    <label for="${id}">${esc(label)}</label>
-    <input id="${id}" type="${type || "text"}" value="${esc(value == null ? "" : value)}">
-  </div>`;
-}
 
 /* =========================================================================
    منشأةُ «بيانات الفرع» — من نطاق الحساب لا من الشاشة
@@ -264,9 +250,6 @@ function prgSessionsOf(r) {
   return Array.isArray(v) ? v : (v ? String(v).split("·").map(x => x.trim()).filter(Boolean) : []);
 }
 
-window.prgSessionToggle = function (btn, name) {
-  btn.classList.toggle("on");
-};
 
 /* قواعدُ التعويض الافتراضية للبرنامج — المفاتيحُ نفسُها في PLAN_RULE_DEFS */
 function prgRulesOf(r) {
@@ -325,8 +308,6 @@ window.prgForm = function (id) {
   const r = id ? prgRows().find(x => String(x.id) === String(id)) : null;
   /* كان "نظام إنجازي" — اسم نظام آخر محفوراً في الكود. يُقرأ الآن من
      اسم الجهة في الإعدادات، فيتبع النظام هويّته لا هويّة غيره. */
-  const orgName = ((DB.settings || {}).orgName || "النظام").trim() || "النظام";
-  const owners = [orgName].concat(cur("complexes").concat(cur("mosques")).map(f => f.name).filter(Boolean));
   /* =======================================================================
      النموذجُ اسمٌ وحالةٌ لا غير — بطلبٍ صريح
      -----------------------------------------------------------------------
@@ -501,11 +482,6 @@ window.prgSave = function () {
     }
     return true;
   });
-};
-window.prgEdit = function () {
-  const ids = prgSel();
-  if (ids.length !== 1) { showToast("حدّد برنامجاً واحداً للتعديل", "warn"); return; }
-  window.prgForm(ids[0]);
 };
 window.prgStatus = function (to) {
   const ids = prgSel();
@@ -1110,28 +1086,6 @@ function cfgCanEdit() {
          !!(planScopeMosque());
 }
 
-/* إعادة إعدادات المسجد إلى العامّ */
-window.cfgMosqueReset = function () {
-  const m = planScopeMosque();
-  if (!m) return;
-  openModal("إعادة إعدادات المسجد", m.name || "",
-    noteCard("تُحذف تخصيصات هذا المسجد، ويعود إلى الإعدادات العامة للنظام."),
-    `<button class="btn btn-danger" onclick="window.cfgMosqueResetDo()">إعادة</button>
-     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
-};
-window.cfgMosqueResetDo = function () {
-  const m = planScopeMosque();
-  if (!m) return;
-  const prev = m.cfg;
-  delete m.cfg;
-  Promise.resolve(persistSet("mosques", m)).then(ok => {
-    if (ok === false) m.cfg = prev;
-    cfgApplyOverlay();
-    closeModal();
-    showToast(ok === false ? "تعذّر الحفظ" : "عاد المسجد إلى الإعدادات العامة", ok === false ? "warn" : "success");
-    mount();
-  });
-};
 
 /* شريطٌ أعلى الإعدادات لمدير المسجد: ما يعدّله خاصٌّ بمسجده */
 function cfgMosqueBanner() {
@@ -1140,21 +1094,6 @@ function cfgMosqueBanner() {
   return "";
 }
 
-function cfgMosqueBannerOld() {
-  const r = meUser().role || "";
-  if (r !== "mosqueManager" && r !== "supervisor") return "";
-  const m = planScopeMosque();
-  if (!m) return noteCard("حسابك غير مرتبط بمسجد — لا تُحفظ الإعدادات حتى يُسنَد.");
-  const n = Object.keys(m.cfg || {}).length;
-  return `<div class="trm-viewbar" style="background:var(--brand-soft);border-color:#cfe5e4;color:var(--brand-dark)">
-    ${ic("mosque", 16)}
-    <span>تعدّل إعدادات <strong>${esc(m.name || "مسجدك")}</strong> — تعلو الإعدادات العامة ولا تمسّ المساجد الأخرى${
-      n ? " · " + toArabicDigits(n) + " إعداداً مخصّصاً" : ""}.</span>
-    ${/* زرُّ «إعادة للعام» أُزيل بطلبٍ صريح: كان يُعيد إعدادات المسجد إلى
-         العامّة بنقرةٍ واحدة، والنقرةُ الخاطئةُ تُذهب ضبطَ البرامج. ودالّةُ
-         window.cfgMosqueReset باقيةٌ ولم تُحذف. */ ""}
-  </div>`;
-}
 
 /* الزرُّ يظهر لمدير المسجد ولو لم يُسنَد إليه مسجدٌ بعد: اللوحةُ تخبره
    بالسبب حين يضغط. وإخفاؤه صامتاً يجعل الخللَ بلا أثرٍ يُتتبَّع. */
@@ -1314,18 +1253,6 @@ const PILLAR_KIND = {          /* المفتاح ← اسمُ الواجب في 
   tilawah: "تلاوة"
 };
 
-/* الأركانُ المفعَّلة في الخطة الافتراضية، بأسمائها المعروضة */
-function planPillars() {
-  const c = sysPrgCfg("sys_default");
-  return SYS_PILLARS
-    .filter(x => (c.pillars[x.k] || {}).on !== false)
-    .map(x => ({
-      k: x.k,
-      kind: PILLAR_KIND[x.k] || x.name,
-      name: (c.pillars[x.k] || {}).name || x.name,
-      cfg:  c.pillars[x.k] || {}
-    }));
-}
 
 /* هل هذا النوعُ مفعَّلٌ في الإعداد؟ ما لا يقع في الأركان الأربعة يمرّ */
 function pillarOn(kind) {
@@ -1717,33 +1644,6 @@ window.sardSave = function () {
   });
 };
 
-/* صفحةُ البرنامج: طلابُه وموضعُ كلٍّ منهم وزرُّ الإنهاء */
-function sardPanel() {
-  const list = sardStudents();
-  const nm = i => (typeof QSURAHS !== "undefined" && QSURAHS
-    ? (QSURAHS.find(x => x.i === Number(i)) || {}).n || "—" : "—");
-
-  return `<div class="section-head" style="margin-top:20px">
-      <h3>طلاب برنامج السرد</h3>
-      <span class="badge b-gray">${toArabicDigits(list.length)}</span></div>
-    <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-      <thead><tr><th>الطالب</th><th>الحلقة</th><th>آخر موضع</th><th>آخر جلسة</th><th>إجراء</th></tr></thead>
-      <tbody>${list.length ? list.map(st => {
-        const l = sardLast(st.id);
-        return `<tr>
-          <td class="pt-name">${esc(st.name || "—")}</td>
-          <td class="${st.circle ? "" : "pt-muted"}">${esc(st.circle || "بلا حلقة")}</td>
-          <td class="${l && l.s ? "" : "pt-muted"}">${l && l.s
-            ? esc(nm(l.s)) + (l.a ? " — آية " + toArabicDigits(l.a) : "")
-            : "لم يبدأ بعد"}</td>
-          <td class="pt-num">${l ? esc(l.date) : "—"}</td>
-          <td><button class="btn btn-ghost btn-sm"
-            onclick="window.sardFinish('${jsAttr(st.id)}')">إنهاء البرنامج</button></td>
-        </tr>`;
-      }).join("")
-      : `<tr><td colspan="5" class="rep-empty">لا طلاب في هذا البرنامج بعد.</td></tr>`}</tbody>
-    </table></div></div>`;
-}
 
 /* شريطُ ركنٍ: اسمٌ يُحرَّر، واسمٌ أساسيٌّ تحته، ومفتاحُ تشغيل */
 function sysRow(pid, k, main) {
@@ -2504,8 +2404,6 @@ function prgLiveFields(p2, sess) {
   const scopes = typeof PRG_SCOPES !== "undefined" ? PRG_SCOPES : [];
   const trans  = typeof LV_TRANS_SHOWN !== "undefined" ? LV_TRANS_SHOWN : [];
   const reps   = typeof REPEAT_MODES !== "undefined" ? REPEAT_MODES : [];
-  const days   = typeof PRG_SESSIONS !== "undefined" ? PRG_SESSIONS : [];
-  const on     = Array.isArray(sess) ? sess : [];
 
   return `
     ${sel("النطاق", "pgvScope", scopes, p2.scopeKind || "closed", "المفتوحُ يمضي حتى يوقفه المشرف")}
@@ -2706,7 +2604,6 @@ function prgDutiesCardHtml(p2) {
   if (!p2 || p2.system === true) return "";
   const pid = jsAttr(String(p2.id));
   const list = prgDutiesOf(p2);
-  const nameOf = k => { const d = list.find(x => String(x.k) === String(k)); return d ? (d.name || "—") : ""; };
 
   const rows = list.map((d, i) => {
     const k = jsAttr(String(d.k));
@@ -4046,10 +3943,6 @@ function lvbPillarDefs() {
   });
 }
 
-function lvbToneOf(k) {
-  const d = lvbPillarDefs().find(x => String(x.k) === String(k));
-  return d ? d.tone : "lvb-oth";
-}
 
 /* =========================================================================
    التلاوةُ تسبق الحفظ بمقداره
@@ -4315,7 +4208,6 @@ function lvbOvr(row, key) {
 
 function lvbPrgHead(row) {
   const scopes = typeof PRG_SCOPES !== "undefined" ? PRG_SCOPES : [];
-  const trans  = typeof LV_TRANS_SHOWN !== "undefined" ? LV_TRANS_SHOWN : [];
   const reps   = typeof REPEAT_MODES !== "undefined" ? REPEAT_MODES : [];
   const rid = row.id;
 
@@ -4719,23 +4611,6 @@ window.lvbBack = function () {
   mount();
 };
 
-window.dedLevelAdd = function (pid) {
-  if (isSysProgram(pid)) return;
-  /* نموذجُ المستوى يبني قائمتَي السور من QSURAHS، وصفحةُ البرنامج قد تُفتح
-     قبل تحميل الفهرس — فيُحمَّل أولاً ثم يُفتح النموذج. */
-  const open = () => {
-    LVX.prog = String(pid);
-    LVX.reopen = String(pid);
-    window.lvxForm();
-  };
-  if (typeof QSURAHS !== "undefined" && QSURAHS) { open(); return; }
-  if (typeof window.Quran === "undefined" || !window.Quran.surahs) {
-    showToast("تعذّر تحميل فهرس السور — أعد المحاولة", "warn"); return;
-  }
-  window.Quran.surahs()
-    .then(list => { QSURAHS = list; open(); })
-    .catch(() => showToast("تعذّر تحميل فهرس السور — أعد المحاولة", "warn"));
-};
 
 /* =========================================================================
    المستويات — كيانٌ لا نصٌّ متناثر
@@ -4803,14 +4678,6 @@ function lvStartPos(lv) {
   return { s: Number(lv.fromSurah), a: Number(lv.fromAyah) || 1 };
 }
 
-/* هل تجاوز الموضعُ نهايةَ المستوى؟ المقارنةُ بالسورة ثم الآية. */
-function lvPastEnd(lv, surah, ayah) {
-  const e = lvEndPos(lv);
-  if (!e || !e.a) return false;
-  const s = Number(surah), a = Number(ayah) || 0;
-  if (!s) return false;
-  return s > e.s || (s === e.s && a > e.a);
-}
 
 /* =========================================================================
    (٦٤٣) مدى المستوى من أركانه — لمستويات «بنّاء المستويات»
@@ -4943,7 +4810,6 @@ function lvxStudents(pid, levelName) {
   return s.size;
 }
 
-window.lvxPick = function (v) { LVX.prog = String(v || ""); mount(); };
 
 window.lvxForm = function (id) {
   if (!LVX.prog) { showToast("اختر البرنامج أولاً", "warn"); return; }
@@ -5195,74 +5061,5 @@ window.lvxMove = function (id, dir) {
   return Promise.all([saveOrUndo("levels", a, _ua), saveOrUndo("levels", b, _ub)]).then(r => r.every(Boolean));
 };
 
-/* اللوحة — تُلحق بشاشة «البرامج والمستويات» */
-function lvxPanel() {
-  const progs = cur("programs") || [];
-  if (!progs.length) return "";
-  if (!LVX.prog) LVX.prog = String(progs[0].id);
-
-  const rows = lvxOf(LVX.prog);
-  const extra = lvxInferred(LVX.prog);
-  const prog = progs.find(p => String(p.id) === String(LVX.prog));
-  const unit = (prog && prog.unit) || "وجه";
-
-  const body = rows.length ? rows.map((l, i) => {
-    const n = lvxStudents(l.programId, l.name);
-    return `<tr>
-      <td class="pt-num">${toArabicDigits(l.order || "—")}</td>
-      <td><strong>${esc(l.name)}</strong>${l.note
-        ? `<div class="muted" style="font-size:11.5px">${esc(l.note)}</div>` : ""}</td>
-      <td>${l.qty ? toArabicDigits(l.qty) + " " + esc(l.unit || unit) : '<span class="muted">—</span>'}</td>
-      <td>${l.weeks ? toArabicDigits(l.weeks) + " أسبوع" : '<span class="muted">—</span>'}</td>
-      <td class="pt-num">${toArabicDigits(n)}</td>
-      <td><span class="pt-badge ${l.status === "موقوف" ? "off" : "on"}">${esc(l.status || "فعال")}</span></td>
-      <td class="pt-actions">
-        <button class="row-btn" onclick="window.lvxMove('${jsAttr(l.id)}','up')"
-          title="أعلى" ${i === 0 ? "disabled" : ""}>▲</button>
-        <button class="row-btn" onclick="window.lvxMove('${jsAttr(l.id)}','down')"
-          title="أسفل" ${i === rows.length - 1 ? "disabled" : ""}>▼</button>
-        <button class="row-btn" onclick="window.lvxForm('${jsAttr(l.id)}')" title="تعديل">${ic("edit", 14)}</button>
-        <button class="row-btn" onclick="window.lvxDelete('${jsAttr(l.id)}')" title="حذف">${ic("trash", 14)}</button>
-      </td></tr>`;
-  }).join("")
-    : `<tr><td colspan="7" style="text-align:center;padding:26px" class="muted">
-        لا مستويات مسجّلة لهذا البرنامج.</td></tr>`;
-
-  return `<div class="card" style="margin-top:18px">
-    <div class="fac-toolbar">
-      <div>
-        <strong style="font-size:15px">المستويات</strong>
-        <div class="muted" style="font-size:11.5px;margin-top:2px">
-          المستوى كيان يُسمّى ويُرتَّب ويُحذف — لا نصٌّ يُستنتج من الخطط</div>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;margin-inline-start:auto">
-        <select class="filter-sel" onchange="window.lvxPick(this.value)">
-          ${progs.map(p => `<option value="${esc(p.id)}"${String(p.id) === LVX.prog
-            ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-        <button class="fac-tbtn add" onclick="window.lvxForm()" title="إضافة مستوى">+</button>
-      </div>
-    </div>
-
-    ${(() => {
-      const orph = lvxOrphanPlans(LVX.prog).length;
-      return orph ? `<div class="note-card" style="margin:0 16px 12px">
-        <p><strong>${toArabicDigits(orph)}</strong> خطة تحمل اسم مستوى بلا ارتباط بسجلّه —
-        فتغيير اسم المستوى لا يصلها.
-        <button class="btn btn-ghost btn-sm" onclick="window.lvxLinkPlans()"
-          style="margin-inline-start:8px">ربطها الآن</button></p></div>` : "";
-    })()}
-
-    ${extra.length ? `<div class="note-card" style="margin:0 16px 12px">
-      <p>وُجد <strong>${toArabicDigits(extra.length)}</strong> مستوى مذكوراً في الخطط بلا سجل:
-      ${esc(extra.slice(0, 5).join(" · "))}${extra.length > 5 ? " …" : ""}
-      <button class="btn btn-ghost btn-sm" onclick="window.lvxImport()"
-        style="margin-inline-start:8px">استيرادها</button></p></div>` : ""}
-
-    <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-      <thead><tr><th>#</th><th>المستوى</th><th>المقدار</th><th>المدة</th>
-        <th>الطلاب</th><th>الحالة</th><th></th></tr></thead>
-      <tbody>${body}</tbody></table></div></div>
-  </div>`;
-}
 
 /* إعدادات المصحف والتقييم: لوحة الألوان وأوزان الخصم وحدّ الاعتماد */

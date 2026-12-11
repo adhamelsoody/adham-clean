@@ -857,11 +857,6 @@ function adminRegLinks() {
    والاعتمادُ بالطريق القائم نفسه (urqDecide) فلا يُنشأ حسابٌ ثانٍ.
    ========================================================================= */
 const REGL = { open: "", mq: "", tab: "new", cols: {}, cAll: "", pAll: "", sel: {}, rowC: {}, rowP: {}, showData: false };
-const REGL_COLS = [
-  { k: "nameEn", h: "الاسم بالانجليزية" }, { k: "gender", h: "الجنس" },
-  { k: "whatsapp", h: "رقم الواتس" }, { k: "parentWhatsapp", h: "واتس ولي الامر" },
-  { k: "birth", h: "تاريخ الميلاد" }, { k: "nationality", h: "الجنسية" }
-];
 function reglLinks(m) { return Array.isArray(m && m.regLinks) ? m.regLinks : []; }
 function reglUrl(mqId, linkId) { return regLinkOf(mqId, "student") + "&link=" + encodeURIComponent(String(linkId)); }
 /* «*»: كلُّ طلبات تسجيل الطلاب للمسجد — من رابطٍ مسمّى أو من الرابط العامّ —
@@ -926,7 +921,6 @@ function reglTopCards(m) {
       <span class="regl-radio"></span></button>`).join("")}</div>`;
 }
 window.reglTab = function (t) { REGL.tab = t; REGL.sel = {}; mount(); };
-window.reglCol = function (k) { REGL.cols[k] = !REGL.cols[k]; mount(); };
 window.reglSel = function (uid, on) { if (on) REGL.sel[uid] = 1; else delete REGL.sel[uid]; reglSyncBtns(); };
 window.reglSelAll = function (on, ids) {
   REGL.sel = {};
@@ -1455,10 +1449,6 @@ function adminSoon() {
 }
 
 
-/* ---- الإحصائيات ---- */
-
-
-
 /* =========================================================================
    الإحصائية الشاملة — 23 قسماً قابلاً للاختيار والطي
    ========================================================================= */
@@ -1817,7 +1807,6 @@ function statBody(k) {
     ? x : Object.assign({}, x, planTally(x));
   const plT = (pl || []).map(tally);
   const hifzD = sum(plT, x => x.hifzDone), revD = sum(plT, x => x.revDone), fixD = sum(plT, x => x.fixDone);
-  const totAll = sum(pl, x => (Number(x.hifzTotal)||0)+(Number(x.revTotal)||0)+(Number(x.fixTotal)||0));
   /* (C1 · Q8) «مؤشر الإنجاز» متوسّطُ تقدّم الخطط من مصدره الواحد planPctOf كبطاقة المعلّم وقائمة
      الخطط — كان المنجزُ يُشتقّ من الواجبات والمطلوبُ يُقرأ من حقولٍ مخزَّنة لا يكتبها شيء، فيبقى ٠٪ */
   const ppOf = ps => { const v = (ps || []).filter(y => y && y.studentId)
@@ -1860,8 +1849,6 @@ function statBody(k) {
     case "cirPlan": return ci.map(c => {
         const ss = st.filter(x => String(x.circleId) === String(c.id));
         const ps = pl.filter(y => ss.some(z => String(z.id) === String(y.studentId)));
-        const t2 = sum(ps, y => (Number(y.hifzTotal)||0)+(Number(y.revTotal)||0)+(Number(y.fixTotal)||0));
-        const d2 = sum(ps.map(y => Object.assign({}, y, planTally(y))), y => (Number(y.hifzDone)||0)+(Number(y.revDone)||0)+(Number(y.fixDone)||0));
         return sGroupRow(c.name || "—", [
           /* (C1 · Q8) كالمؤشر العامّ: متوسّطُ planPctOf، والمراجعةُ والتثبيتُ من الواجبات */
           sCard("مؤشر الإنجاز", ppOf(ps) + " %", SC.green, "graph"),
@@ -1900,8 +1887,6 @@ function statBody(k) {
 
     case "facPlan": return SCOPE.map(x => {
         const ps = pl.filter(p2 => x.students.some(y => String(y.id) === String(p2.studentId)));
-        const t2 = sum(ps, y => (Number(y.hifzTotal)||0)+(Number(y.revTotal)||0)+(Number(y.fixTotal)||0));
-        const d2 = sum(ps.map(y => Object.assign({}, y, planTally(y))), y => (Number(y.hifzDone)||0)+(Number(y.revDone)||0)+(Number(y.fixDone)||0));
         return sGroupRow(x.f.name || "—", [
           /* (C1 · Q8) كالمؤشر العامّ: متوسّطُ planPctOf، والمراجعةُ والتثبيتُ من الواجبات */
           sCard("مؤشر الإنجاز", ppOf(ps) + " %", SC.green, "graph"),
@@ -2131,10 +2116,7 @@ function adminStatsAll(cfg) {
   const DEFS = cfg.defs || STAT_DEFS;
   const on = DEFS.filter(d => !STAT_STATE.off[d.k]);
   const today = new Date();
-  const dayName = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][today.getDay()];
   const dt = isoLocal(today).replace(/-/g, "/");
-  const CH = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  const CAL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   const UP = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
 
   return `<div class="page">
@@ -2596,7 +2578,6 @@ function repRender(cfg) {
   const SORT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/></svg>';
   const FUN  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>';
   const CH   = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  const CAL  = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 
   const head = COLS.map(c => {
     let tools = "";
@@ -2630,8 +2611,6 @@ function repRender(cfg) {
         `<button class="rep-pg${n === page ? " on" : ""}" onclick="window.repPage(${n})">${n}</button>`).join("")}
     </div>` : "";
 
-  const today = new Date();
-  const dayName = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][today.getDay()];
 
   const picks = (cfg.picks || []).map(p2 => `<div class="rep-pick">
       <label>${esc(p2.label)} (${p2.count})</label>

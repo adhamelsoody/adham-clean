@@ -16,59 +16,12 @@
    ولا تحديد ولا لوحة إجراءات. وكانت تقرأ DB.students مباشرة بلا cur()،
    فيرى المعلّم أو المشرف طلاب المنشآت الأخرى.
    ========================================================================= */
-/* لوحة موجزة أعلى صفحة الطلاب — بنفس مكوّنات لوحة التحكم */
-function studentsOverview(list) {
-  const map = attMap(todayISO());
-  const n = st => list.filter(x => (map[String(x.id)] || {}).status === st).length;
-  const present = n("حاضر"), late = n("متأخر"), excused = n("مستأذن"), absent = n("غائب");
-  const total = list.length;
-  const pct = v => total ? Math.round(v / total * 100) : 0;
-
-  const attRows = [
-    { cls: "att-present", ico: "check", label: "الحضور", num: present, pct: pct(present), head: true },
-    { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
-    { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
-    { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(attRowHtml).join("");
-
-  /* البطاقات الأربع المعتادة في النظام: المنشآت والمعلمون والحلقات والطلاب،
-     وكلٌّ منها زر ينقل إلى صفحتها. */
-  const cards = [
-    { tint: "t-teal",   icon: "mosque",  num: cur("mosques").length,  label: "المساجد",  page: "mosques" },
-    { tint: "t-blue",   icon: "teacher", num: cur("teachers").length, label: "المعلمين", page: "teachers" },
-    { tint: "t-green",  icon: "grid",    num: cur("circles").length,  label: "الحلقات",  page: "circles" },
-    { tint: "t-purple", icon: "users",   num: total,                  label: "الطلاب",   page: "students" }
-  ].map(f => factCardHtml(f)).join("");
-
-  /* مؤشر الإنجاز — (٦٤٦) للمدى المختار، لا متوسّطُ تقدّم الخطط من أوّلها (achOfRange) */
-  const _ach = achOfRange(list);
-  const prog = _ach.pct;
-  const donut = `<div class="donut-wrap">
-    ${donutSvg(prog, _ach.none ? "—" : prog + "%")}
-    <div class="donut-label">مؤشر الإنجاز${_ach.per ? ` <small class="muted">— ${esc(_ach.per)}</small>` : ""}</div>
-  </div>`;
-
-  return `<div class="dash-top" style="margin-bottom:18px">
-    <div class="card att-summary-wrap"><div class="att-rows">${attRows}</div></div>
-    <div class="card facility-wrap"><div class="facility-grid">${cards}</div></div>
-    <div class="card gauge-wrap">${donut}</div>
-  </div>`;
-}
 
 function adminStudents() {
   const list = cur("students");
   /* حضورُ اليوم يُحسب مرّةً للجدول كلِّه لا مرّةً لكلّ صفّ */
   let attToday = null;
 
-  /* تنبيه صريح بمن لم يُسنَد بعد — كان يبقى صامتاً فلا يرى صاحبه أي بيانات */
-  const noFac = list.filter(x => !x.mosqueId && !x.complexId);
-  const noCircle = list.filter(x => !x.circleId && (!x.circle || x.circle === "—"));
-  const warn = (noFac.length || noCircle.length)
-    ? noteCard(
-        (noFac.length ? `<strong>${noFac.length} طالباً بلا منشأة:</strong> ${esc(noFac.slice(0, 5).map(x => x.name).join(" · "))}${noFac.length > 5 ? " …" : ""}<br>` : "") +
-        (noCircle.length ? `<strong>${noCircle.length} طالباً بلا حلقة:</strong> ${esc(noCircle.slice(0, 5).map(x => x.name).join(" · "))}${noCircle.length > 5 ? " …" : ""}<br>` : "") +
-        `اضغط <strong>تعديل</strong> على الطالب لإسناده — قبل ذلك لا يظهر في تحضير أي معلم ولا يرى واجباته.`)
-    : "";
 
   return personTable({
     list, title: "الطلاب / ات", showCount: true,
@@ -206,7 +159,6 @@ const HEALTH = {
 };
 
 let PLAN_EXTRA = {};
-const SAMPLE_PLAN_EXTRA = {};
 
 function planAttType(p) {
   const s = DB.students.find(x => x.name === p.student);

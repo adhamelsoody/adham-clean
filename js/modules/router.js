@@ -431,9 +431,6 @@ function scopeLevel(u) {
 }
 
 
-
-
-
 /* الاسم المعروض للدور بمستواه */
 function roleTitle(u) {
   const p = u || (STATE && STATE.user) || {};
@@ -614,12 +611,6 @@ function scoped(list, opts) {
     return true;
   });
 }
-
-/* حلقات نطاقه — أساسٌ لأكثر الشاشات */
-
-
-
-
 
 
 /* =========================================================================
@@ -1519,11 +1510,6 @@ function modalEditMosque(id) {
    تجمع المجمعات والمساجد معاً ويميّز كلاً منها لاحقتُه، فقد يتشابه الاسم
    بين مجمع ومسجد ولا يصح الاعتماد على الاسم وحده.
    ========================================================================= */
-const FAC_SEP = " — ";
-
-
-
-/* يفكّ الوسم المختار إلى { mosque, mosqueId, complexId } جاهزة للحفظ */
 
 
 /* المجمع يُشتقّ من المسجد المختار لا من المجمع النشط في الشريط العلوي.
@@ -1570,7 +1556,6 @@ function daysToArray(v) {
     .filter(Boolean)
     .filter((d, i, a) => a.indexOf(d) === i);
 }
-
 
 
 /* مربّعات اختيار الأيام */
@@ -1945,16 +1930,6 @@ function isHoliday(circleId, dateISO) {
   return (cur("workflow") || []).some(x => x && String(x.id) === id);
 }
 
-/* رفع الإجازة يدوياً — قد يكون التأخّر عذراً لا انقطاعاً */
-window.holidayClear = function (circleId, dateISO) {
-  const id = "hol_" + (dateISO || todayISO()) + "__" + circleId;
-  const i = (DB.workflow || []).findIndex(x => String(x.id) === id);
-  if (i < 0) return;
-  DB.workflow.splice(i, 1);
-  persistDelete("workflow", id);
-  showToast("رُفعت الإجازة عن الحلقة", "success");
-  mount();
-};
 
 /* =========================================================================
    المعلّم المساعد
