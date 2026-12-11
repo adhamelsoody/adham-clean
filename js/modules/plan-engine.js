@@ -2625,6 +2625,10 @@ function asgCapToHifz(a, end) {
     return Promise.resolve(end);
   }
   const L = hifzLimitFor(a);
+  /* (٧٥٥) لا محفوظَ خارجَ التثبيت يُراجَع (٧٣٥): كان المدى يُكتب بلا قصّ — «من الناس إلى المزّمل»
+     لملتحقٍ بمحفوظٍ سابق، داخلَ الحفظ والتثبيت وفيما لم يُحفظ. مراجعةٌ وُلّدت قبل أن يكتمل مدى
+     التثبيت لا يُكتب لها منتهى؛ والواجبُ اليدويُّ أو المعدَّلُ بيد المعلّم على حاله */
+  if (L && L.none && !a.manual && !a.edited) return Promise.resolve(null);
   if (!L || L.none) return Promise.resolve(end);
   const eS = Number(end.surah) || 0, eA = Number(end.ayah) || 1;
   if (!eS) return Promise.resolve(end);

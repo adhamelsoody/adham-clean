@@ -390,3 +390,6 @@ js/app.js	function dbArr(c) { return Array.isArray(DB[c]) ? DB[c] : []; }	(٧٥�
 js/app.js	function meUser() { return STATE.user || {}; }	(٧٥٣) حساب الجلسة
 js/modules/attendance-audio.js	function isoLocal(d) {	(٧٥٣) اليوم بتوقيت الجهاز لا غرينتش
 js/modules/facilities.js	const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));	(٧٥٣) نطاق الشهر لا يبدأ من آخر يوم في الشهر السابق
+js/modules/mushaf.js	asgId: _asg ? String(_asg.id) : "",	(٧٥٥) التسميعُ يُربط بواجبه من أوّل حفظه فلا يُكتب فوقه درسُ الغد
+js/modules/mushaf.js	if (faces > 0) carryPartial(asg, already + faces);	(٧٥٥) المقدارُ غيرُ المقيس لا يُكتب عجزاً
+js/modules/plan-engine.js	if (L && L.none && !a.manual && !a.edited) return Promise.resolve(null);	(٧٥٥) لا مدى لمراجعةٍ لا محفوظَ خارجَ التثبيت لها

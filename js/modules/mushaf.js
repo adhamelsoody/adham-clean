@@ -251,6 +251,9 @@ function reciteSave() {
   /* حلقةُ الجلسة: المختارةُ إن كان الطالب فيها — تسميعُ العصر لا يُنسب للفجر */
   const rCid = recCircleOf(st, attCircle());
   const rCirc = (cur("circles") || []).find(x => String(x.id) === String(rCid));
+  /* (٧٥٥) التسميعُ يُربط بواجبه من أوّل حفظه: بلا asgId كان الواجبُ يُعدّ بكراً (asgFollowsPlan)
+     فيُكتب فوقه درسُ الغد وهو يُغلق — «من البقرة ٦» بلا منتهى في الخادم، وما سُمِّع يضيع */
+  const _asg = reciteAsgOf(attDate(), st.id, val("#r_kind", "حفظ"));
   const rec = {
     id: "r" + Date.now(),
     date: attDate(),
@@ -261,6 +264,7 @@ function reciteSave() {
     /* نطاقُ المسجد: بدونه يسقط السجلُّ من cur() فلا يُحسب في التقارير */
     mosqueId: st.mosqueId || "",
     kind:  val("#r_kind", "حفظ"),
+    asgId: _asg ? String(_asg.id) : "",
 
     fromS: fS, fromA: fA, toS: tS, toA: tA,
     fromName: nm(fS), toName: nm(tS),
@@ -305,15 +309,18 @@ function reciteSave() {
     return true;
   }, e => { reciteSave.busy = false; throw e; });
 }
+/* واجبُ اليوم الذي يُغلقه تسميعٌ من هذا النوع */
+function reciteAsgOf(date, studentId, kind) {
+  /* «السرد» يُغلق واجبَ السرد (٤٦٤): كان يسقط إلى hifz فلا يُغلق واجبُه أبداً */
+  const kindMap = { "حفظ": "hifz", "تثبيت": "fix", "مراجعة": "rev", "تلاوة": "tilawah", "السرد": "sard" };
+  const hk = kindMap[kind] || "hifz";
+  return asgFind(date, studentId, hk) || asgFind(date, studentId, hk + "_makeup");
+}
 function reciteSaveAfter(rec, st) {
   /* إغلاق واجب اليوم من نوع هذا التسميع: بدونه يبقى الواجب معلَّقاً
      فيُرحَّل تعويضاً وقد سُمّع فعلاً. */
   try {
-    /* «السرد» يُغلق واجبَ السرد (٤٦٤): كان يسقط إلى hifz فلا يُغلق واجبُه أبداً */
-    const kindMap = { "حفظ": "hifz", "تثبيت": "fix", "مراجعة": "rev", "تلاوة": "tilawah", "السرد": "sard" };
-    const hk = kindMap[rec.kind] || "hifz";
-    const asg = asgFind(rec.date, rec.studentId, hk) ||
-                asgFind(rec.date, rec.studentId, hk + "_makeup");
+    const asg = reciteAsgOf(rec.date, rec.studentId, rec.kind);
     /* =================================================================
        جلسةٌ ثانيةٌ في اليوم نفسِه — الفجرُ ثمّ العصر
        -----------------------------------------------------------------
@@ -365,7 +372,8 @@ function reciteSaveAfter(rec, st) {
       } else {
         /* الجلسةُ الأخيرة: المُنجَزُ جلساتُه كلُّها لا هذه وحدها، وإلا
            حُسب الفارقُ من الصفر فرُحّل ما سُمّع فعلاً. */
-        carryPartial(asg, already + faces);
+        /* (٧٥٥) مقدارٌ لم يُقَس بعدُ (صفر) ليس «لم يُسمَّع شيء»: لا يُكتب عجزاً */
+        if (faces > 0) carryPartial(asg, already + faces);
         window.asgClose(asg.id, rec.score, rec.id);
       }
     }
