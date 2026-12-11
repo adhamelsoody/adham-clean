@@ -486,18 +486,23 @@ function facFillForm(idCx, idMq, cxId, mqId) {
   if (mq && mqId) mq.value = String(mqId);
 }
 
-/* إضافةُ طالبٍ من داخل المنشأة — من مسجدٍ أو من مجمّع.
-   والمجمّعُ لا يُلزِم بمسجد: نموذجُ الطالب فيه خيار «بلا مسجد» أصلاً،
-   و facilityStudents تعرف الطالبَ المنسوبَ إلى مجمّعٍ رأساً. */
-window.facAddStudent = function (facId, kind) {
-  
-
+/* (٧٦١) المسجدُ والمجمّعُ لمنشأةٍ فُتح منها النموذج: من مسجدٍ مسجدُه ومجمّعُه، ومن مجمّعٍ المجمّعُ وحدَه.
+   كانت منسوخةً في إضافة الطالب وإضافة المعلّم */
+function facPairOf(facId, kind) {
   const isMq = kind !== "complex";
   const m = isMq ? (cur("mosques") || []).find(x => String(x.id) === String(facId)) : null;
   const c = isMq
     ? (m && m.complexId
         ? (cur("complexes") || []).find(x => String(x.id) === String(m.complexId)) : null)
     : (cur("complexes") || []).find(x => String(x.id) === String(facId));
+  return { isMq, m, c };
+}
+
+/* إضافةُ طالبٍ من داخل المنشأة — من مسجدٍ أو من مجمّع.
+   والمجمّعُ لا يُلزِم بمسجد: نموذجُ الطالب فيه خيار «بلا مسجد» أصلاً،
+   و facilityStudents تعرف الطالبَ المنسوبَ إلى مجمّعٍ رأساً. */
+window.facAddStudent = function (facId, kind) {
+  const { m, c } = facPairOf(facId, kind);
 
   modalStudent();
 
@@ -512,14 +517,7 @@ window.facAddStudent = function (facId, kind) {
    عشرة. فإن فُتحت من مجمّعٍ ضُبط المجمّعُ وتُرك المسجدُ لاختيار المستخدم،
    ولزم اختيارُه قبل الحفظ. */
 window.facAddTeacher = function (facId, kind) {
-  
-
-  const isMq = kind !== "complex";
-  const m = isMq ? (cur("mosques") || []).find(x => String(x.id) === String(facId)) : null;
-  const c = isMq
-    ? (m && m.complexId
-        ? (cur("complexes") || []).find(x => String(x.id) === String(m.complexId)) : null)
-    : (cur("complexes") || []).find(x => String(x.id) === String(facId));
+  const { isMq, m, c } = facPairOf(facId, kind);
 
   /* بلا مسجدٍ في المجمّع لا موضعَ للمعلّم — يُقال السببُ بدل فتح نموذجٍ
      لا يمكن حفظُه. */
@@ -630,42 +628,24 @@ function facilityDetail(coll, id) {
   const total = students.length;
   const pct = v => total ? Math.round(v / total * 100) : 0;
 
-  const attRows = [
-    { cls: "att-present", ico: "check", label: "الحضور", num: present, pct: pct(present), head: true },
-    { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
-    { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
-    { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
-  ].map(attRowHtml).join("");
+  const attRows = facAttRows(present, pct, late, excused, absent);
 
   /* البطاقاتُ أزرارٌ تنقل إلى صفحتها: كانت div بـ cursor:default فيضغطها
      الناظرُ ولا يحدث شيء. وسياقُ المنشأة محفوظٌ في الجلسة فتبقى القائمةُ
      الجانبيةُ وفرزُ المساجد على المنشأة نفسِها بعد الانتقال. */
-  const cards = [
-    { tint: "t-teal",   icon: coll === "mosques" ? "grid" : "mosque",
-      num: children.length, label: coll === "mosques" ? "الحلقات" : "المساجد",
-      page: coll === "mosques" ? "circles" : "mosques" },
-    { tint: "t-blue",   icon: "teacher", num: teachers.length, label: "المعلمين", page: "teachers" },
-    { tint: "t-green",  icon: "grid",    num: st.circles,  label: "الحلقات", page: "circles" },
-    { tint: "t-purple", icon: "users",   num: total,       label: "الطلاب",  page: "students" }
-  ].map(f => factCardHtml(f, "فتح " + f.label)).join("");
+  const cards = facCardsHtml(coll, children, teachers, st, total);
 
   /* نسبة تسجيل التحضير اليوم — مؤشر واقعي بدل رقم ثابت */
   const marked = recs.length;
   const achievement = total ? Math.round(marked / total * 100) : 0;
-  const donut = `<div class="donut-wrap">
-    ${donutSvg(achievement, (achievement) + "%")}
-    <div class="donut-label">تحضير اليوم</div>
-  </div>`;
+  const donut = facDonutHtml(achievement);
 
   /* البياناتُ الأساسية: كانت أربعةَ سطورٍ في عمودٍ واحد، وتُخفي المنطقةَ
      عن المسجد لأن مكانَها أُعطي للمجمّع التابع له. وهي الآن شبكةٌ تعرض
      كلَّ حقلٍ موجودٍ في المستند، ويُحذف الحقلُ الفارغ فلا يمتلئ الجدولُ
      بشُرَطٍ لا تفيد. */
   const infoPairs = facInfoPairs(kind, coll, item);
-
-  const info = `<div class="fac-info-grid">${infoPairs.map(r =>
-    `<div class="kv"><span>${esc(r[0])}</span><strong${r[0] === "رقم التواصل" ? ' dir="ltr"' : ""}>${esc(String(r[1]))}</strong></div>`
-  ).join("")}</div>`;
+  const info = facInfoHtml(infoPairs);
 
   /* مساجدُ المجمّع بطاقاتٌ لا سطوراً: هي منشآتٌ تُدخَل ويُنظر في أرقامها،
      فتُعرض ببطاقة facCard نفسِها المستعملة في صفحة المساجد — بأرقامها
@@ -694,44 +674,8 @@ function facilityDetail(coll, id) {
      لأنه مستخدمٌ لا سجلَّ منفصلاً له — ولا يظهر الزرُّ لمن لا يملك الصلاحية.
      ======================================================================= */
   const canUsers = canDo("users");
-  const mqNameOf = mid => {
-    const m = (cur("mosques") || []).find(x => String(x.id) === String(mid));
-    return m ? (m.name || "") : "";
-  };
-
-  const staffLine = o => `<tr>
-      <td><div style="display:flex;align-items:center;gap:9px">
-        <div class="mini-avatar">${initials(o.name)}</div>
-        <strong style="font-size:13px">${esc(o.name || "—")}</strong></div></td>
-      <td><span class="chip ${o.tint}">${esc(o.role)}</span></td>
-      <td class="muted">${esc(o.fac || "—")}</td>
-      <td class="muted">${esc(o.circle || "—")}</td>
-      <td class="muted" dir="ltr" style="font-size:12px">${esc(o.phone || "—")}</td>
-      <td>${statusBadge(o.status)}</td>
-      <td class="pt-actions">${o.btn || ""}</td>
-    </tr>`;
-
-  const supLines =
-    sups.map(u => staffLine({
-      name: u.name, role: "مشرف", tint: "t-amber",
-      fac: facScopeLabel(u), circle: "—",
-      phone: u.phone || u.whatsapp || "",
-      status: u.active === false ? "متوقف" : "نشط",
-      btn: canUsers
-        ? `<button class="row-btn" onclick="window.go('admin/users')"
-            title="إدارة الحسابات">${ic("edit", 14)}</button>` : ""
-    })).join("");
-
-  const teacherLines =
-    teachers.map(t => staffLine({
-      name: t.name, role: "معلم", tint: "t-blue",
-      fac: t.mosque || mqNameOf(t.mosqueId) ||
-           (t.complexId ? complexName(t.complexId) : ""),
-      circle: t.circle, phone: t.phone,
-      status: t.status || "نشط",
-      btn: `<button class="row-btn" data-action="edit-teacher" data-id="${esc(String(t.id))}"
-            title="تعديل">${ic("edit", 14)}</button>`
-    })).join("");
+  const supLines = facSupLines(sups, canUsers);
+  const teacherLines = facTeacherLines(teachers);
 
   const tab = facDetailCurTab();
 
@@ -741,16 +685,172 @@ function facilityDetail(coll, id) {
     supervisors: sups.length, circles: children.length
   };
 
-  const actions = `
-    <button class="btn btn-ghost btn-sm" data-action="fac-back">${ic("arrowLeft", 15)} رجوع للقائمة</button>
-    <button class="btn btn-ghost btn-sm" data-action="edit-${coll === "mosques" ? "mosque" : "complex"}" data-id="${item.id}">${ic("edit", 15)} تعديل البيانات</button>
-    ${coll === "complexes" && String(item.id) !== String(STATE.complexId)
-      ? `<button class="btn btn-primary btn-sm" data-action="switch-complex" data-id="${item.id}">${ic("swap", 15)} التبديل إلى هذا المجمع</button>` : ""}`;
+  const actions = facActionsHtml(coll, item);
 
   /* ---- أقسامُ المنشأة: يُعرض قسمٌ واحد بحسب اختيار القائمة الجانبية ---- */
   /* الأرقامُ أوّلاً ثمّ البياناتُ الأساسية: الاسمُ والحالةُ في الترويسة
      أعلى الصفحة فيُعرف الموضعُ منها، وما يُنظر فيه كلَّ يومٍ هو الأرقام. */
-  const secDashboard = `
+  const secDashboard = facSecDashboard(attRows, cards, donut, item, info);
+
+  const secCircles = facSecCircles(coll, children, childRows);
+
+  const secTeachers = facSecTeachers(teachers, item, staffKind, teacherLines);
+
+  const secSups = `
+    <div class="section-head"><h3>المشرفين / ات</h3>
+      <span class="badge b-gold">${toArabicDigits(sups.length)}</span></div>
+    <div class="list-card">${facStaffTable(supLines)}</div>`;
+
+  const secStudents = facSecStudents(marked, total, stuQ, item, staffKind, coll, shown, studentRows);
+
+  /* الإحصائيات: أرقامُ المنشأة مجموعةً في مكانٍ واحد — من facStats نفسِها
+     التي تغذّي البطاقات، فلا رقمَ يخالف رقماً. */
+  const secStats = facSecStats(coll, children, total, teachers, sups, marked, attRows, donut);
+
+  /* المديرون: قائمةُ المشرفين نفسُها مفروزةً بالدور، فلا مصدرَ ثانياً
+     للأسماء ولا رقمٌ يخالف رقماً. */
+  const isRole = (u, r) => String(u.role || "") === r;
+  const supsComplex = sups.filter(u => isRole(u, "complexManager"));
+  const supsMosque  = sups.filter(u => isRole(u, "mosqueManager") || isRole(u, "supervisor"));
+
+  /* تحديث معلومات الطالب: الجدولُ نفسُه وزرُّ التعديل فيه يفتح النموذج —
+     شاشةٌ ثانيةٌ للتحرير تعني نموذجين لبياناتٍ واحدة. */
+  const secStuEdit = facSecStuEdit(total, stuQ, studentRows);
+
+  /* مؤشرُ إنجاز الحلقة: نسبةُ من سُجِّل له تحضيرٌ اليوم في كلّ حلقة —
+     من سجلّات الحضور نفسِها التي تغذّي البطاقات أعلاه. */
+  const circleList = coll === "mosques" ? children : (cur("circles") || []);
+  const progRows = facProgRowsHtml(circleList, students, recs);
+
+  const secProgress = facSecProgress(progRows);
+
+  const SECTION = {
+    dashboard: secDashboard, students: secStudents, teachers: secTeachers,
+    supervisors: secSups, circles: secCircles, stats: secStats,
+    "stu-edit": secStuEdit, "mgr-complex": facSecMgr("مدراء المجمعات", supsComplex, facMgrs, canUsers),
+    "mgr-mosque": facSecMgr("مدراء المساجد", supsMosque, facMgrs, canUsers),
+    "circle-progress": secProgress
+  };
+
+  const secLabel = facSecLabel(tab);
+
+  return `<div class="page">
+    ${pageHead(item.name || "—",
+      kind + (item.status === "نشط" ? " · فعال" : " · متوقف") + " · " + secLabel, actions)}
+    ${SECTION[tab] || secDashboard}
+  </div>`;
+}
+
+/* (٧٦٢) اسمُ المسجد بمعرّفه — لعمود المنشأة في صفّ المعلّم */
+function facMosqueName(mid) {
+  const m = (cur("mosques") || []).find(x => String(x.id) === String(mid));
+  return m ? (m.name || "") : "";
+}
+
+/* (٧٦٢) عنوانُ القسم المختار من القائمة الجانبية (FAC_SECTIONS وأبناؤها) — «لوحة التحكم» إن لم يُعرف */
+function facSecLabel(tab) {
+  let secLabel = "";
+  FAC_SECTIONS.forEach(sc => {
+    if (sc.k === tab) secLabel = sc.label;
+    (sc.children || []).forEach(ch => { if (ch.k === tab) secLabel = ch.label; });
+  });
+  if (!secLabel) secLabel = "لوحة التحكم";
+  return secLabel;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facInfoHtml(infoPairs) {
+  return `<div class="fac-info-grid">${infoPairs.map(r =>
+    `<div class="kv"><span>${esc(r[0])}</span><strong${r[0] === "رقم التواصل" ? ' dir="ltr"' : ""}>${esc(String(r[1]))}</strong></div>`
+  ).join("")}</div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facDonutHtml(achievement) {
+  return `<div class="donut-wrap">
+    ${donutSvg(achievement, (achievement) + "%")}
+    <div class="donut-label">تحضير اليوم</div>
+  </div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecProgress(progRows) {
+  return `
+    <div class="section-head"><h3>مؤشر إنجاز الحلقة</h3>
+      <span class="badge b-gray">تحضير اليوم</span></div>
+    <div class="list-card">${progRows}</div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facActionsHtml(coll, item) {
+  return `
+    <button class="btn btn-ghost btn-sm" data-action="fac-back">${ic("arrowLeft", 15)} رجوع للقائمة</button>
+    <button class="btn btn-ghost btn-sm" data-action="edit-${coll === "mosques" ? "mosque" : "complex"}" data-id="${item.id}">${ic("edit", 15)} تعديل البيانات</button>
+    ${coll === "complexes" && String(item.id) !== String(STATE.complexId)
+      ? `<button class="btn btn-primary btn-sm" data-action="switch-complex" data-id="${item.id}">${ic("swap", 15)} التبديل إلى هذا المجمع</button>` : ""}`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facCardsHtml(coll, children, teachers, st, total) {
+  return [
+    { tint: "t-teal",   icon: coll === "mosques" ? "grid" : "mosque",
+      num: children.length, label: coll === "mosques" ? "الحلقات" : "المساجد",
+      page: coll === "mosques" ? "circles" : "mosques" },
+    { tint: "t-blue",   icon: "teacher", num: teachers.length, label: "المعلمين", page: "teachers" },
+    { tint: "t-green",  icon: "grid",    num: st.circles,  label: "الحلقات", page: "circles" },
+    { tint: "t-purple", icon: "users",   num: total,       label: "الطلاب",  page: "students" }
+  ].map(f => factCardHtml(f, "فتح " + f.label)).join("");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facAttRows(present, pct, late, excused, absent) {
+  return [
+    { cls: "att-present", ico: "check", label: "الحضور", num: present, pct: pct(present), head: true },
+    { cls: "att-late",    ico: "eye",   label: "التأخير", num: late,    pct: pct(late) },
+    { cls: "att-excused", ico: "eye",   label: "مستأذن",  num: excused, pct: pct(excused) },
+    { cls: "att-absent",  ico: "x",     label: "غياب",    num: absent,  pct: pct(absent) }
+  ].map(attRowHtml).join("");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facTeacherLines(teachers) {
+  return teachers.map(t => facStaffLine({
+      name: t.name, role: "معلم", tint: "t-blue",
+      fac: t.mosque || facMosqueName(t.mosqueId) ||
+           (t.complexId ? complexName(t.complexId) : ""),
+      circle: t.circle, phone: t.phone,
+      status: t.status || "نشط",
+      btn: `<button class="row-btn" data-action="edit-teacher" data-id="${esc(String(t.id))}"
+            title="تعديل">${ic("edit", 14)}</button>`
+    })).join("");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSupLines(sups, canUsers) {
+  return sups.map(u => facStaffLine({
+      name: u.name, role: "مشرف", tint: "t-amber",
+      fac: facScopeLabel(u), circle: "—",
+      phone: u.phone || u.whatsapp || "",
+      status: u.active === false ? "متوقف" : "نشط",
+      btn: canUsers
+        ? `<button class="row-btn" onclick="window.go('admin/users')"
+            title="إدارة الحسابات">${ic("edit", 14)}</button>` : ""
+    })).join("");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecCircles(coll, children, childRows) {
+  return `
+    <div ${coll === "complexes" ? 'style="margin-top:0"' : 'class="card"'}>
+      <div class="section-head"><h3>${coll === "mosques" ? "حلقات المسجد" : "مساجد المجمع"}</h3>
+        <span class="badge b-gold">${toArabicDigits(children.length)}</span></div>
+      ${childRows}
+    </div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecDashboard(attRows, cards, donut, item, info) {
+  return `
     <div class="dash-top">
       <div class="card att-summary-wrap"><div class="att-rows">${attRows}</div></div>
       <div class="card facility-wrap"><div class="facility-grid">${cards}</div></div>
@@ -760,24 +860,25 @@ function facilityDetail(coll, id) {
       <div class="section-head"><h3>البيانات الأساسية</h3>${statusBadge(item.status || "نشط")}</div>
       ${info}
     </div>`;
+}
 
-  const secCircles = `
-    <div ${coll === "complexes" ? 'style="margin-top:0"' : 'class="card"'}>
-      <div class="section-head"><h3>${coll === "mosques" ? "حلقات المسجد" : "مساجد المجمع"}</h3>
-        <span class="badge b-gold">${toArabicDigits(children.length)}</span></div>
-      ${childRows}
-    </div>`;
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecStuEdit(total, stuQ, studentRows) {
+  return `
+    <div class="section-head"><h3>تحديث معلومات الطالب / ة</h3>
+      <span class="badge b-gray">${toArabicDigits(total)}</span></div>
+    <div class="fac-toolbar" style="gap:8px;flex-wrap:wrap">
+      <input class="mig-dest" placeholder="ابحث عن طالب" style="max-width:190px"
+        value="${esc(stuQ)}" oninput="window.facStuSearch(this.value)">
+      <span class="muted" style="font-size:12px;margin-inline-start:auto">
+        اضغط زرّ التعديل في الصف لفتح بيانات الطالب</span>
+    </div>
+    <div class="list-card">${studentRows}</div>`;
+}
 
-  /* المعلّمون والمشرفون: الجدولُ واحدٌ والصفوفُ تُبنى مرّةً أعلاه، ويُعرض
-     من كلٍّ صفُّه في قسمه — فلا يُكتب الجدولُ مرّتين ولا يختلف شكلُه. */
-  const staffTable = body => body
-    ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-        <thead><tr><th>الاسم</th><th>الدور</th><th>المنشأة</th><th>الحلقة</th>
-          <th>الجوال</th><th>الحالة</th><th></th></tr></thead>
-        <tbody>${body}</tbody></table></div></div>`
-    : `<div class="muted" style="padding:14px;text-align:center">لا سجلات في هذا القسم بعد.</div>`;
-
-  const secTeachers = `
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecTeachers(teachers, item, staffKind, teacherLines) {
+  return `
     <div class="section-head"><h3>المعلمين / ات</h3>
       <span class="badge b-gold">${toArabicDigits(teachers.length)}</span></div>
     <div class="fac-toolbar" style="gap:8px;flex-wrap:wrap">
@@ -785,14 +886,12 @@ function facilityDetail(coll, id) {
         onclick="window.facAddTeacher('${jsAttr(item.id)}','${staffKind}')">
         ${ic("plus", 14)} إضافة معلم</button>
     </div>
-    <div class="list-card">${staffTable(teacherLines)}</div>`;
+    <div class="list-card">${facStaffTable(teacherLines)}</div>`;
+}
 
-  const secSups = `
-    <div class="section-head"><h3>المشرفين / ات</h3>
-      <span class="badge b-gold">${toArabicDigits(sups.length)}</span></div>
-    <div class="list-card">${staffTable(supLines)}</div>`;
-
-  const secStudents = `
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecStudents(marked, total, stuQ, item, staffKind, coll, shown, studentRows) {
+  return `
     <div class="section-head"><h3>الطلاب وحالة تحضير اليوم</h3>
       <span class="badge b-gold">${marked} / ${total}</span></div>
     <div class="fac-toolbar" style="gap:8px;flex-wrap:wrap">
@@ -808,10 +907,11 @@ function facilityDetail(coll, id) {
         ${toArabicDigits(shown.length)} من ${toArabicDigits(total)}</span>
     </div>
     <div class="list-card">${studentRows}</div>`;
+}
 
-  /* الإحصائيات: أرقامُ المنشأة مجموعةً في مكانٍ واحد — من facStats نفسِها
-     التي تغذّي البطاقات، فلا رقمَ يخالف رقماً. */
-  const secStats = `
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facSecStats(coll, children, total, teachers, sups, marked, attRows, donut) {
+  return `
     <div class="section-head"><h3>الإحصائيات الشاملة</h3></div>
     ${sGrid([
       sCard(coll === "mosques" ? "الحلقات" : "المساجد", toArabicDigits(children.length), SC.teal,  coll === "mosques" ? "grid" : "mosque"),
@@ -827,13 +927,37 @@ function facilityDetail(coll, id) {
       </div>
       <div class="card"><div class="section-head"><h3>نسبة تسجيل التحضير</h3></div>${donut}</div>
     </div>`;
+}
 
-  /* المديرون: قائمةُ المشرفين نفسُها مفروزةً بالدور، فلا مصدرَ ثانياً
-     للأسماء ولا رقمٌ يخالف رقماً. */
-  const isRole = (u, r) => String(u.role || "") === r;
-  const supsComplex = sups.filter(u => isRole(u, "complexManager"));
-  const supsMosque  = sups.filter(u => isRole(u, "mosqueManager") || isRole(u, "supervisor"));
-  const lineOf = arr => arr.map(u => staffLine({
+/* (٧٦٢) صفُّ الكادر في جداول المنشأة — معلّمٌ أو مشرفٌ أو مدير (من facilityDetail) */
+function facStaffLine(o) {
+  return `<tr>
+    <td><div style="display:flex;align-items:center;gap:9px">
+      <div class="mini-avatar">${initials(o.name)}</div>
+      <strong style="font-size:13px">${esc(o.name || "—")}</strong></div></td>
+    <td><span class="chip ${o.tint}">${esc(o.role)}</span></td>
+    <td class="muted">${esc(o.fac || "—")}</td>
+    <td class="muted">${esc(o.circle || "—")}</td>
+    <td class="muted" dir="ltr" style="font-size:12px">${esc(o.phone || "—")}</td>
+    <td>${statusBadge(o.status)}</td>
+    <td class="pt-actions">${o.btn || ""}</td>
+  </tr>`;
+}
+
+/* (٧٦٢) جدولُ الكادر: المعلّمون والمشرفون والمديرون في جدولٍ واحد، والصفوفُ من facStaffLine —
+   فلا يُكتب الجدولُ مرّتين ولا يختلف شكلُه بين قسمٍ وقسم. */
+function facStaffTable(body) {
+  return body
+    ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
+        <thead><tr><th>الاسم</th><th>الدور</th><th>المنشأة</th><th>الحلقة</th>
+          <th>الجوال</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>${body}</tbody></table></div></div>`
+    : `<div class="muted" style="padding:14px;text-align:center">لا سجلات في هذا القسم بعد.</div>`;
+}
+
+/* (٧٦٢) صفوفُ المديرين من قائمة المشرفين مفروزةً بالدور */
+function facMgrLines(arr, canUsers) {
+  return arr.map(u => facStaffLine({
     name: u.name, role: u.role === "complexManager" ? "مدير مجمع" : "مدير مسجد",
     tint: u.role === "complexManager" ? "t-teal" : "t-amber",
     fac: facScopeLabel(u), circle: "—",
@@ -842,65 +966,24 @@ function facilityDetail(coll, id) {
     btn: canUsers ? `<button class="row-btn" onclick="window.go('admin/users')"
           title="إدارة الحسابات">${ic("edit", 14)}</button>` : ""
   })).join("");
+}
 
-  const secMgr = (title, arr) => `
-    <div class="section-head"><h3>${title}</h3>
-      <span class="badge b-gold">${toArabicDigits(arr.length)}</span></div>
-    <div class="list-card">${staffTable(lineOf(arr))}</div>
-    ${facMgrs.length ? `
-      <div class="section-head" style="margin-top:18px"><h3>مدراء مسجّلون في الكادر</h3>
-        <span class="badge b-gray">${toArabicDigits(facMgrs.length)}</span></div>
-      <div class="list-card">${staffTable(facMgrs.map(t => staffLine({
-        name: t.name, role: "مدير", tint: "t-teal",
-        fac: t.mosque || facScopeLabel(t), circle: "—",
-        phone: t.phone || "", status: t.status || "نشط",
-        btn: `<button class="row-btn" data-action="edit-teacher" data-id="${jsAttr(t.id)}"
-              title="تعديل">${ic("edit", 14)}</button>`
-      })).join(""))}</div>` : ""}`;
-
-  /* تحديث معلومات الطالب: الجدولُ نفسُه وزرُّ التعديل فيه يفتح النموذج —
-     شاشةٌ ثانيةٌ للتحرير تعني نموذجين لبياناتٍ واحدة. */
-  const secStuEdit = `
-    <div class="section-head"><h3>تحديث معلومات الطالب / ة</h3>
-      <span class="badge b-gray">${toArabicDigits(total)}</span></div>
-    <div class="fac-toolbar" style="gap:8px;flex-wrap:wrap">
-      <input class="mig-dest" placeholder="ابحث عن طالب" style="max-width:190px"
-        value="${esc(stuQ)}" oninput="window.facStuSearch(this.value)">
-      <span class="muted" style="font-size:12px;margin-inline-start:auto">
-        اضغط زرّ التعديل في الصف لفتح بيانات الطالب</span>
-    </div>
-    <div class="list-card">${studentRows}</div>`;
-
-  /* مؤشرُ إنجاز الحلقة: نسبةُ من سُجِّل له تحضيرٌ اليوم في كلّ حلقة —
-     من سجلّات الحضور نفسِها التي تغذّي البطاقات أعلاه. */
-  const circleList = coll === "mosques" ? children : (cur("circles") || []);
-  const progRows = facProgRowsHtml(circleList, students, recs);
-
-  const secProgress = `
-    <div class="section-head"><h3>مؤشر إنجاز الحلقة</h3>
-      <span class="badge b-gray">تحضير اليوم</span></div>
-    <div class="list-card">${progRows}</div>`;
-
-  const SECTION = {
-    dashboard: secDashboard, students: secStudents, teachers: secTeachers,
-    supervisors: secSups, circles: secCircles, stats: secStats,
-    "stu-edit": secStuEdit, "mgr-complex": secMgr("مدراء المجمعات", supsComplex),
-    "mgr-mosque": secMgr("مدراء المساجد", supsMosque),
-    "circle-progress": secProgress
-  };
-
-  let secLabel = "";
-  FAC_SECTIONS.forEach(sc => {
-    if (sc.k === tab) secLabel = sc.label;
-    (sc.children || []).forEach(ch => { if (ch.k === tab) secLabel = ch.label; });
-  });
-  if (!secLabel) secLabel = "لوحة التحكم";
-
-  return `<div class="page">
-    ${pageHead(item.name || "—",
-      kind + (item.status === "نشط" ? " · فعال" : " · متوقف") + " · " + secLabel, actions)}
-    ${SECTION[tab] || secDashboard}
-  </div>`;
+/* (٧٦٢) قسمُ مديري المجمّعات أو المساجد، ومعه المدراءُ المسجّلون في الكادر */
+function facSecMgr(title, arr, facMgrs, canUsers) {
+  return `
+  <div class="section-head"><h3>${title}</h3>
+    <span class="badge b-gold">${toArabicDigits(arr.length)}</span></div>
+  <div class="list-card">${facStaffTable(facMgrLines(arr, canUsers))}</div>
+  ${facMgrs.length ? `
+    <div class="section-head" style="margin-top:18px"><h3>مدراء مسجّلون في الكادر</h3>
+      <span class="badge b-gray">${toArabicDigits(facMgrs.length)}</span></div>
+    <div class="list-card">${facStaffTable(facMgrs.map(t => facStaffLine({
+      name: t.name, role: "مدير", tint: "t-teal",
+      fac: t.mosque || facScopeLabel(t), circle: "—",
+      phone: t.phone || "", status: t.status || "نشط",
+      btn: `<button class="row-btn" data-action="edit-teacher" data-id="${jsAttr(t.id)}"
+            title="تعديل">${ic("edit", 14)}</button>`
+    })).join(""))}</div>` : ""}`;
 }
 
 /* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٥٧) */
@@ -1787,7 +1870,53 @@ function supervisorDashboard() {
     go: "admin/plans", tint: "warn", ico: "book"
   });
 
-  const pendCards = pend.length
+  const pendCards = supPendCards(pend);
+
+  /* ---------- حال الحلقات ---------- */
+  const rows = supCircleRows(myCircles, myStuds, day);
+
+  return `<div class="page">
+    ${pageHead("لوحة المشرف",
+      toArabicDigits(myMosques.length) + " منشأة · " +
+      toArabicDigits(myCircles.length) + " حلقة · " +
+      toArabicDigits(myStuds.length) + " طالباً")}
+
+    <div class="grid g-4" style="margin-bottom:18px">
+      ${[["الحلقات", myCircles.length, "circles"],
+         ["المعلّمون", myTeachers.length, "person"],
+         ["الطلاب", myStuds.length, "people"],
+         ["المنشآت", myMosques.length, "mosque"]].map(([h, n, i2]) =>
+        `<div class="fc-body"><div class="fc-ico">${ic(i2, 20)}</div>
+          <div class="fc-num">${toArabicDigits(n)}</div>
+          <div class="fc-label">${h}</div></div>`).join("")}
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <div class="fac-toolbar">
+        <div><strong style="font-size:15px">ما ينتظرك اليوم</strong>
+          <div class="muted" style="font-size:11.5px;margin-top:2px">
+            اضغط أيّها لتذهب إليه</div></div>
+      </div>
+      <div class="sup-tasks">${pendCards}</div>
+    </div>
+
+    <div class="card">
+      <div class="fac-toolbar">
+        <div><strong style="font-size:15px">حال حلقاتك اليوم</strong></div>
+      </div>
+      <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
+        <thead><tr><th>الحلقة</th><th>المعلّم</th><th>الطلاب</th>
+          <th>الحضور</th><th>سُمّع</th><th>الجلسة</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="6" class="muted"
+          style="text-align:center;padding:24px">لا حلقات في نطاقك</td></tr>`}</tbody>
+      </table></div></div>
+    </div>
+  </div>`;
+}
+
+/* جزءٌ من supervisorDashboard — مستخرَجٌ بلا تغيير (٧٦٢) */
+function supPendCards(pend) {
+  return pend.length
     ? pend.map(p => `<button type="button" class="sup-task ${p.tint}"
         onclick="window.go('${p.go}')">
         <span class="st-ico">${ic(p.ico, 20)}</span>
@@ -1800,9 +1929,11 @@ function supervisorDashboard() {
     : `<div class="sup-clear">${ic("check", 22)}
         <div><strong>لا شيء ينتظرك</strong>
         <small>حلقاتُك حُضّرت، ولا طلبَ معلَّقاً.</small></div></div>`;
+}
 
-  /* ---------- حال الحلقات ---------- */
-  const rows = myCircles.map(c => {
+/* جزءٌ من supervisorDashboard — مستخرَجٌ بلا تغيير (٧٦٢) */
+function supCircleRows(myCircles, myStuds, day) {
+  return myCircles.map(c => {
     const kids = myStuds.filter(s => String(s.circleId) === String(c.id));
     /* (C13) شهرٌ أو أسبوعٌ مختار في الشريط العلويّ: سجلّاتُ المدى كلِّه لا يومِ البداية وحدَه —
        كانت الحلقةُ المحضَّرةُ في المدى تظهر «لم يُحضَّر» لأنّ اليومَ المقروء يومٌ واحد */
@@ -1842,44 +1973,6 @@ function supervisorDashboard() {
       <td>${sess ? badge("معتمدة", "b-green") : badge("مفتوحة", "b-gray")}</td>
     </tr>`;
   }).join("");
-
-  return `<div class="page">
-    ${pageHead("لوحة المشرف",
-      toArabicDigits(myMosques.length) + " منشأة · " +
-      toArabicDigits(myCircles.length) + " حلقة · " +
-      toArabicDigits(myStuds.length) + " طالباً")}
-
-    <div class="grid g-4" style="margin-bottom:18px">
-      ${[["الحلقات", myCircles.length, "circles"],
-         ["المعلّمون", myTeachers.length, "person"],
-         ["الطلاب", myStuds.length, "people"],
-         ["المنشآت", myMosques.length, "mosque"]].map(([h, n, i2]) =>
-        `<div class="fc-body"><div class="fc-ico">${ic(i2, 20)}</div>
-          <div class="fc-num">${toArabicDigits(n)}</div>
-          <div class="fc-label">${h}</div></div>`).join("")}
-    </div>
-
-    <div class="card" style="margin-bottom:18px">
-      <div class="fac-toolbar">
-        <div><strong style="font-size:15px">ما ينتظرك اليوم</strong>
-          <div class="muted" style="font-size:11.5px;margin-top:2px">
-            اضغط أيّها لتذهب إليه</div></div>
-      </div>
-      <div class="sup-tasks">${pendCards}</div>
-    </div>
-
-    <div class="card">
-      <div class="fac-toolbar">
-        <div><strong style="font-size:15px">حال حلقاتك اليوم</strong></div>
-      </div>
-      <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-        <thead><tr><th>الحلقة</th><th>المعلّم</th><th>الطلاب</th>
-          <th>الحضور</th><th>سُمّع</th><th>الجلسة</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="6" class="muted"
-          style="text-align:center;padding:24px">لا حلقات في نطاقك</td></tr>`}</tbody>
-      </table></div></div>
-    </div>
-  </div>`;
 }
 
 /* (٦٤٦) مؤشّرُ الإنجاز للمدى المختار (يومٌ أو أسبوعٌ أو شهر من الشريط العلويّ): ما أُنجز من أوجه

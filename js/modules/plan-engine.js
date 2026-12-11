@@ -1818,28 +1818,6 @@ function qSnapToAyahBack(flat, start, first, fromS, fromA) {
    تُستعمل حيث يُراد طولُ مدًى قائمٍ لا موضعُ نهايته: كإعادة حساب المقدار
    في asgCapToSurah. وترجع صفراً إن لم تصل البيانات، فيُرجَع إلى ما كان.
    ========================================================================= */
-function qSpanLines(s1, a1, s2, a2) {
-  if (typeof QLINES === "undefined" || !QLINES) return 0;
-  const lo = (Number(s1) < Number(s2) ||
-             (Number(s1) === Number(s2) && Number(a1) <= Number(a2)))
-             ? [Number(s1), Number(a1)] : [Number(s2), Number(a2)];
-  const hi = (lo[0] === Number(s1) && lo[1] === Number(a1))
-             ? [Number(s2), Number(a2)] : [Number(s1), Number(a1)];
-  let first = -1, last = -1, idx = 0;
-  for (let p = 1; p <= 604; p++) {
-    const L = qTextLines(p);
-    for (let i = 0; i < L.length; i++, idx++) {
-      for (let j = 0; j < L[i].length; j++) {
-        const k = Number(L[i][j][0]), v = Number(L[i][j][1]);
-        if (k === lo[0] && v === lo[1] && first < 0) first = idx;
-        if (k === hi[0] && v === hi[1]) last = idx;
-      }
-    }
-    /* لا حاجةَ إلى ما بعد صفحة النهاية */
-    if (last >= 0 && first >= 0 && idx > last + 20) break;
-  }
-  return (first >= 0 && last >= first) ? (last - first + 1) : 0;
-}
 
 /* مقدارٌ بالأسطر: يُمشى بعددها ثمّ يُسوّى إلى حدّ آية */
 function qWalkByLines(fromS, fromA, nLines, dir) {
@@ -2365,11 +2343,6 @@ function nextAfter(toS, toA, dir) {
    ومقدارٌ وحدتُه «سورة» مستثنىً: من قال «ثلاث سور» أراد تعدّيَها.
    والتنازليُّ يقف عند الآية الأولى من سورته.
    ========================================================================= */
-function hwUnitLines(u) {
-  const r = (typeof HW_UNITS !== "undefined" ? HW_UNITS : [])
-    .find(x => x && x.k === String(u || "وجه"));
-  return r ? Number(r.lines) || 0 : 15;
-}
 
 /* =========================================================================
    القصرُ على السورة رُفع — المقدارُ يُوفّى ويعبر
@@ -2384,8 +2357,8 @@ function hwUnitLines(u) {
    وصحيفةُ الواجب تعبر السورةَ منذ المواصفة الأخيرة، فاتّفق المولِّدُ معها
    ولم تعد الإدارةُ تُري غيرَ ما يُري المعلّم.
 
-   والدالّةُ لم تُحذف: جسمُها كما هو في asgCapToSurahStrict أسفلَه، ومن
-   أراد القصرَ ردَّ نداءَها. وهذه تمرّ بالمدى كما حسبه جدولُ المصحف.
+   وجسمُها القديمُ (asgCapToSurahStrict) حُذف في ٧٦٢ لأنّه لا يُنادى — وهو في تاريخ git
+   لمن أراد القصر. وهذه تمرّ بالمدى كما حسبه جدولُ المصحف.
    ========================================================================= */
 function asgCapToSurah(a, end) {
   return Promise.resolve(end);
@@ -2686,59 +2659,6 @@ function revClampStart(rec, plan) {
   return rec;
 }
 
-function asgCapToSurahStrict(a, end) {
-  if (!end || !a) return Promise.resolve(end);
-  const fs = Number(a.fromS) || 0;
-  if (!fs || Number(end.surah) === fs) return Promise.resolve(end);
-  if (unitQ(a.unit) === "surah") return Promise.resolve(end);
-  if (typeof Quran === "undefined") return Promise.resolve(end);
-
-  const back = dirOf(a.direction) === "backward";
-  const stop = back
-    ? Promise.resolve({ surah: fs, ayah: 1 })
-    : (Quran.ayahCount
-        ? Quran.ayahCount(fs).then(c => (c ? { surah: fs, ayah: Number(c) } : null))
-        : Promise.resolve(null));
-
-  return stop.then(p => {
-    if (!p || !p.ayah) return end;
-    /* المقدارُ على المدى المقصور — يُقاس بمحرّك المصحف لا بالتقدير */
-    const fA = Number(a.fromA) || 1;
-    const m1 = back ? [fs, p.ayah, fs, fA] : [fs, fA, fs, p.ayah];
-    if (!Quran.measure) { a.capped = true; return p; }
-    return Quran.measure(m1[0], m1[1], m1[2], m1[3]).then(m => {
-      if (m) {
-        const u = String(a.unit || "وجه");
-        const ln = hwUnitLines(u);
-        /* =================================================================
-           المقدارُ المقصورُ يُقاس بأسطر المدى لا بعدد صفحاته
-           -----------------------------------------------------------------
-           «الكمّياتُ ما زالت غير دقيقةٍ بنسبةٍ عالية»: كان m.faces عددَ
-           الصفحات التي يمسُّها المدى، وهو واحدٌ ولو كان المدى ثلاثةَ
-           أسطر. فمدًى طولُه ثلاثةُ أسطرٍ في الناس يُكتب في السجلّ
-           «خمسةَ عشرَ سطراً» — خمسةَ أضعافِ ما هو.
-
-           فيُقاس بالأسطر الحقيقيّة من quran/lines.json، ولا يُرجَع إلى
-           الصفحات إلّا إن لم تصل بياناتُها.
-           ================================================================= */
-        let q = 0;
-        if (u === "آية") {
-          q = Number(m.ayahs) || 0;
-        } else if (ln > 0) {
-          const lines = qSpanLines(m1[0], m1[1], m1[2], m1[3]);
-          q = lines > 0 ? lines / ln
-                        : (Number(m.faces) || 0) * 15 / ln;
-        }
-        if (q > 0) {
-          a.qtyPlan = Number(a.qty) || 0;          /* المخطَّطُ لا يُحذف */
-          a.qty = Math.round(q * 100) / 100;
-        }
-      }
-      a.capped = true;
-      return p;
-    }).catch(() => { a.capped = true; return p; });
-  }).catch(() => end);
-}
 
 /* =========================================================================
    إتمام مدى الواجبات
@@ -3128,16 +3048,6 @@ function asgTermOf(studentId) {
   });
 }
 
-function asgTermList() {
-  const t = activeTermId();
-  const list = cur("assignments") || [];
-  if (!t) return list;
-  return list.filter(a => {
-    if (a.termId) return String(a.termId) === String(t);
-    /* الواجبات القديمة بلا وسم تُنسب إلى فترة تاريخها */
-    return (termOfDate(a.date) === String(t));
-  });
-}
 
 function asgFind(dateISO, studentId, kind) {
   /* المفتاحُ يحمل الطالبَ واليومَ والنوعَ — فلا توسيعَ في البحث، وإنّما
@@ -3256,32 +3166,7 @@ function fixRangeFor(studentId, upTo, beforeDate) {
      للطالب من الدروس الناجحة — في برنامجه الحاليّ منذ دخله — العددُ المحدَّد (fixLessonsFor) فلا
      تثبيت. وكان يُعطى تثبيتاً من أوّل يوم «بالمقدار» قبل موضع الحفظ: من محفوظٍ سابقٍ لم يُدرَس
      في هذا البرنامج */
-  {
-    const _pl = (cur("plans") || []).find(p => p && p.superseded !== true && String(p.studentId) === String(studentId));
-    const _since = _pl && _pl.programSince ? String(_pl.programSince) : "";
-    /* الدرسُ يومُ حفظٍ منجز؛ ولا يُستبعد منه إلّا ما رُصدت درجتُه دون حدّ الإعادة — فما أُنجز بلا درجةٍ
-       مرصودةٍ درسٌ كذلك (وإلّا لم يأتِ التثبيتُ أبداً لمن لا تُرصد درجاتُه) */
-    const _redo = (planEngineCfg() || {}).redo || 60;
-    const _n = new Set(asgOf(studentId).filter(a => a && String(a.kind || "").indexOf("hifz") === 0 &&
-        a.status === "done" && !(a.score != null && a.score !== "" && Number(a.score) < _redo) &&
-        (!_since || String(a.date || "") >= _since) &&
-        /* (٦٧١) «أوّلُ يومٍ لا يكون له تثبيت» — المنقولُ إلى برنامجٍ والمضافُ حديثاً: درسُ اليوم نفسِه
-           لا يُعدّ لتثبيتِ يومِه، وإلّا جاءه التثبيتُ في يومه الأوّل حالما سُمّع حفظُه */
-        (!beforeDate || String(a.date || "") < String(beforeDate))).map(a => String(a.date))).size;
-    /* (٦٨٣) «الواجباتُ ليس لها مقياس — يومٌ فيه تثبيتٌ ويومٌ بلا» — اختار (أ): التثبيتُ من اليوم
-       الثاني على ما حُفظ حتى الآن، لا ينتظر اكتمالَ العدد؛ فكلُّ يومٍ بأركان خطته إلّا اليومَ الأوّل.
-       (والعددُ المحدَّد يبقى سقفَ ما يُثبَّت: آخرُ N دروس.) */
-    /* (٦٨٩) «الواجباتُ الأساسيةُ حفظٌ ومراجعةٌ وتثبيت — ما عدا أوّلَ يومٍ في الخطة لا يكون له
-       تثبيت»: الحكمُ بيومِ بدء الخطة لا بعدد الدروس — كان من لم يُسمِّع في يومه الأوّل يبقى بلا
-       تثبيتٍ أيّاماً. يومُ البدء: دخولُه البرنامج (programSince) ثمّ إسنادُ الخطة (assignedAt) ثمّ
-       إنشاؤها (_o). وإن لم يُعرف يومُ البدء بقي الحكمُ القديم: لا تثبيتَ بلا درسٍ سابق. */
-    const _isoOf = ts => { const n = Number(ts) || 0; if (!n) return "";
-      const d = new Date(n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-    const _start = _since || (_pl ? (_isoOf(_pl.assignedAt) || _isoOf(_pl._o)) : "");
-    const _day = String(beforeDate || (todayISO()));
-    if (_start && _day) { if (_day <= _start) return null; }
-    else if (_n < 1) return null;
-  }
+  if (fixNotYet(studentId, beforeDate)) return null;   /* أوّلُ يومٍ في البرنامج: لا تثبيت */
   const rank = (sv, av) => (Number(sv) || 0) * 1000 + (Number(av) || 0);
   const span = list => {
     let lo = null, hi = null;
@@ -3412,6 +3297,36 @@ function fixRangeFor(studentId, upTo, beforeDate) {
     .catch(function () { FIX_BY_AMOUNT[key] = 0; });
   return prov ? Object.assign({}, prov) : null;
   return null;
+}
+
+/* (٧٦٢) «لا تثبيتَ بعد» — من fixRangeFor بلا تغيير: true إن كان اليومُ يومَ بدء الخطة أو قبله، أو
+   لم يُعرف يومُ البدء ولا درسَ ناجحاً قبل اليوم في البرنامج */
+function fixNotYet(studentId, beforeDate) {
+  const _pl = (cur("plans") || []).find(p => p && p.superseded !== true && String(p.studentId) === String(studentId));
+  const _since = _pl && _pl.programSince ? String(_pl.programSince) : "";
+  /* الدرسُ يومُ حفظٍ منجز؛ ولا يُستبعد منه إلّا ما رُصدت درجتُه دون حدّ الإعادة — فما أُنجز بلا درجةٍ
+     مرصودةٍ درسٌ كذلك (وإلّا لم يأتِ التثبيتُ أبداً لمن لا تُرصد درجاتُه) */
+  const _redo = (planEngineCfg() || {}).redo || 60;
+  const _n = new Set(asgOf(studentId).filter(a => a && String(a.kind || "").indexOf("hifz") === 0 &&
+      a.status === "done" && !(a.score != null && a.score !== "" && Number(a.score) < _redo) &&
+      (!_since || String(a.date || "") >= _since) &&
+      /* (٦٧١) «أوّلُ يومٍ لا يكون له تثبيت» — المنقولُ إلى برنامجٍ والمضافُ حديثاً: درسُ اليوم نفسِه
+         لا يُعدّ لتثبيتِ يومِه، وإلّا جاءه التثبيتُ في يومه الأوّل حالما سُمّع حفظُه */
+      (!beforeDate || String(a.date || "") < String(beforeDate))).map(a => String(a.date))).size;
+  /* (٦٨٣) «الواجباتُ ليس لها مقياس — يومٌ فيه تثبيتٌ ويومٌ بلا» — اختار (أ): التثبيتُ من اليوم
+     الثاني على ما حُفظ حتى الآن، لا ينتظر اكتمالَ العدد؛ فكلُّ يومٍ بأركان خطته إلّا اليومَ الأوّل.
+     (والعددُ المحدَّد يبقى سقفَ ما يُثبَّت: آخرُ N دروس.) */
+  /* (٦٨٩) «الواجباتُ الأساسيةُ حفظٌ ومراجعةٌ وتثبيت — ما عدا أوّلَ يومٍ في الخطة لا يكون له
+     تثبيت»: الحكمُ بيومِ بدء الخطة لا بعدد الدروس — كان من لم يُسمِّع في يومه الأوّل يبقى بلا
+     تثبيتٍ أيّاماً. يومُ البدء: دخولُه البرنامج (programSince) ثمّ إسنادُ الخطة (assignedAt) ثمّ
+     إنشاؤها (_o). وإن لم يُعرف يومُ البدء بقي الحكمُ القديم: لا تثبيتَ بلا درسٍ سابق. */
+  const _isoOf = ts => { const n = Number(ts) || 0; if (!n) return "";
+    const d = new Date(n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const _start = _since || (_pl ? (_isoOf(_pl.assignedAt) || _isoOf(_pl._o)) : "");
+  const _day = String(beforeDate || (todayISO()));
+  if (_start && _day) { if (_day <= _start) return true; }
+  else if (_n < 1) return true;
+  return false;
 }
 
 /* موضع الحفظ التالي: من حيث انتهى آخر حفظٍ منجز، وإلا من بداية الخطة */
@@ -3746,29 +3661,7 @@ function nextHifzFrom(plan, forDate) {
   /* (E2 · Q2) الحفظُ الراسبُ أو الفائتُ ولم يُسوَّ ليس تقدّماً: يُعاد من بدايته في يوم الحفظ
      التالي — القاعدةُ المكتوبة. كان يُعدّ مرجعاً فيبدأ الغدُ بعد منتهاه (2:6 بعد راسب 2:1–2:5) */
   const _bad = a => a && (a.status === "failed" || a.status === "missed") && a.settled !== true;
-  const hifzDone = function (list) {
-    return (list || [])
-      .filter(a => a && String(a.kind || "").replace("_makeup", "") === "hifz" &&
-                   a.toS && !_bad(a) &&
-                   (a.status === "done" || (_day && String(a.date) < _day)))
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
-                      (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
-  };
-  /* والبحثُ على ثلاث مراتب، لئلّا يُفلت المنتهى فيُبتدأ من سورةٍ أخرى:
-       ١· واجباتُ الفترة النشطة — وهي الأصل.
-       ٢· فإن لم تُرجع شيئاً (وسمُ فترةٍ مفقودٌ أو مختلفٌ) فواجباتُه كلُّها.
-       ٣· فإن لم يُغلَق الواجبُ أصلاً وله تسميعٌ مسجَّل، فآخرُ تسميعِ حفظٍ
-          في السجلّ — فالتسميعُ هو الواقعُ الذي بلغه الطالب. */
-  let done = hifzDone(asgTermOf(plan.studentId));
-  if (!done) done = hifzDone(asgOf(plan.studentId));
-  if (!done) {
-    const rec = dbArr("recitations")
-      .filter(r => r && String(r.studentId) === String(plan.studentId) &&
-                   String(r.kind || "").indexOf("حفظ") > -1 && r.toS)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
-                      (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
-    if (rec) done = { toS: rec.toS, toA: rec.toA, date: rec.date, kind: "hifz" };
-  }
+  let done = nextHifzDone(plan, _day, _bad);
 
   /* =========================================================================
      ٤· وموضعٌ وضعه المعلّمُ بيده في واجبٍ لم يُسمَّع بعد
@@ -3871,6 +3764,35 @@ function nextHifzFrom(plan, forDate) {
   return { s: _s0,
            a: skipBasmala(_s0, Number(plan.hifzFromA) || _pa || Number(plan.currentA) || 1),
            after: false };
+}
+
+/* (٧٦٢) آخرُ ما سُمِّع من ركن الحفظ — مرجعُ nextHifzFrom، منها بلا تغيير: واجباتُ الفترة النشطة، ثمّ واجباتُه كلُّها،
+   ثمّ آخرُ تسميعٍ مسجَّل. _bad: الواجبُ المتعثّرُ غيرُ المسوّى لا يكون مرجعاً */
+function nextHifzDone(plan, _day, _bad) {
+  const hifzDone = function (list) {
+    return (list || [])
+      .filter(a => a && String(a.kind || "").replace("_makeup", "") === "hifz" &&
+                   a.toS && !_bad(a) &&
+                   (a.status === "done" || (_day && String(a.date) < _day)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
+                      (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
+  };
+  /* والبحثُ على ثلاث مراتب، لئلّا يُفلت المنتهى فيُبتدأ من سورةٍ أخرى:
+       ١· واجباتُ الفترة النشطة — وهي الأصل.
+       ٢· فإن لم تُرجع شيئاً (وسمُ فترةٍ مفقودٌ أو مختلفٌ) فواجباتُه كلُّها.
+       ٣· فإن لم يُغلَق الواجبُ أصلاً وله تسميعٌ مسجَّل، فآخرُ تسميعِ حفظٍ
+          في السجلّ — فالتسميعُ هو الواقعُ الذي بلغه الطالب. */
+  let done = hifzDone(asgTermOf(plan.studentId));
+  if (!done) done = hifzDone(asgOf(plan.studentId));
+  if (!done) {
+    const rec = dbArr("recitations")
+      .filter(r => r && String(r.studentId) === String(plan.studentId) &&
+                   String(r.kind || "").indexOf("حفظ") > -1 && r.toS)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
+                      (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
+    if (rec) done = { toS: rec.toS, toA: rec.toA, date: rec.date, kind: "hifz" };
+  }
+  return done;
 }
 
 /* =========================================================================
@@ -4256,6 +4178,16 @@ generateAssignments = (function (orig) {
   };
 })(generateAssignments);
 
+/* (٧٦١) مراجعةٌ وُسمت «لا محفوظَ يُراجَع بعد» (٤٦٥): تسقط — إلّا ما مسّه المعلّمُ اليوم (سمّعه أو عدّله
+   أو جزّأه) فيبقى. يُزال الوسمُ في الحالين. كانت منسوخةً في فرعَي generateAssignments */
+function asgNoRevDrop(rec, exists) {
+  if (!rec._noRev) return false;
+  delete rec._noRev;
+  const touched = exists && (exists.status !== "pending" || exists.edited ||
+                             (Array.isArray(exists.parts) && exists.parts.length));
+  return !touched;
+}
+
 function generateAssignments(studentId, dateISO) {
   const st = (cur("students") || []).find(x => String(x.id) === String(studentId));
   if (!st) return [];
@@ -4309,208 +4241,7 @@ function generateAssignments(studentId, dateISO) {
     if (_dbt.length && _dbt.every(x => String(x.kind || "").replace("_makeup", "") === "hifz")) lock = null;
   }
 
-  hwTypes().forEach(t => {
-    /* الجدولة: هذا اليوم من أيام هذا الواجب؟
-       إلا المصيريَّ حين يكون على الطالب دَينٌ منه — يُولَّد ليُقضى، وإلا
-       بقي القفل قائماً بلا سبيلٍ إلى فكّه: مراجعةٌ يومَ الخميس تُترك،
-       فيُقفل الحفظ بقيّة الأسبوع ولا تُتاح مراجعةٌ تُغلق الدَّين. */
-    /* جدولة الخطة تُرجَّح: طالبٌ متقدّم يحفظ ستّة أيام وآخر ثلاثة */
-    /* (٦٨٦) الحفظُ والتثبيتُ كلَّ يوم دوام (isDutyDay أعلاه) — والمراجعةُ وسائرُ الأنواع بأيامها في الخطة */
-    /* (٦٨٩) والمراجعةُ كذلك: الأركانُ الثلاثةُ كلَّ يوم دوام */
-    const myDays = (t.k === "hifz" || t.k === "fix" || t.k === "rev") ? null : planPillarDays(t.k, plan, studentId);
-    const offDay = myDays && myDays.length && day && myDays.indexOf(day) === -1;
-    const owed = lock && t.critical;
-    if (offDay && !owed) return;
-
-    /* الحفظ الجديد وحده يُمنع — المصيري نفسه يُولَّد ليُقضى */
-    if (lock && t.k === "hifz" && !t.critical) return;
-
-    /* أتمّ مستواه وينتظر الاعتماد: يُوقَف حفظُه الجديد حتى يُرقّى — وكانت
-       العلامةُ تُرفع وتُبلَّغ الإدارة ولا يتوقّف شيء، فيمضي الطالبُ في
-       مستوىً لم يُعتمد له. وسائرُ واجباته تُولَّد ليُتمّ ما عليه. */
-    if (plan.awaitingPromotion && t.k === "hifz" && !t.critical) return;
-
-    const id = asgId(dateISO, studentId, t.k);
-    const exists = asgFind(dateISO, studentId, t.k);
-    /* =====================================================================
-       الواجبُ المثبَّتُ الذي لم يُمسَّ يتبع الخطةَ إن تحرّك موضعُها
-       ---------------------------------------------------------------------
-       «عند التسميع لطالبٍ ويأتي اليومُ الذي بعده أرى أنّ نفس الواجب لا
-       يتغيّر — المفترضُ أنّ الخطة تسير كما وضعتها الإدارة».
-
-       والسببُ أنّ واجبَ اليوم كان يُثبَّت في السجلّ أوّلَ ما يُفتح يومُه
-       (todayAssignments بـ persist)، ثمّ لا يُعاد حسابُه أبداً: «لا يُعاد
-       توليدُ ما وُلّد». فإن أُثبت قبل أن يُعتمد واجبُ أمسِ بقي على الموضع
-       القديم وإن تقدّمت الخطةُ بعده — فيرى المعلّمُ الواجبَ نفسَه في يومين.
-
-       فصار المثبَّتُ الذي لم يمسَّه أحدٌ يُعاد حسابُ موضعِه من الخطة:
-       لا حالتُه ولا تقييمُه ولا ارتباطاتُه — الموضعُ والمقدارُ وحدَهما.
-       ولا يُمَسُّ ما مسَّته يد: ما سُمّع، أو قُسّم جلساتٍ، أو عدّله
-       المعلّمُ بنفسه (edited)، أو خرج عن «بانتظار».
-       ===================================================================== */
-    const follows = exists && asgFollowsPlan(exists);
-    if (exists && !follows) { out.push(exists); return; }   /* لا يُعاد توليد ما وُلّد */
-
-    /* ولا يُولَّد ركنٌ لم تضعه الإدارةُ أو المعلّمُ في خطة هذا الطالب —
-       والمحفوظُ لا يُمَسُّ: ما كُتب في السجلّ يبقى ويُعرض كما هو، فإنّما
-       المنعُ عن إنشاءِ ما لم يطلبه أحد. */
-    if (!planHasPillar(plan, t.k)) { if (exists) out.push(exists); return; }
-
-    const rec = {
-      id, date: dateISO,
-      studentId: String(studentId), student: st.name || "",
-      circleId: st.circleId || "", planId: plan.id || "",
-      kind: t.k, kindName: t.h, unit: t.unit,
-      /* المستوى يُوسَم على الواجب: بدونه تُحسب واجبات مستوىً سابق في
-         تقدّم اللاحق، فيبدأ الطالب مرقّىً بعشرين وجهاً لم يعملها. */
-      levelId: plan.levelId || "",
-      /* كمّيةُ الركن من خطته الافتراضية، وإلا مقدارُ نوع الواجب العام */
-      /* مقدارُ بطاقة هذا الطالب أوّلاً — هو ما يراه المعلّمُ والإدارةُ
-         والطالب. فإن لم تُضبط بطاقتُه فكمّيةُ ركنه من البرنامج، وإلا
-         مقدارُ نوع الواجب العامّ. (planQtyOf لا تُرجع شيئاً إلا من بطاقةٍ
-         ضُبطت، فخططُ الطلاب القديمةُ لا يتبدّل لها مقدار.) */
-      qty: planQtyOf(plan, t.k) || pillarQtyOf(t.k) || Number(t.qty) || 0,
-      status: "pending",          /* pending · done · failed · missed */
-      score: null,
-      termId: (activeTermId() || ""),
-      ts: Date.now()
-    };
-
-    if (t.fromLessons) {
-      /* قاعدة «التثبيت يلحق الحفظ» معطَّلة: لا يُولَّد */
-      if (!planRuleOn(plan.id, "fixation")) return;
-      /* التثبيت: مداه من آخر الدروس لا من مقدارٍ ثابت — ما قبل حفظ هذا اليوم */
-      const _h = out.find(x => x && String(x.kind || "") === "hifz" && Number(x.fromS) > 0);
-      const r = fixRangeFor(studentId, _h
-        ? { s: Number(_h.fromS), a: Number(_h.fromA) || 1, dir: _h.direction, qty: Number(_h.qty) || 1 }
-        : fixUpTo(studentId, dateISO), dateISO);
-      if (!r) return;                          /* لا دروس بعد: لا تثبيت */
-      rec.fromS = r.fromS; rec.fromA = r.fromA;
-      rec.toS = r.toS; rec.toA = r.toA;
-      rec.lessons = r.lessons;
-      rec.note = r.byAmount ? ("بمقدار " + r.lessons + " دروس قبل الحفظ") : ("من آخر " + r.lessons + " دروس");
-    } else if (t.k === "hifz") {
-      const from = nextHifzFrom(plan, dateISO);
-      /* (٦٤٣) أتمّ مدى مستواه ولا تكرارَ عليه: لا حفظَ من سور المستوى التالي قبل الانتقال
-         (اختبارٌ أو اعتمادٌ أو تلقائيّ) — والمحفوظُ قبلُ لا يُمسّ */
-      if (!from.repeat) {
-        const _rgG = lvGuardRange(plan, st);
-        if (_rgG && Number(from.s) > 0 && lvKey(_rgG.dir, from.s, from.a || 1) > lvKey(_rgG.dir, _rgG.end.s, _rgG.end.a || 999)) {
-          /* (٦٧٦) وواجبُ اليوم المحفوظُ قبلُ من خارج المستوى لا يُعرض ما لم يُسمَّع */
-          if (exists && exists.status === "done") out.push(exists);
-          return;
-        }
-      }
-      rec.fromS = from.s; rec.fromA = from.a;
-      /* اختيارُ المعلّم لهذا الطالب يعلو افتراضَ البرنامج — لا خلطَ بين
-         خطة الطالب وخطة البرنامج العامة.
-         واتجاهُ السير الذي حُسم في nextHifzFrom هو نفسُه هنا، وإلّا حُسب
-         المدى في جهةٍ ويُبتدأ من طرفِ جهةٍ أخرى. */
-      rec.direction = from.dir || planDirOf(plan, "hifz");
-      if (from.repeat) {
-        rec.isRepeat = true; rec.round = from.round; rec.ofRounds = from.of;
-        rec.note = from.note;
-      }
-      /* النهاية تُحسب من جدول المصحف بعد التوليد — fillAsgRanges */
-    } else {
-      /* النطاق أوّلاً: مراجعةٌ تدور في مدى تعود إلى أوّله إذا بلغت آخره */
-      /* واجبُ البرنامج المضاف يمشي باتجاه مستواه (plan.lvDir)، وما عداه كما كان */
-      const planDir = t.k === "rev" ? revDirFor(plan, st)          /* (٧٤٧) اتجاهُ مراجعة الطالب من خطته */
-        : plan.lvDir && plan.lvDir[t.k] ? dirOf(plan.lvDir[t.k]) : dirOf(plan.direction);
-      const scNext = scopeNext(t.k, null, null, planDir) ? (function () {
-        const lastSc = asgTermOf(studentId)
-          .filter(a => String(a.kind).replace("_makeup", "") === t.k &&
-                       a.status === "done" && a.toS)
-          .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-        return scopeNext(t.k, lastSc ? lastSc.toS : null,
-                         lastSc ? lastSc.toA : null, planDir);
-      })() : null;
-
-      const lkNext = scNext ? null : linkedNext(t.k, studentId, planDir);
-      const jump = scNext || lkNext;
-
-      if (jump) {
-        rec.fromS = jump.surah; rec.fromA = jump.ayah;
-        rec.direction = planDir;
-        if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
-        if (jump.looped) rec.note = "عاد من بداية نطاقه";
-        revClampStart(rec, plan);          /* لا تتجاوز المراجعةُ ما حُفظ */
-        if (rec._noRev) {                  /* (٤٦٥) لا محفوظَ يُراجَع بعد */
-          delete rec._noRev;
-          const touched = exists && (exists.status !== "pending" || exists.edited ||
-                                     (Array.isArray(exists.parts) && exists.parts.length));
-          if (!touched) return;
-        }
-        out.push(exists ? asgPlanMerge(exists, rec) : rec);
-        return;
-      }
-
-      /* الاتجاهُ يُحسم قبل التقدّم لا بعده: كان يُسنَد في آخر السطور،
-         و stepFrom تقرؤه قبل إسناده فتمضي تصاعداً دائماً. */
-      rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);
-      /* (٧٤٧) ومقدارُ مراجعته ما في بطاقته — لطالب الخطة الافتراضية: بطاقتُه فوق الخطة */
-      if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
-
-      /* المراجعة والتلاوة تبدآن من حيث انتهى آخرُ ما سُمّع من نوعها —
-         والفارقُ من نوعها كذلك، كما في الحفظ سواءً بسواء */
-      const lastOf = function (list) {
-        return (list || [])
-          /* كالحفظ: ما سُمِّع، أو مجدولٌ قبل هذا اليوم — «وكذلك المراجعة» */
-          .filter(a => a && String(a.kind || "").replace("_makeup", "") === t.k &&
-                       a.toS &&
-                       (a.status === "done" || String(a.date) < String(dateISO)))
-          .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
-                          (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
-      };
-      /* والمرتبتان كما في الحفظ: الفترةُ النشطة ثمّ واجباتُه كلُّها */
-      const last = lastOf(asgTermOf(studentId)) ||
-                   (lastOf(asgOf(studentId)));
-
-      /* وموضعُ الخطة للمراجعة كالحفظ: الأحدثُ هو القول */
-      const _rPos = Number(plan.revPosTs) || 0;
-      const _rNew = (t.k === "rev" || t.k === "tilawah") && _rPos &&
-        Number(plan.revFromS) > 0 &&
-        _rPos > (last ? (Number(last.closedAt) || Number(last.ts) || 0) : 0);
-
-      if (_rNew) {
-        rec.fromS = Number(plan.revFromS);
-        rec.fromA = Math.max(1, Number(plan.revFromA) || 1);
-      } else if (last) {
-        const nx = stepFrom(last.toS, last.toA, rec.direction);
-        rec.fromS = nx.s; rec.fromA = nx.a;
-        /* (٧٤٣) آخرُ المصحف في اتجاه المراجعة لا بعدَه شيء (stepFrom يقف عنده): تعود إلى أوّل المحفوظ */
-        if (t.k === "rev" && Number(nx.s) === Number(last.toS) && Number(nx.a) === Number(last.toA)) rec._wrapHome = true;
-      } else {
-        /* أوّلُ واجبٍ من نوعه: سورةُ بداية ركنه هو. وكان يبدأ من
-           hifzFromS — بدايةِ الحفظ — فتُنسخ بدايةُ ركنٍ على ركن.
-           والآيةُ صفرٌ في التنازليّ: يترجمها fixBackwardStarts إلى
-           آخر آيةٍ في السورة. */
-        /* موضعٌ محمولٌ من فترةٍ سابقة أولى من بداية الركن: الطالبُ بلغه
-           فعلاً وإن طُويت واجباتُ فترته. */
-        const cp = (plan.carryPos || {})[t.k];
-        const ps = pillarStartOf(t.k);
-        /* سورةُ ابتداء المراجعة المختارة للطالب أوّلاً */
-        const rv = (t.k === "rev" || t.k === "tilawah") && plan.revFromS
-          ? { s: Number(plan.revFromS), a: Number(plan.revFromA) || 1 } : null;
-        if (cp && cp.s) { rec.fromS = cp.s; rec.fromA = cp.a || 1; }
-        else if (rv) { rec.fromS = rv.s; rec.fromA = rv.a; }
-        else if (ps) { rec.fromS = ps; rec.fromA = pillarStartAyahOf(t.k) || 1; }
-        else if (plan.hifzFromS) { rec.fromS = plan.hifzFromS; rec.fromA = plan.hifzFromA || 1; }
-      }
-      revClampStart(rec, plan);            /* لا تتجاوز المراجعةُ ما حُفظ */
-      delete rec._wrapHome;
-    }
-
-    /* لا محفوظَ يُراجَع بعد (٤٦٥): لا مراجعة — إلّا ما مسّه المعلّمُ اليوم فيبقى */
-    if (rec._noRev) {
-      delete rec._noRev;
-      const touched = exists && (exists.status !== "pending" || exists.edited ||
-                                 (Array.isArray(exists.parts) && exists.parts.length));
-      if (!touched) return;
-    }
-
-    out.push(exists ? asgPlanMerge(exists, rec) : rec);
-  });
+  hwTypes().forEach(t => asgPillarOne(t, out, lock, day, plan, st, studentId, dateISO));
 
   /* تلاوةُ الدرس الجديد — تتبع حفظَ هذا اليوم وتسبقه بمقداره */
   try { asgTilNew(out, plan, st, studentId, dateISO); } catch (e) { console.warn("asgTilNew:", e); }
@@ -4519,6 +4250,212 @@ function generateAssignments(studentId, dateISO) {
   try { asgNoOverlap(out); } catch (e) { console.warn("asgNoOverlap:", e); }
 
   return out;
+}
+
+/* (٧٦٢) ركنٌ واحدٌ من أركان اليوم — جسمُ حلقة generateAssignments بلا تغيير: يُضيف واجبَ الركن t إلى out
+   أو يتركه (return = لا واجبَ لهذا الركن اليوم). lock: قفلُ الحفظ الجديد، day: اسمُ اليوم */
+function asgPillarOne(t, out, lock, day, plan, st, studentId, dateISO) {
+  /* الجدولة: هذا اليوم من أيام هذا الواجب؟
+     إلا المصيريَّ حين يكون على الطالب دَينٌ منه — يُولَّد ليُقضى، وإلا
+     بقي القفل قائماً بلا سبيلٍ إلى فكّه: مراجعةٌ يومَ الخميس تُترك،
+     فيُقفل الحفظ بقيّة الأسبوع ولا تُتاح مراجعةٌ تُغلق الدَّين. */
+  /* جدولة الخطة تُرجَّح: طالبٌ متقدّم يحفظ ستّة أيام وآخر ثلاثة */
+  /* (٦٨٦) الحفظُ والتثبيتُ كلَّ يوم دوام (isDutyDay أعلاه) — والمراجعةُ وسائرُ الأنواع بأيامها في الخطة */
+  /* (٦٨٩) والمراجعةُ كذلك: الأركانُ الثلاثةُ كلَّ يوم دوام */
+  const myDays = (t.k === "hifz" || t.k === "fix" || t.k === "rev") ? null : planPillarDays(t.k, plan, studentId);
+  const offDay = myDays && myDays.length && day && myDays.indexOf(day) === -1;
+  const owed = lock && t.critical;
+  if (offDay && !owed) return;
+
+  /* الحفظ الجديد وحده يُمنع — المصيري نفسه يُولَّد ليُقضى */
+  if (lock && t.k === "hifz" && !t.critical) return;
+
+  /* أتمّ مستواه وينتظر الاعتماد: يُوقَف حفظُه الجديد حتى يُرقّى — وكانت
+     العلامةُ تُرفع وتُبلَّغ الإدارة ولا يتوقّف شيء، فيمضي الطالبُ في
+     مستوىً لم يُعتمد له. وسائرُ واجباته تُولَّد ليُتمّ ما عليه. */
+  if (plan.awaitingPromotion && t.k === "hifz" && !t.critical) return;
+
+  const id = asgId(dateISO, studentId, t.k);
+  const exists = asgFind(dateISO, studentId, t.k);
+  /* =====================================================================
+     الواجبُ المثبَّتُ الذي لم يُمسَّ يتبع الخطةَ إن تحرّك موضعُها
+     ---------------------------------------------------------------------
+     «عند التسميع لطالبٍ ويأتي اليومُ الذي بعده أرى أنّ نفس الواجب لا
+     يتغيّر — المفترضُ أنّ الخطة تسير كما وضعتها الإدارة».
+
+     والسببُ أنّ واجبَ اليوم كان يُثبَّت في السجلّ أوّلَ ما يُفتح يومُه
+     (todayAssignments بـ persist)، ثمّ لا يُعاد حسابُه أبداً: «لا يُعاد
+     توليدُ ما وُلّد». فإن أُثبت قبل أن يُعتمد واجبُ أمسِ بقي على الموضع
+     القديم وإن تقدّمت الخطةُ بعده — فيرى المعلّمُ الواجبَ نفسَه في يومين.
+
+     فصار المثبَّتُ الذي لم يمسَّه أحدٌ يُعاد حسابُ موضعِه من الخطة:
+     لا حالتُه ولا تقييمُه ولا ارتباطاتُه — الموضعُ والمقدارُ وحدَهما.
+     ولا يُمَسُّ ما مسَّته يد: ما سُمّع، أو قُسّم جلساتٍ، أو عدّله
+     المعلّمُ بنفسه (edited)، أو خرج عن «بانتظار».
+     ===================================================================== */
+  const follows = exists && asgFollowsPlan(exists);
+  if (exists && !follows) { out.push(exists); return; }   /* لا يُعاد توليد ما وُلّد */
+
+  /* ولا يُولَّد ركنٌ لم تضعه الإدارةُ أو المعلّمُ في خطة هذا الطالب —
+     والمحفوظُ لا يُمَسُّ: ما كُتب في السجلّ يبقى ويُعرض كما هو، فإنّما
+     المنعُ عن إنشاءِ ما لم يطلبه أحد. */
+  if (!planHasPillar(plan, t.k)) { if (exists) out.push(exists); return; }
+
+  const rec = asgRecOf(id, dateISO, studentId, st, plan, t);
+
+  if (t.fromLessons) {
+    /* قاعدة «التثبيت يلحق الحفظ» معطَّلة: لا يُولَّد */
+    if (!planRuleOn(plan.id, "fixation")) return;
+    /* التثبيت: مداه من آخر الدروس لا من مقدارٍ ثابت — ما قبل حفظ هذا اليوم */
+    const _h = out.find(x => x && String(x.kind || "") === "hifz" && Number(x.fromS) > 0);
+    const r = fixRangeFor(studentId, _h
+      ? { s: Number(_h.fromS), a: Number(_h.fromA) || 1, dir: _h.direction, qty: Number(_h.qty) || 1 }
+      : fixUpTo(studentId, dateISO), dateISO);
+    if (!r) return;                          /* لا دروس بعد: لا تثبيت */
+    rec.fromS = r.fromS; rec.fromA = r.fromA;
+    rec.toS = r.toS; rec.toA = r.toA;
+    rec.lessons = r.lessons;
+    rec.note = r.byAmount ? ("بمقدار " + r.lessons + " دروس قبل الحفظ") : ("من آخر " + r.lessons + " دروس");
+  } else if (t.k === "hifz") {
+    const from = nextHifzFrom(plan, dateISO);
+    /* (٦٤٣) أتمّ مدى مستواه ولا تكرارَ عليه: لا حفظَ من سور المستوى التالي قبل الانتقال
+       (اختبارٌ أو اعتمادٌ أو تلقائيّ) — والمحفوظُ قبلُ لا يُمسّ */
+    if (!from.repeat) {
+      const _rgG = lvGuardRange(plan, st);
+      if (_rgG && Number(from.s) > 0 && lvKey(_rgG.dir, from.s, from.a || 1) > lvKey(_rgG.dir, _rgG.end.s, _rgG.end.a || 999)) {
+        /* (٦٧٦) وواجبُ اليوم المحفوظُ قبلُ من خارج المستوى لا يُعرض ما لم يُسمَّع */
+        if (exists && exists.status === "done") out.push(exists);
+        return;
+      }
+    }
+    rec.fromS = from.s; rec.fromA = from.a;
+    /* اختيارُ المعلّم لهذا الطالب يعلو افتراضَ البرنامج — لا خلطَ بين
+       خطة الطالب وخطة البرنامج العامة.
+       واتجاهُ السير الذي حُسم في nextHifzFrom هو نفسُه هنا، وإلّا حُسب
+       المدى في جهةٍ ويُبتدأ من طرفِ جهةٍ أخرى. */
+    rec.direction = from.dir || planDirOf(plan, "hifz");
+    if (from.repeat) {
+      rec.isRepeat = true; rec.round = from.round; rec.ofRounds = from.of;
+      rec.note = from.note;
+    }
+    /* النهاية تُحسب من جدول المصحف بعد التوليد — fillAsgRanges */
+  } else {
+    /* النطاق أوّلاً: مراجعةٌ تدور في مدى تعود إلى أوّله إذا بلغت آخره */
+    /* واجبُ البرنامج المضاف يمشي باتجاه مستواه (plan.lvDir)، وما عداه كما كان */
+    const planDir = t.k === "rev" ? revDirFor(plan, st)          /* (٧٤٧) اتجاهُ مراجعة الطالب من خطته */
+      : plan.lvDir && plan.lvDir[t.k] ? dirOf(plan.lvDir[t.k]) : dirOf(plan.direction);
+    const scNext = scopeNext(t.k, null, null, planDir) ? (function () {
+      const lastSc = asgTermOf(studentId)
+        .filter(a => String(a.kind).replace("_makeup", "") === t.k &&
+                     a.status === "done" && a.toS)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+      return scopeNext(t.k, lastSc ? lastSc.toS : null,
+                       lastSc ? lastSc.toA : null, planDir);
+    })() : null;
+
+    const lkNext = scNext ? null : linkedNext(t.k, studentId, planDir);
+    const jump = scNext || lkNext;
+
+    if (jump) {
+      rec.fromS = jump.surah; rec.fromA = jump.ayah;
+      rec.direction = planDir;
+      if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
+      if (jump.looped) rec.note = "عاد من بداية نطاقه";
+      revClampStart(rec, plan);          /* لا تتجاوز المراجعةُ ما حُفظ */
+      if (asgNoRevDrop(rec, exists)) return;   /* (٤٦٥) لا محفوظَ يُراجَع بعد */
+      out.push(exists ? asgPlanMerge(exists, rec) : rec);
+      return;
+    }
+
+    asgPillarStart(rec, t, plan, st, studentId, dateISO);
+  }
+
+  /* لا محفوظَ يُراجَع بعد (٤٦٥): لا مراجعة — إلّا ما مسّه المعلّمُ اليوم فيبقى */
+  if (asgNoRevDrop(rec, exists)) return;
+
+  out.push(exists ? asgPlanMerge(exists, rec) : rec);
+}
+
+/* جزءٌ من asgPillarOne — مستخرَجٌ بلا تغيير (٧٦٢) */
+function asgRecOf(id, dateISO, studentId, st, plan, t) {
+  return {
+    id, date: dateISO,
+    studentId: String(studentId), student: st.name || "",
+    circleId: st.circleId || "", planId: plan.id || "",
+    kind: t.k, kindName: t.h, unit: t.unit,
+    /* المستوى يُوسَم على الواجب: بدونه تُحسب واجبات مستوىً سابق في
+       تقدّم اللاحق، فيبدأ الطالب مرقّىً بعشرين وجهاً لم يعملها. */
+    levelId: plan.levelId || "",
+    /* كمّيةُ الركن من خطته الافتراضية، وإلا مقدارُ نوع الواجب العام */
+    /* مقدارُ بطاقة هذا الطالب أوّلاً — هو ما يراه المعلّمُ والإدارةُ
+       والطالب. فإن لم تُضبط بطاقتُه فكمّيةُ ركنه من البرنامج، وإلا
+       مقدارُ نوع الواجب العامّ. (planQtyOf لا تُرجع شيئاً إلا من بطاقةٍ
+       ضُبطت، فخططُ الطلاب القديمةُ لا يتبدّل لها مقدار.) */
+    qty: planQtyOf(plan, t.k) || pillarQtyOf(t.k) || Number(t.qty) || 0,
+    status: "pending",          /* pending · done · failed · missed */
+    score: null,
+    termId: (activeTermId() || ""),
+    ts: Date.now()
+  };
+}
+
+/* (٧٦٢) مبتدأُ ركنٍ غيرِ الحفظ والتثبيت حين لا نطاقَ له — من asgPillarOne بلا تغيير: الاتجاهُ والمقدار،
+   ثمّ ما بعد آخرِ ما سُمِّع، أو موضعُ الخطة إن نُقل بعده، أو المحفوظُ من فترةٍ سابقة أو مبتدأُ الركن */
+function asgPillarStart(rec, t, plan, st, studentId, dateISO) {
+  /* الاتجاهُ يُحسم قبل التقدّم لا بعده: كان يُسنَد في آخر السطور،
+     و stepFrom تقرؤه قبل إسناده فتمضي تصاعداً دائماً. */
+  rec.direction = t.k === "rev" ? revDirFor(plan, st) : planDirOf(plan, t.k);
+  /* (٧٤٧) ومقدارُ مراجعته ما في بطاقته — لطالب الخطة الافتراضية: بطاقتُه فوق الخطة */
+  if (t.k === "rev") rec.qty = revQtyFor(st, rec.qty);
+
+  /* المراجعة والتلاوة تبدآن من حيث انتهى آخرُ ما سُمّع من نوعها —
+     والفارقُ من نوعها كذلك، كما في الحفظ سواءً بسواء */
+  const lastOf = function (list) {
+    return (list || [])
+      /* كالحفظ: ما سُمِّع، أو مجدولٌ قبل هذا اليوم — «وكذلك المراجعة» */
+      .filter(a => a && String(a.kind || "").replace("_makeup", "") === t.k &&
+                   a.toS &&
+                   (a.status === "done" || String(a.date) < String(dateISO)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) ||
+                      (Number(b.ts) || 0) - (Number(a.ts) || 0))[0];
+  };
+  /* والمرتبتان كما في الحفظ: الفترةُ النشطة ثمّ واجباتُه كلُّها */
+  const last = lastOf(asgTermOf(studentId)) ||
+               (lastOf(asgOf(studentId)));
+
+  /* وموضعُ الخطة للمراجعة كالحفظ: الأحدثُ هو القول */
+  const _rPos = Number(plan.revPosTs) || 0;
+  const _rNew = (t.k === "rev" || t.k === "tilawah") && _rPos &&
+    Number(plan.revFromS) > 0 &&
+    _rPos > (last ? (Number(last.closedAt) || Number(last.ts) || 0) : 0);
+
+  if (_rNew) {
+    rec.fromS = Number(plan.revFromS);
+    rec.fromA = Math.max(1, Number(plan.revFromA) || 1);
+  } else if (last) {
+    const nx = stepFrom(last.toS, last.toA, rec.direction);
+    rec.fromS = nx.s; rec.fromA = nx.a;
+    /* (٧٤٣) آخرُ المصحف في اتجاه المراجعة لا بعدَه شيء (stepFrom يقف عنده): تعود إلى أوّل المحفوظ */
+    if (t.k === "rev" && Number(nx.s) === Number(last.toS) && Number(nx.a) === Number(last.toA)) rec._wrapHome = true;
+  } else {
+    /* أوّلُ واجبٍ من نوعه: سورةُ بداية ركنه هو. وكان يبدأ من
+       hifzFromS — بدايةِ الحفظ — فتُنسخ بدايةُ ركنٍ على ركن.
+       والآيةُ صفرٌ في التنازليّ: يترجمها fixBackwardStarts إلى
+       آخر آيةٍ في السورة. */
+    /* موضعٌ محمولٌ من فترةٍ سابقة أولى من بداية الركن: الطالبُ بلغه
+       فعلاً وإن طُويت واجباتُ فترته. */
+    const cp = (plan.carryPos || {})[t.k];
+    const ps = pillarStartOf(t.k);
+    /* سورةُ ابتداء المراجعة المختارة للطالب أوّلاً */
+    const rv = (t.k === "rev" || t.k === "tilawah") && plan.revFromS
+      ? { s: Number(plan.revFromS), a: Number(plan.revFromA) || 1 } : null;
+    if (cp && cp.s) { rec.fromS = cp.s; rec.fromA = cp.a || 1; }
+    else if (rv) { rec.fromS = rv.s; rec.fromA = rv.a; }
+    else if (ps) { rec.fromS = ps; rec.fromA = pillarStartAyahOf(t.k) || 1; }
+    else if (plan.hifzFromS) { rec.fromS = plan.hifzFromS; rec.fromA = plan.hifzFromA || 1; }
+  }
+  revClampStart(rec, plan);            /* لا تتجاوز المراجعةُ ما حُفظ */
+  delete rec._wrapHome;
 }
 
 /* =========================================================================
@@ -5151,15 +5088,7 @@ function rollForward(studentId, fromDate, toDate) {
      «لكي لا يتأثّر الطلاب ولا تُحسب عليهم متأخّرات تعويضية» */
   const stRec = (cur("students") || []).find(x => String(x.id) === String(studentId));
   if (stRec &&
-      isHoliday(stRec.circleId || "", fromDate)) {
-    (cur("assignments") || []).forEach(a => {
-      if (String(a.studentId) !== String(studentId)) return;
-      if (String(a.date) !== String(fromDate) || a.status !== "pending") return;
-      a.status = "excused"; a.settled = true; a.note = "إجازة اضطرارية للحلقة";
-      persistSet("assignments", a);
-    });
-    return 0;
-  }
+      isHoliday(stRec.circleId || "", fromDate)) return rollHolidayExcuse(studentId, fromDate);
 
   /* (E6 · Q3) من لم تُفتح شاشتُه يومَها لم تُحفظ واجباتُه، فكان لا يُعوَّض: تعويضُ الغائب يجري
      على الجميع — القاعدةُ المكتوبة. فإن لم يُحفظ لذلك اليوم شيءٌ ثُبّتت واجباتُه المولَّدة
@@ -5205,78 +5134,7 @@ function rollForward(studentId, fromDate, toDate) {
      القادمة» بلا أثر. يُنشأ له تعويضٌ بمقدار الفارق وحدَه، ويُسوَّى
      الأصلُ فلا يُحسب العجزُ مرّتين.
      ===================================================================== */
-  if (cfg.onPartial === "carry" && rules.partial !== false && !_noMk && _cm !== "none") {
-    (cur("assignments") || []).forEach(a => {
-      if (String(a.studentId) !== String(studentId)) return;
-      if (String(a.date) !== String(fromDate)) return;
-      const short = Number(a.shortQty) || 0;
-      if (short <= 0 || a.settled === true) return;
-
-      const cid = asgId(toDate, studentId, a.kind + "_makeup");
-      if (!(cur("assignments") || []).some(x => String(x.id) === String(cid))) {
-        const rec = Object.assign({}, a, {
-          id: cid, date: toDate, status: "pending", score: null,
-          qty: short, doneQty: 0, shortQty: 0,
-          /* جلساتُ الأصل لا تُنسخ: بنسخها يبدأ الفارقُ وقد سُمّع كلُّه
-             فلا يقبل جلسةً جديدة ويبدو مكتملاً وهو لم يُسمَّع. */
-          parts: [],
-          makeupOf: a.id, settled: false,
-          /* «شيل كلمة فارق»: الاسمُ يبقى اسمَ الركن بلا لاحقة. والتمييزُ
-             لم يَضِع — النوعُ hifz_makeup، و makeupOf يشير إلى أصله،
-             والملاحظةُ أدناه تقول «فارقُ <تاريخ الأصل>». */
-          kindName: String(a.kindName || "").replace(/\s*\(فارق\)\s*$/, ""),
-          note: "فارقُ " + a.date,
-          ts: Date.now()
-        });
-        if (!Array.isArray(DB.assignments)) DB.assignments = [];
-        DB.assignments.push(rec);
-        persistSet("assignments", rec);
-        carried++;
-
-        /* =================================================================
-           «عدم تكرار الآية: إذا كان من آية ١ لا تتكرّر ١ في الذي يبتدئ
-           من بعدها، واحسب حفظَ التعديلات التي يضعها المعلّم»
-           -----------------------------------------------------------------
-           الفارقُ كان يُنسخ من أصله بمداه كلِّه (Object.assign)، فيبتدئ من
-           حيث ابتدأ الأصلُ — فيُعيد الطالبُ ما سُمّعه بالأمس. ورآه صاحبُ
-           النظام «الأنفال ٧٥ ← الأنفال ٧٥».
-
-           فيُزاح مبتدؤه إلى ما بعد المسمَّع: يُحسب منتهى المقدار المسمَّع
-           من مبتدأ الأصل، ثمّ تُؤخذ الآيةُ التي بعده (stepFrom — تعبر
-           السورةَ ولا تقف عند حدّها)، ثمّ يُحسب منتهى الفارق من هناك
-           بمقداره هو.
-
-           والمبتدأُ المقروءُ هو ما في السجلّ الآن — أي تعديلُ المعلّم
-           المحفوظُ إن كان عدّله، لا موضعُ الخطة.
-
-           والحسبةُ وعدٌ (جدولُ المصحف)، والسجلُّ مكتوبٌ قبلها: فيُحدَّث
-           حين تصل. وإن تعذّرت بقي المدى كما كان — لا ينكسر الواجب.
-           ================================================================= */
-        (function (orig, mk, left) {
-          const recited = Math.max(0, (Number(orig.qty) || 0) - left);
-          if (!(recited > 0) || !(Number(orig.fromS) > 0)) return;
-          
-          rangeEnd(orig.fromS, orig.fromA, recited, orig.unit, orig.direction)
-            .then(function (e) {
-              if (!e || !(Number(e.surah) > 0)) return null;
-              const nx = stepFrom(e.surah, e.ayah, orig.direction);
-              if (!nx || !(Number(nx.s) > 0) || !(Number(nx.a) > 0)) return null;
-              mk.fromS = Number(nx.s); mk.fromA = Number(nx.a);
-              return rangeEnd(mk.fromS, mk.fromA, left, mk.unit, mk.direction);
-            })
-            .then(function (e2) {
-              if (e2 && Number(e2.surah) > 0) {
-                mk.toS = Number(e2.surah); mk.toA = Number(e2.ayah);
-              }
-              if (Number(mk.fromS) > 0) persistSet("assignments", mk);
-            })
-            .catch(function () {});
-        })(a, rec, short);
-      }
-      a.settled = true;
-      persistSet("assignments", a);
-    });
-  }
+  carried += rollCarryPartial(cfg, rules, _noMk, _cm, studentId, fromDate, toDate);
 
   /* من غادر بعد بلوغ الحدّ يُعفى ممّا لم يُسمَّع: حضر أكثر الحلقة ولم
      يتخلّف. ومن غادر قبله يُحتسب عليه — لا يُعفى من انصرف في أوّلها. */
@@ -5352,6 +5210,95 @@ function rollForward(studentId, fromDate, toDate) {
     }
   });
 
+  return carried;
+}
+
+/* جزءٌ من rollForward — مستخرَجٌ بلا تغيير (٧٦٢) */
+function rollHolidayExcuse(studentId, fromDate) {
+  (cur("assignments") || []).forEach(a => {
+    if (String(a.studentId) !== String(studentId)) return;
+    if (String(a.date) !== String(fromDate) || a.status !== "pending") return;
+    a.status = "excused"; a.settled = true; a.note = "إجازة اضطرارية للحلقة";
+    persistSet("assignments", a);
+  });
+  return 0;
+}
+
+/* (٧٦٢) التسميعُ الناقص: يُرحَّل الفارقُ إلى الغد تعويضاً بمقداره — من rollForward بلا تغيير، ويُرجع عددَ ما رُحّل */
+function rollCarryPartial(cfg, rules, _noMk, _cm, studentId, fromDate, toDate) {
+  let carried = 0;
+  if (cfg.onPartial === "carry" && rules.partial !== false && !_noMk && _cm !== "none") {
+    (cur("assignments") || []).forEach(a => {
+      if (String(a.studentId) !== String(studentId)) return;
+      if (String(a.date) !== String(fromDate)) return;
+      const short = Number(a.shortQty) || 0;
+      if (short <= 0 || a.settled === true) return;
+
+      const cid = asgId(toDate, studentId, a.kind + "_makeup");
+      if (!(cur("assignments") || []).some(x => String(x.id) === String(cid))) {
+        const rec = Object.assign({}, a, {
+          id: cid, date: toDate, status: "pending", score: null,
+          qty: short, doneQty: 0, shortQty: 0,
+          /* جلساتُ الأصل لا تُنسخ: بنسخها يبدأ الفارقُ وقد سُمّع كلُّه
+             فلا يقبل جلسةً جديدة ويبدو مكتملاً وهو لم يُسمَّع. */
+          parts: [],
+          makeupOf: a.id, settled: false,
+          /* «شيل كلمة فارق»: الاسمُ يبقى اسمَ الركن بلا لاحقة. والتمييزُ
+             لم يَضِع — النوعُ hifz_makeup، و makeupOf يشير إلى أصله،
+             والملاحظةُ أدناه تقول «فارقُ <تاريخ الأصل>». */
+          kindName: String(a.kindName || "").replace(/\s*\(فارق\)\s*$/, ""),
+          note: "فارقُ " + a.date,
+          ts: Date.now()
+        });
+        if (!Array.isArray(DB.assignments)) DB.assignments = [];
+        DB.assignments.push(rec);
+        persistSet("assignments", rec);
+        carried++;
+
+        /* =================================================================
+           «عدم تكرار الآية: إذا كان من آية ١ لا تتكرّر ١ في الذي يبتدئ
+           من بعدها، واحسب حفظَ التعديلات التي يضعها المعلّم»
+           -----------------------------------------------------------------
+           الفارقُ كان يُنسخ من أصله بمداه كلِّه (Object.assign)، فيبتدئ من
+           حيث ابتدأ الأصلُ — فيُعيد الطالبُ ما سُمّعه بالأمس. ورآه صاحبُ
+           النظام «الأنفال ٧٥ ← الأنفال ٧٥».
+
+           فيُزاح مبتدؤه إلى ما بعد المسمَّع: يُحسب منتهى المقدار المسمَّع
+           من مبتدأ الأصل، ثمّ تُؤخذ الآيةُ التي بعده (stepFrom — تعبر
+           السورةَ ولا تقف عند حدّها)، ثمّ يُحسب منتهى الفارق من هناك
+           بمقداره هو.
+
+           والمبتدأُ المقروءُ هو ما في السجلّ الآن — أي تعديلُ المعلّم
+           المحفوظُ إن كان عدّله، لا موضعُ الخطة.
+
+           والحسبةُ وعدٌ (جدولُ المصحف)، والسجلُّ مكتوبٌ قبلها: فيُحدَّث
+           حين تصل. وإن تعذّرت بقي المدى كما كان — لا ينكسر الواجب.
+           ================================================================= */
+        (function (orig, mk, left) {
+          const recited = Math.max(0, (Number(orig.qty) || 0) - left);
+          if (!(recited > 0) || !(Number(orig.fromS) > 0)) return;
+          
+          rangeEnd(orig.fromS, orig.fromA, recited, orig.unit, orig.direction)
+            .then(function (e) {
+              if (!e || !(Number(e.surah) > 0)) return null;
+              const nx = stepFrom(e.surah, e.ayah, orig.direction);
+              if (!nx || !(Number(nx.s) > 0) || !(Number(nx.a) > 0)) return null;
+              mk.fromS = Number(nx.s); mk.fromA = Number(nx.a);
+              return rangeEnd(mk.fromS, mk.fromA, left, mk.unit, mk.direction);
+            })
+            .then(function (e2) {
+              if (e2 && Number(e2.surah) > 0) {
+                mk.toS = Number(e2.surah); mk.toA = Number(e2.ayah);
+              }
+              if (Number(mk.fromS) > 0) persistSet("assignments", mk);
+            })
+            .catch(function () {});
+        })(a, rec, short);
+      }
+      a.settled = true;
+      persistSet("assignments", a);
+    });
+  }
   return carried;
 }
 
@@ -5642,8 +5589,7 @@ window.planFreezeDo = function (planId, on) {
 
   return Promise.resolve(persistSet("plans", p)).then(ok => {
     if (ok === false) {
-      Object.keys(p).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete p[k]; });
-      Object.assign(p, _snap);
+      recRestore(p, _snap);
       mount(); return false;
     }
     if (on) {
@@ -6000,8 +5946,7 @@ window.planPromoteDo = function (planId, levelId) {
   delete p.levelDoneCarry;         /* رصيدُ المستوى السابق لا يُورَّث */
   return Promise.resolve(persistSet("plans", p)).then(ok => {
     if (ok === false) {
-      Object.keys(p).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete p[k]; });
-      Object.assign(p, _snap);
+      recRestore(p, _snap);
       mount(); return false;
     }
 

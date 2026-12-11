@@ -5,11 +5,19 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+const MVS = { fromFac: "", fromCir: "", toFac: "", toCir: "", sel: {}, busy: false };
+
+const MVC = { fromFac: "", toFac: "", q: "", sel: {} };
+
+const URQ = { tab: "approve", status: "pending", size: 10, sel: {}, auto: false };
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    نقل الطلاب — من منشأة/حلقة إلى أخرى، مع سجل عمليات
    ========================================================================= */
-const MVS = { fromFac: "", fromCir: "", toFac: "", toCir: "", sel: {}, busy: false };
+/* MVS خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function mvsFacs() { return cur("complexes").concat(cur("mosques")); }
 function mvsCircles(facId) {
@@ -55,15 +63,20 @@ window.mvsToggleAll = function (btn) {
 };
 const mvsSel = () => Object.keys(MVS.sel);
 
-window.mvsBackup = function () {
-  const list = mvsStudents();
-  if (!list.length) { showToast("لا يوجد طلاب للتنزيل", "warn"); return; }
+/* (٧٦٢) نسخةُ أرصدة الطلاب قبل النقل (الاسم · الحلقة · النقاط · الرصيد) — كانت منسوخةً في mvsBackup و mvcBackup */
+function balancesCsv(list, name) {
   const head = ["الاسم", "الحلقة", "النقاط", "الرصيد"];
   const body = list.map(x => {
     const c = cur("circles").find(y => String(y.id) === String(x.circleId));
     return [x.name || "", c ? c.name : "", x.points == null ? 0 : x.points, x.balance == null ? 0 : x.balance];
   });
-  csvDownload([head].concat(body), "أرصدة-الطلاب-" + todayISO() + ".csv");
+  csvDownload([head].concat(body), name + "-" + todayISO() + ".csv");
+}
+
+window.mvsBackup = function () {
+  const list = mvsStudents();
+  if (!list.length) { showToast("لا يوجد طلاب للتنزيل", "warn"); return; }
+  balancesCsv(list, "أرصدة-الطلاب");
   showToast("نُزّلت نسخة من أرصدة الطلاب", "success");
 };
 
@@ -990,6 +1003,21 @@ function bplPickCount() {
   const n = BPL.pick ? Object.keys(BPL.pick).length : all;
   return toArabicDigits(n) + " / " + toArabicDigits(all);
 }
+/* (٧٦١) تُظهر قائمةً منسدلةً تحت زرّها وتغلقها بالنقر خارجها أو بالمفاتيح —
+   كانت منسوخةً في قائمة الطلاب وقائمة الأجزاء */
+function bddShow(pop, btn) {
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect();
+  const w = Math.max(r.width, 260);
+  pop.style.width = w + "px";
+  pop.style.top = (r.bottom + 6 + window.scrollY) + "px";
+  pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8) + window.scrollX) + "px";
+  setTimeout(() => {
+    document.addEventListener("mousedown", bddOutside, true);
+    document.addEventListener("keydown", bddKey, true);
+    const q = pop.querySelector(".bdd-search input"); if (q) q.focus();
+  }, 0);
+}
 window.bplPickOpen = function (btn) {
   const was = btn.classList.contains("open");
   bddClose();
@@ -1008,17 +1036,7 @@ window.bplPickOpen = function (btn) {
     <div class="bdd-list">${studs.map(st => `<label class="bdd-item bpl-pickit" data-t="${esc(st.name || "")}">
       <input type="checkbox" value="${esc(String(st.id))}" ${on(st.id) ? "checked" : ""} onchange="window.bplPickOne(this)">
       <span class="bdd-t">${esc(st.name || "—")}</span></label>`).join("")}</div>`;
-  document.body.appendChild(pop);
-  const r = btn.getBoundingClientRect();
-  const w = Math.max(r.width, 260);
-  pop.style.width = w + "px";
-  pop.style.top = (r.bottom + 6 + window.scrollY) + "px";
-  pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8) + window.scrollX) + "px";
-  setTimeout(() => {
-    document.addEventListener("mousedown", bddOutside, true);
-    document.addEventListener("keydown", bddKey, true);
-    const q = pop.querySelector(".bdd-search input"); if (q) q.focus();
-  }, 0);
+  bddShow(pop, btn);
 };
 function bplPickPaint() {
   const b = document.getElementById("bplPickBtn");
@@ -1515,17 +1533,7 @@ window.jzmPickOpen = function (btn, kind) {
     <div class="bdd-list">${items.map(it => `<label class="bdd-item bpl-pickit" data-t="${esc(it.t)}">
       <input type="checkbox" value="${esc(it.v)}" ${on(it.v) ? "checked" : ""} onchange="window.jzmPickOne(this,'${kind}')">
       <span class="bdd-t">${esc(it.t)}</span>${it.n != null ? `<span class="bdd-n">${toArabicDigits(it.n)}</span>` : ""}</label>`).join("")}</div>`;
-  document.body.appendChild(pop);
-  const r = btn.getBoundingClientRect();
-  const w = Math.max(r.width, 260);
-  pop.style.width = w + "px";
-  pop.style.top = (r.bottom + 6 + window.scrollY) + "px";
-  pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8) + window.scrollX) + "px";
-  setTimeout(() => {
-    document.addEventListener("mousedown", bddOutside, true);
-    document.addEventListener("keydown", bddKey, true);
-    const q = pop.querySelector(".bdd-search input"); if (q) q.focus();
-  }, 0);
+  bddShow(pop, btn);
 };
 function jzmPickPaint() {
   Object.keys(JZM_BTNS).forEach(k => {
@@ -1725,7 +1733,7 @@ function lvmLevels() {
     pn(a.programId).localeCompare(pn(b.programId), "ar") ||
     (Number(a.order) || 0) - (Number(b.order) || 0));
 }
-/* الطلابُ المرتبطون: بالاسم داخل البرنامج (lvxStudents) أو بمعرّف المستوى */
+/* الطلابُ المرتبطون: بالاسم داخل البرنامج أو بمعرّف المستوى */
 function lvmLinked(l) {
   const s = new Set();
   (cur("plans") || []).forEach(p => {
@@ -2007,7 +2015,7 @@ function adminMoveStudents() {
 /* =========================================================================
    نقل الحلقات — تنقل الحلقة بكامل طلابها إلى منشأة أخرى
    ========================================================================= */
-const MVC = { fromFac: "", toFac: "", q: "", sel: {} };
+/* MVC خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function mvcCircles() {
   if (!MVC.fromFac) return [];
@@ -2042,12 +2050,7 @@ window.mvcBackup = function () {
   const cids = mvcSel();
   const list = cids.length ? mvcStudentsOf(cids) : mvcStudentsOf(mvcCircles().map(c => String(c.id)));
   if (!list.length) { showToast("لا يوجد طلاب في الحلقات المحددة", "warn"); return; }
-  const head = ["الاسم", "الحلقة", "النقاط", "الرصيد"];
-  const body = list.map(x => {
-    const c = cur("circles").find(y => String(y.id) === String(x.circleId));
-    return [x.name || "", c ? c.name : "", x.points == null ? 0 : x.points, x.balance == null ? 0 : x.balance];
-  });
-  csvDownload([head].concat(body), "أرصدة-حلقات-" + todayISO() + ".csv");
+  balancesCsv(list, "أرصدة-حلقات");
   showToast("نُزّلت نسخة من الأرصدة", "success");
 };
 
@@ -2188,7 +2191,7 @@ function adminMoveCircles() {
 /* =========================================================================
    طلبات إضافة مستخدم
    ========================================================================= */
-const URQ = { tab: "approve", status: "pending", size: 10, sel: {}, auto: false };
+/* URQ خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const URQ_TABS   = [{ k: "mine", h: "طلباتي" }, { k: "approve", h: "الموافقات على طلب الإضافة" }];
 const URQ_STATUS = [
@@ -2849,3 +2852,39 @@ function adminUserRequests() {
       </tbody></table></div></div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    BLK,
+    BDD_CHEV,
+    PLAN_QTY_TYPE,
+    PLAN_QTY,
+    qtyIsNum,
+    qtyListFor,
+    QTY_NUM_LABEL,
+    qtyNumLabel,
+    PLAN_DIR,
+    dirLabel,
+    planDirHint,
+    PLAN_DIR_REV,
+    spDirKey,
+    spDirText,
+    BPL,
+    spTilToggle,
+    bplOf,
+    bplRevDirShown,
+    adminBulkPlans,
+    adminBulkMove,
+    adminBulkLevels,
+    adminBulkMoveLevel,
+    jzmName,
+    jzmJuzAt,
+    LVM,
+    adminMoveStudents,
+    adminMoveCircles,
+    urqDate,
+    selfSignupRequests,
+    urqApplyFacility,
+    adminUserRequests
+  });
+})();

@@ -5,12 +5,22 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+const DTY = { unit: "" };
+
+const DRP = { tab: "fac", unit: "", range: "day" };
+
+const SRP = { unit: "", q: "" };
+
+const ORP = { unit: "", staff: "" };
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    إدارة الدوام — لوحة التحكم
    كل أيقونة زر فعلي يفتح قائمة الموظفين ضمن حالتها.
    ========================================================================= */
-const DTY = { unit: "" };
+/* DTY خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const DTY_STATES = [
   { k: "full",    h: "حضور مكتمل",     bg: "#e7fbfc", c: "#1a999d" },
@@ -193,15 +203,7 @@ const DCFG_DEF = { geoOn: false, lat: "", lng: "", radius: 100,
 const DCFG_MODES = [["perLate", "عن كلّ مرّة تأخير"], ["perMin", "عن كلّ دقيقة تأخير بعد السماح"]];
 
 function dcfgOf(m) { return Object.assign({}, DCFG_DEF, (m && m.dutyCfg) || {}); }
-function dcfgMosques() { return (cur("mosques") || []).filter(m => m && m.status !== "متوقف"); }
-function dcfgMosqueId() {
-  const ms = dcfgMosques();
-  const pick = String(STATE.dcfgMosque || "");
-  if (pick && ms.some(m => String(m.id) === pick)) return pick;
-  const own = String(meUser().mosqueId || "");
-  if (own && ms.some(m => String(m.id) === own)) return own;
-  return ms[0] ? String(ms[0].id) : "";
-}
+function dcfgMosqueId() { return mosqueIdPicked(STATE.dcfgMosque); }
 function dcfgTeachers(mqId) {
   return (cur("teachers") || []).filter(t => t && t.active !== false && t.status !== "متوقف" &&
     !(isStaffManager(t)) &&
@@ -229,7 +231,7 @@ function dcfgPendingBio(t) {
 }
 
 function adminDutySettings() {
-  const ms = dcfgMosques();
+  const ms = mosquesActive();
   const mqId = dcfgMosqueId();
   const m = ms.find(x => String(x.id) === mqId);
   if (!m) return `<div class="page">${pageHead("إعدادات الدوام", "", backArrow())}
@@ -338,7 +340,7 @@ window.dcfgHere = function () {
 };
 
 window.dcfgSave = function () {
-  const m = dcfgMosques().find(x => String(x.id) === dcfgMosqueId());
+  const m = mosquesActive().find(x => String(x.id) === dcfgMosqueId());
   if (!m) return;
   const g = id => (document.getElementById(id) || {}).value;
   const on = id => !!(document.getElementById(id) || {}).checked;
@@ -533,7 +535,7 @@ function dcfgCheck(circle) {
 /* =========================================================================
    تقرير الدوام — حضور الموظفين لكل منشأة عبر الأيام
    ========================================================================= */
-const DRP = { tab: "fac", unit: "", range: "day" };
+/* DRP خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const DRP_LEGEND = [
   { k: "geo",    h: "الموقع الجغرافي", c: "#178d91" },
@@ -590,7 +592,7 @@ function adminDutyReport() {
   const fac = facs.find(f => String(f.id) === String(DRP.unit)) || facs[0];
   const CH  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const BLD = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 21h17M5 21V5.6A1.6 1.6 0 016.6 4h5.8A1.6 1.6 0 0114 5.6V21M14 10.4h3.4A1.6 1.6 0 0119 12v9M7.6 7.6h3.8M7.6 11h3.8M7.6 14.4h3.8"/></svg>';
-  const PDFI= '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/><path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/><rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/><text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg>';
+  const PDFI = PDF_ICON_24;
 
   const today = new Date();
   const pill = (k, h) => `<button class="rep-pill${DRP.range === k ? " on" : ""}" onclick="window.drpRange('${k}')"><span>${esc(h)}</span>${DRP.range === k ? CH : ""}</button>`;
@@ -659,7 +661,7 @@ function adminDutyReport() {
 /* =========================================================================
    تقرير الموظفين
    ========================================================================= */
-const SRP = { unit: "", q: "" };
+/* SRP خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const SRP_COLS = [
   { k: "name",     h: "الاسم" },
@@ -709,7 +711,7 @@ function adminStaffReport() {
   const all = srpStaff(), rows = srpRows();
   const CH  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const SR  = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>';
-  const PDFI= '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/><path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/><rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/><text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg>';
+  const PDFI = PDF_ICON_24;
 
   /* توزيع الموظفين حسب المسمى الوظيفي */
   const byTitle = statGroup(all, x => x.title, "معلم");
@@ -766,7 +768,7 @@ function adminStaffReport() {
 /* =========================================================================
    تقرير الموظف — بطاقة موظف واحد وتفصيل دوامه
    ========================================================================= */
-const ORP = { unit: "", staff: "" };
+/* ORP خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const ORP_FIXED = [
   { k: "wait",    h: "قيد الانتظار",     bg: "#fbdcc8", c: "#d97706", i: "userCheck" },
@@ -938,7 +940,7 @@ function adminStaffOne() {
   const CH  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const AV  = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M4.6 20c.6-3.8 3.7-6 7.4-6s6.8 2.2 7.4 6"/></svg>';
   const SLD = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
-  const PDFI= '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/><path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/><rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/><text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg>';
+  const PDFI = PDF_ICON_24;
 
   const flexBlock = (title, kind) => `
     <div class="card orp-sec">
@@ -1006,3 +1008,14 @@ function adminStaffOne() {
     </div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    adminDutyHome,
+    adminDutySettings,
+    dcfgCheck,
+    adminDutyReport,
+    adminStaffReport,
+    adminStaffOne
+  });
+})();

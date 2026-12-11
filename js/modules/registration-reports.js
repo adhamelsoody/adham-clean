@@ -5,6 +5,14 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+let REG_X = { rows: [], file: "", enroll: "", pkind: "", prog: "", level: "" };
+
+const SC = { blue:"#498f92", indigo:"#5bc4c8", teal:"#17b3b8", cyan:"#20dae1",
+             green:"#129196", orange:"#f2733f", purple:"#41c7cb", violet:"#3fc0c4",
+             gold:"#e8a317", pink:"#ee5f9a", dark:"#366567", gray:"#7f9495", red:"#e04b4b" };
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    القبولُ والتسجيل عند مدير المسجد — ثلاثةُ أبواب
@@ -51,21 +59,13 @@ function regLevelOpts(kind, pid, sel) {
     l.map(x => `<option value="${esc(String(x.id))}" ${String(sel || "") === String(x.id) ? "selected" : ""}>${esc(x.name || "—")}</option>`).join("");
 }
 
-function regMosques() { return (cur("mosques") || []).filter(m => m && m.status !== "متوقف"); }
-function regMosqueId() {
-  const ms = regMosques();
-  const pick = String(STATE.regMosque || "");
-  if (pick && ms.some(m => String(m.id) === pick)) return pick;
-  const own = String(meUser().mosqueId || "");
-  if (own && ms.some(m => String(m.id) === own)) return own;
-  return ms[0] ? String(ms[0].id) : "";
-}
+function regMosqueId() { return mosqueIdPicked(STATE.regMosque); }
 function regCircles(mqId) {
   return (cur("circles") || []).filter(c => c && c.status !== "متوقف" &&
     (!mqId || String(c.mosqueId || "") === String(mqId)));
 }
 function regMosqueBar(onchange) {
-  const ms = regMosques();
+  const ms = mosquesActive();
   if (ms.length < 2) return "";
   const cur0 = regMosqueId();
   return `<div class="reg-mq"><label>المسجد</label>
@@ -239,7 +239,7 @@ function regRowError(r, mqId, seenIds) {
 
 /* سجلُّ الطالب — حقولُ save-student نفسُها */
 function regStudentRec(r, mqId, n) {
-  const m = regMosques().find(x => String(x.id) === String(mqId)) || {};
+  const m = mosquesActive().find(x => String(x.id) === String(mqId)) || {};
   const c = regCircleOf(r.circle, mqId);
   const prog = (programsForPick())[0] || (DB.programs || [])[0] || {};
   /* التنسيبُ المختار في التسجيل المتعدد (regPlacement) يعلو هذا الافتراض */
@@ -477,7 +477,7 @@ window.regMultiSave = function () {
 /* ---------- ٢) تسجيل الطلاب من ملف اكسل ----------
    يُقرأ ملفُّ xlsx في المتصفّح بلا مكتبة: هو أرشيفُ zip فيه XML، يُفكّ
    بـ DecompressionStream ويُحلَّل بـ DOMParser. ويُقبل CSV كذلك. */
-let REG_X = { rows: [], file: "", enroll: "", pkind: "", prog: "", level: "" };
+/* REG_X خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 /* «في الإكسل إذا نقرتُ تنسيب لخطة يظهر لي الخطط أختار منها»: تنسيبٌ واحدٌ
    لكلّ صفٍّ منسوبٍ لخطة — برنامجٌ ومستواه أو خطةٌ افتراضية — بالقوائم نفسها
@@ -798,7 +798,7 @@ function adminRegLinks() {
   if (REGL.open) return reglPage();
   /* «إضافة رابط جديد» / تعديلُه */
   if (RLB.cfg) return rlbPage();
-  const ms = regMosques();
+  const ms = mosquesActive();
   const card = m => {
     const id = String(m.id);
     const row = (role, title, sub) => {
@@ -1715,9 +1715,7 @@ function wireMapHover() {
 }
 
 /* ---- مساعدات العرض ---- */
-const SC = { blue:"#498f92", indigo:"#5bc4c8", teal:"#17b3b8", cyan:"#20dae1",
-             green:"#129196", orange:"#f2733f", purple:"#41c7cb", violet:"#3fc0c4",
-             gold:"#e8a317", pink:"#ee5f9a", dark:"#366567", gray:"#7f9495", red:"#e04b4b" };
+/* SC خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 /* بطاقة إحصائية: أيقونة وتسمية ملوّنة يميناً، الرقم يساراً */
 function sCard(label, val, colour, icon, wide) {
@@ -1829,16 +1827,7 @@ function statBody(k) {
           sCard("الأيام الفعلية", days, SC.purple, "calendar")
         ], 2)}</div></div>`;
 
-    case "cirAchieve": return ci.map(c => {
-        const ss = st.filter(x => String(x.circleId) === String(c.id));
-        const ps = pl.filter(y => ss.some(z => String(z.id) === String(y.studentId)));
-        return sGroupRow(c.name || "—", [
-          sCard("الطلاب", ss.length, SC.blue, "users"),
-          sCard("أوجه الحفظ", sum(ps.map(y => Object.assign({}, y, planTally(y))), y => y.hifzDone), SC.blue, "book"),
-          /* (C2) المراجعةُ من الواجبات كالحفظ — كانت تُقرأ من حقلٍ مخزَّن لا يكتبه شيء */
-          sCard("أوجه المراجعة", sum(ps.map(tally), y => y.revDone), SC.blue, "book"),
-          sCard("الأيام الفعلية", days, SC.blue, "calendar")]);
-      }).join("");
+    case "cirAchieve": return statCirAchieve(ci, st, pl, sum, tally, days);
 
     case "cirStudents": return sBarsH(ci.map(c =>
         [c.name || "—", st.filter(x => String(x.circleId) === String(c.id)).length]), "#129196");
@@ -1846,16 +1835,7 @@ function statBody(k) {
     case "cirAttend": return sBarsH(ci.map(c =>
         [c.name || "—", att.filter(a => String(a.circleId) === String(c.id) && a.status === "حاضر").length]), "#17b3b8");
 
-    case "cirPlan": return ci.map(c => {
-        const ss = st.filter(x => String(x.circleId) === String(c.id));
-        const ps = pl.filter(y => ss.some(z => String(z.id) === String(y.studentId)));
-        return sGroupRow(c.name || "—", [
-          /* (C1 · Q8) كالمؤشر العامّ: متوسّطُ planPctOf، والمراجعةُ والتثبيتُ من الواجبات */
-          sCard("مؤشر الإنجاز", ppOf(ps) + " %", SC.green, "graph"),
-          sCard("أوجه الحفظ", sum(ps.map(y => Object.assign({}, y, planTally(y))), y => y.hifzDone), SC.orange, "book"),
-          sCard("أوجه المراجعة", sum(ps.map(tally), y => y.revDone), SC.blue, "book"),
-          sCard("أوجه التثبيت", sum(ps.map(tally), y => y.fixDone), SC.gray, "target")]);
-      }).join("");
+    case "cirPlan": return statCirPlan(ci, st, pl, ppOf, sum, tally);
 
     case "facGeneral":
       return `<div class="s-split">
@@ -1885,15 +1865,7 @@ function statBody(k) {
     case "facAttend": return sBarsH(SCOPE.map(x => [x.f.name || "—",
         att.filter(a => x.ids.indexOf(String(a.circleId)) > -1 && a.status === "حاضر").length]), "#17b3b8");
 
-    case "facPlan": return SCOPE.map(x => {
-        const ps = pl.filter(p2 => x.students.some(y => String(y.id) === String(p2.studentId)));
-        return sGroupRow(x.f.name || "—", [
-          /* (C1 · Q8) كالمؤشر العامّ: متوسّطُ planPctOf، والمراجعةُ والتثبيتُ من الواجبات */
-          sCard("مؤشر الإنجاز", ppOf(ps) + " %", SC.green, "graph"),
-          sCard("أوجه الحفظ", sum(ps.map(y => Object.assign({}, y, planTally(y))), y => y.hifzDone), SC.orange, "book"),
-          sCard("أوجه المراجعة", sum(ps.map(tally), y => y.revDone), SC.blue, "book"),
-          sCard("أوجه التثبيت", sum(ps.map(tally), y => y.fixDone), SC.gray, "target")]);
-      }).join("");
+    case "facPlan": return statFacPlan(SCOPE, pl, ppOf, sum, tally);
 
     case "general":
       return `<div class="s-split">
@@ -1908,29 +1880,10 @@ function statBody(k) {
           sCard("عدد المنشآت", facs.length, SC.teal, "building")
         ], 2)}</div></div>`;
 
-    case "enrolled": {
-      const nw = st.filter(x => x.joined && String(x.joined).slice(0, 7) === new Date().toISOString().slice(0, 7)).length;
-      return sCard("الطلاب المسجلين حالياً", st.length, SC.green, "users", true) +
-        `<div class="s-sub">الطلاب المسجلين جدد (${nw})</div>` +
-        sGrid([ sCard("مواطن", st.filter(x => !x.nationality || x.nationality.indexOf("السعود") > -1).length, SC.indigo, "shield"),
-                sCard("مقيم", st.filter(x => x.nationality && x.nationality.indexOf("السعود") === -1).length, SC.indigo, "list") ], 2);
-    }
+    case "enrolled": return statEnrolled(st);
 
     case "facAchieve":
-      return `<div class="s-fac-title">إنجازات المنشـآت | ${facs.length} |</div>` +
-        facs.map(f => {
-          const cs = ci.filter(c => String(c.mosqueId) === String(f.id) || String(c.complexId) === String(f.id));
-          const ids = cs.map(c => String(c.id));
-          const ss = st.filter(x => ids.indexOf(String(x.circleId)) > -1);
-          const ps = pl.filter(x => ss.some(y => String(y.id) === String(x.studentId)));
-          return sGroupRow(f.name || "—", [
-            sCard("الطلاب", ss.length, SC.blue, "users"),
-            sCard("الحلقات", cs.length, SC.blue, "grid"),
-            sCard("أوجه الحفظ", sum(ps, x => x.hifzDone), SC.blue, "book"),
-            sCard("أوجه المراجعة", sum(ps, x => x.revDone), SC.blue, "book"),
-            sCard("الأيام الفعلية", days, SC.blue, "calendar")
-          ]);
-        }).join("");
+      return statFacAchieve(facs, ci, st, pl, sum, days);
 
     case "attendance": return sGrid([
       sCard("عدد الحضور", cnt("حاضر"), SC.green, "checkCircle"),
@@ -1940,165 +1893,29 @@ function statBody(k) {
 
     /* المواصفات: «الطلاب الأكثر غياباً أو تعثراً في الحفظ» — من الفترة
        المعروضة (cur يفرز الحضور بها)، وفي نطاق المستخدم. */
-    case "risk": {
-      const nm = sid => (st.find(x => String(x.id) === String(sid)) || {});
-      const absBy = {};
-      att.forEach(a => {
-        if (!a || a.staffId || a.status !== "غائب") return;
-        const k2 = String(a.studentId);
-        absBy[k2] = absBy[k2] || { n: 0, noEx: 0, last: "" };
-        absBy[k2].n++;
-        if (!a.reason && !a.excuse) absBy[k2].noEx++;
-        if (String(a.date) > absBy[k2].last) absBy[k2].last = String(a.date);
-      });
-      const topAbs = Object.keys(absBy).filter(k2 => nm(k2).id)
-        .sort((x, y) => absBy[y].n - absBy[x].n).slice(0, 10);
-      const tId = activeTermId();
-      const asgs = (cur("assignments") || []).filter(a => !tId || !a.termId || String(a.termId) === tId);
-      const weak = {};
-      asgs.forEach(a => {
-        const bad = a.status === "failed" || (a.status === "missed" && !a.settled) || Number(a.shortQty) > 0;
-        if (!bad) return;
-        const k2 = String(a.studentId);
-        weak[k2] = (weak[k2] || 0) + 1;
-      });
-      const topWeak = Object.keys(weak).filter(k2 => nm(k2).id)
-        .sort((x, y) => weak[y] - weak[x]).slice(0, 10);
-      const tbl = (head, rows) => rows.length
-        ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable"><thead><tr>${head}</tr></thead>
-            <tbody>${rows.join("")}</tbody></table></div></div>`
-        : `<div class="muted" style="padding:14px;text-align:center">لا بيانات في هذه الفترة.</div>`;
-      return `<div class="s-sub">الأكثر غياباً</div>` +
-        tbl("<th>#</th><th>الطالب</th><th>الحلقة</th><th>أيام الغياب</th><th>بلا عذر</th><th>آخر غياب</th>",
-          topAbs.map((k2, i) => `<tr><td class="pt-num">${toArabicDigits(i + 1)}</td>
-            <td><strong>${esc(nm(k2).name || "—")}</strong></td><td class="muted">${esc(nm(k2).circle || "—")}</td>
-            <td class="pt-num pay-bad">${toArabicDigits(absBy[k2].n)}</td><td class="pt-num">${toArabicDigits(absBy[k2].noEx)}</td>
-            <td class="pt-num" dir="ltr">${esc(absBy[k2].last)}</td></tr>`)) +
-        `<div class="s-sub" style="margin-top:14px">الأكثر تعثراً في الحفظ</div>` +
-        tbl("<th>#</th><th>الطالب</th><th>الحلقة</th><th>واجبات راسبة أو فائتة أو ناقصة</th>",
-          topWeak.map((k2, i) => `<tr><td class="pt-num">${toArabicDigits(i + 1)}</td>
-            <td><strong>${esc(nm(k2).name || "—")}</strong></td><td class="muted">${esc(nm(k2).circle || "—")}</td>
-            <td class="pt-num pay-bad">${toArabicDigits(weak[k2])}</td></tr>`));
-    }
+    case "risk": return statRisk(att, st);
 
-    case "exams": return sGrid([
-      sCard("عدد الاختبارات", 0, SC.dark, "list"),
-      sCard("طلاب لديهم اختبارات", 0, SC.green, "users"),
-      sCard("حلقات لديها اختبارات", 0, SC.dark, "grid"),
-      sCard("منشآت لديها اختبارات", 0, SC.dark, "building"),
-      sCard("معلمين لدى طلابهم اختبارات", 0, SC.indigo, "teacher"),
-      sCard("إجمالي الأجزاء", 0, SC.orange, "book"),
-      sCard("نسبة النجاح", "0 %", SC.dark, "check"),
-      sCard("متوسط الدرجات", "0 %", SC.violet, "graph")], 3);
+    case "exams": return statExams();
 
-    case "points": return sGrid([
-      sCard("إجمالي النقاط", 0, SC.gold, "star"),
-      sCard("طلاب لديهم نقاط", 0, SC.purple, "users"),
-      sCard("حلقات لدى طلابها نقاط", 0, SC.dark, "grid"),
-      sCard("منشآت لدى طلابها نقاط", 0, SC.green, "building")], 3);
+    case "points": return statPoints();
 
-    case "store": return sGrid([
-      sCard("إجمالي الجوائز المستبدلة", 0, SC.dark, "gift"),
-      sCard("إجمالي النقاط المستبدلة", 0, SC.dark, "refresh"),
-      sCard("طلاب استبدلوا من المتجر", 0, SC.purple, "users"),
-      sCard("حلقات استبدلت", 0, SC.dark, "grid"),
-      sCard("منشآت استبدلت", 0, SC.green, "building")], 3);
+    case "store": return statStore();
 
-    case "byNat": {
-      const g = statGroup(st, x => x.nationality, "المملكة العربية السعودية");
-      const byIso = {};
-      g.forEach(([n, v]) => { const iso = NAT_ISO[String(n).trim()]; if (iso) byIso[iso] = (byIso[iso] || 0) + v; });
-      setTimeout(() => window.loadWorldMap(byIso), 0);
-      return natMap(g, st.length) +
-        `<div class="s-nat-count">عدد الجنسيات : <b>${g.length} جنسية</b></div>
-        <div class="s-nat">${g.map(([n, v]) => `<div class="s-nat-item">
-          <div class="s-nat-name">${natFlag(n)}<span>${esc(n)}</span></div>
-          <div class="s-nat-v"><b>${v} طالب</b> | ${st.length ? (v * 100 / st.length).toFixed(1) : "0.0"} %</div>
-        </div>`).join("")}</div>`;
-    }
+    case "byNat": return statByNat(st);
 
-    case "byProgram": {
-      const g = statGroup(st, x => { const p2 = pl.find(y => String(y.studentId) === String(x.id));
-        const q = p2 && pr.find(z => String(z.id) === String(p2.programId)); return q ? q.name : null; }, "بدون برنامج");
-      const cols = [SC.green, "#9eb6b6", "#a3195b", SC.orange, SC.indigo];
-      return sDonut(g.map(([l, v], i) => ({ l, v, c: cols[i % cols.length] })), st.length);
-    }
+    case "byProgram": return statByProgram(st, pl, pr);
 
-    case "byAge": {
-      const bands = ["0-5","6-9","10-12","13-15","16-18","19-23","24-30","31-50","51 فأكثر"];
-      const m = {}; bands.forEach(b => m[b] = 0);
-      st.forEach(x => { if (!x.birth) return;
-        const a = Math.floor((Date.now() - new Date(x.birth).getTime()) / 31557600000);
-        const b = a <= 5 ? "0-5" : a <= 9 ? "6-9" : a <= 12 ? "10-12" : a <= 15 ? "13-15" :
-                  a <= 18 ? "16-18" : a <= 23 ? "19-23" : a <= 30 ? "24-30" : a <= 50 ? "31-50" : "51 فأكثر";
-        m[b]++; });
-      return sBarChart(bands.slice().reverse().map(b => [b, m[b]]), "#38a1a5");
-    }
+    case "byAge": return statByAge(st);
 
-    case "faces": {
-      const parts = [{ l: "الحفظ", v: hifzD, c: SC.violet }, { l: "المراجعة", v: revD, c: SC.orange }, { l: "التثبيت", v: fixD, c: SC.gray }];
-      return `<div class="s-faces"><div class="s-faces-sum"><span>المجموع</span><strong>${hifzD + revD + fixD}</strong></div>
-        <div class="s-faces-key">${parts.map(p2 => `<div><span><i style="background:${p2.c}"></i>${p2.l} : <b>${p2.v}</b></span>
-          <small>الاجزاء : ${Math.floor(p2.v / 20)}</small></div>`).join("")}</div></div>`;
-    }
+    case "faces": return statFaces(hifzD, revD, fixD);
 
-    case "byTime": {
-      const g = statGroup(ci, x => x.time, "غير محدد");
-      return g.map(([t]) => {
-        const cs = ci.filter(c => (c.time || "غير محدد") === t);
-        const ids = cs.map(c => String(c.id));
-        return sGroupRow(t, [
-          sCard("طالب", st.filter(x => ids.indexOf(String(x.circleId)) > -1).length, SC.teal, "users"),
-          sCard("حلقات", cs.length, SC.teal, "grid")]);
-      }).join("");
-    }
+    case "byTime": return statByTime(ci, st);
 
-    case "byCircle": {
-      const g = statGroup(ci, x => x.type, "حلقة تحفيظ");
-      const cols = [SC.green, SC.indigo, SC.orange, SC.purple];
-      return sDonut(g.map(([l, v], i) => {
-        const ids = ci.filter(c => (c.type || "حلقة تحفيظ") === l).map(c => String(c.id));
-        return { l, v: st.filter(x => ids.indexOf(String(x.circleId)) > -1).length, c: cols[i % cols.length] };
-      }), st.length);
-    }
+    case "byCircle": return statByCircle(ci, st);
 
-    case "byGender": {
-      const m = st.filter(x => (x.gender || "ذكر") === "ذكر").length, f = st.length - m;
-      return sDonut([{ l: "ذكر", v: m, c: SC.cyan }, { l: "أنثى", v: f, c: SC.pink }], st.length) +
-        `<div class="s-gender">
-          <span style="color:${SC.cyan}"><b>${m}</b> ذكر | ${st.length ? Math.round(m * 100 / st.length) : 0} %</span>
-          <span style="color:${SC.pink}"><b>${f}</b> أنثى | ${st.length ? Math.round(f * 100 / st.length) : 0} %</span>
-        </div>`;
-    }
+    case "byGender": return statByGender(st);
 
-    case "byFacType": case "byFacCat": {
-      const key = k === "byFacType" ? "type" : "category";
-      /* كان الاحتياطيّ واحداً على جنبَي الشرط:
-           k === "byFacType" ? "مدرسه قرأنية" : "مدرسه قرأنية"
-         فالمنشآت التي بلا نوع ولا تصنيف تقع على الاسم نفسه، ويظهر
-         القسمان مجموعةً واحدة متطابقة تبدو تكراراً. */
-      const fb = k === "byFacType" ? "غير محدد النوع" : "غير محدد التصنيف";
-      const g = statGroup(facs, x => x[key], fb);
-
-      /* تجميعٌ بحقل لم يُملأ في أي منشأة لا يقول شيئاً: مجموعة واحدة
-         اسمها «غير محدد» تكرّر أرقام القسم السابق. يُشرح بدل أن يُعرض. */
-      const filled = facs.filter(x => String(x[key] || "").trim()).length;
-      if (!filled) {
-        return `<div class="s-hint">لم يُحدَّد ${key === "type" ? "نوع" : "تصنيف"} 
-          لأي منشأة، فلا تجميع يُعرض. حدّده من بيانات المنشأة ليظهر هذا القسم.</div>`;
-      }
-
-      return g.map(([n]) => {
-        const fs = facs.filter(x => (x[key] || fb) === n);
-        const ids = fs.map(x => String(x.id));
-        const cs = ci.filter(c => ids.indexOf(String(c.mosqueId)) > -1 || ids.indexOf(String(c.complexId)) > -1);
-        const cids = cs.map(c => String(c.id));
-        return sGroupRow(n, [
-          sCard("منشاة", fs.length, SC.blue, "building"),
-          sCard("حلقة", cs.length, SC.blue, "grid"),
-          sCard("طالب", st.filter(x => cids.indexOf(String(x.circleId)) > -1).length, SC.blue, "users")]);
-      }).join("");
-    }
+    case "byFacType": case "byFacCat": return statByFac(k, facs, ci, st);
 
     case "dayRev":     return sDailyBlock("أوجه المراجعة", revD, days, 0);
     case "dayHifz":    return sDailyBlock("أوجه الحفظ", hifzD, days, 0);
@@ -2109,6 +1926,252 @@ function statBody(k) {
 
   }
   return "";
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statPoints() {
+  return sGrid([
+  sCard("إجمالي النقاط", 0, SC.gold, "star"),
+  sCard("طلاب لديهم نقاط", 0, SC.purple, "users"),
+  sCard("حلقات لدى طلابها نقاط", 0, SC.dark, "grid"),
+  sCard("منشآت لدى طلابها نقاط", 0, SC.green, "building")], 3);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statStore() {
+  return sGrid([
+  sCard("إجمالي الجوائز المستبدلة", 0, SC.dark, "gift"),
+  sCard("إجمالي النقاط المستبدلة", 0, SC.dark, "refresh"),
+  sCard("طلاب استبدلوا من المتجر", 0, SC.purple, "users"),
+  sCard("حلقات استبدلت", 0, SC.dark, "grid"),
+  sCard("منشآت استبدلت", 0, SC.green, "building")], 3);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statExams() {
+  return sGrid([
+  sCard("عدد الاختبارات", 0, SC.dark, "list"),
+  sCard("طلاب لديهم اختبارات", 0, SC.green, "users"),
+  sCard("حلقات لديها اختبارات", 0, SC.dark, "grid"),
+  sCard("منشآت لديها اختبارات", 0, SC.dark, "building"),
+  sCard("معلمين لدى طلابهم اختبارات", 0, SC.indigo, "teacher"),
+  sCard("إجمالي الأجزاء", 0, SC.orange, "book"),
+  sCard("نسبة النجاح", "0 %", SC.dark, "check"),
+  sCard("متوسط الدرجات", "0 %", SC.violet, "graph")], 3);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statEnrolled(st) {
+  const nw = st.filter(x => x.joined && String(x.joined).slice(0, 7) === new Date().toISOString().slice(0, 7)).length;
+  return sCard("الطلاب المسجلين حالياً", st.length, SC.green, "users", true) +
+    `<div class="s-sub">الطلاب المسجلين جدد (${nw})</div>` +
+    sGrid([ sCard("مواطن", st.filter(x => !x.nationality || x.nationality.indexOf("السعود") > -1).length, SC.indigo, "shield"),
+            sCard("مقيم", st.filter(x => x.nationality && x.nationality.indexOf("السعود") === -1).length, SC.indigo, "list") ], 2);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statFacPlan(SCOPE, pl, ppOf, sum, tally) {
+  return SCOPE.map(x => {
+    const ps = pl.filter(p2 => x.students.some(y => String(y.id) === String(p2.studentId)));
+    return sGroupRow(x.f.name || "—", statPlanCards(ps, ppOf, sum, tally));
+  }).join("");
+}
+
+/* (٧٦٢) بطاقاتُ الخطة لمجموعةِ خطط — منشأةً كانت أو حلقة. كانت منسوخةً في statFacPlan و statCirPlan */
+function statPlanCards(ps, ppOf, sum, tally) {
+  return [
+    /* (C1 · Q8) كالمؤشر العامّ: متوسّطُ planPctOf، والمراجعةُ والتثبيتُ من الواجبات */
+    sCard("مؤشر الإنجاز", ppOf(ps) + " %", SC.green, "graph"),
+    sCard("أوجه الحفظ", sum(ps.map(y => Object.assign({}, y, planTally(y))), y => y.hifzDone), SC.orange, "book"),
+    sCard("أوجه المراجعة", sum(ps.map(tally), y => y.revDone), SC.blue, "book"),
+    sCard("أوجه التثبيت", sum(ps.map(tally), y => y.fixDone), SC.gray, "target")];
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statCirPlan(ci, st, pl, ppOf, sum, tally) {
+  return ci.map(c => {
+    const ss = st.filter(x => String(x.circleId) === String(c.id));
+    const ps = pl.filter(y => ss.some(z => String(z.id) === String(y.studentId)));
+    return sGroupRow(c.name || "—", statPlanCards(ps, ppOf, sum, tally));
+  }).join("");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statCirAchieve(ci, st, pl, sum, tally, days) {
+  return ci.map(c => {
+  const ss = st.filter(x => String(x.circleId) === String(c.id));
+  const ps = pl.filter(y => ss.some(z => String(z.id) === String(y.studentId)));
+  return sGroupRow(c.name || "—", [
+  sCard("الطلاب", ss.length, SC.blue, "users"),
+  sCard("أوجه الحفظ", sum(ps.map(y => Object.assign({}, y, planTally(y))), y => y.hifzDone), SC.blue, "book"),
+  /* (C2) المراجعةُ من الواجبات كالحفظ — كانت تُقرأ من حقلٍ مخزَّن لا يكتبه شيء */
+  sCard("أوجه المراجعة", sum(ps.map(tally), y => y.revDone), SC.blue, "book"),
+  sCard("الأيام الفعلية", days, SC.blue, "calendar")]);
+  }).join("");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByProgram(st, pl, pr) {
+  const g = statGroup(st, x => { const p2 = pl.find(y => String(y.studentId) === String(x.id));
+    const q = p2 && pr.find(z => String(z.id) === String(p2.programId)); return q ? q.name : null; }, "بدون برنامج");
+  const cols = [SC.green, "#9eb6b6", "#a3195b", SC.orange, SC.indigo];
+  return sDonut(g.map(([l, v], i) => ({ l, v, c: cols[i % cols.length] })), st.length);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statFaces(hifzD, revD, fixD) {
+  const parts = [{ l: "الحفظ", v: hifzD, c: SC.violet }, { l: "المراجعة", v: revD, c: SC.orange }, { l: "التثبيت", v: fixD, c: SC.gray }];
+  return `<div class="s-faces"><div class="s-faces-sum"><span>المجموع</span><strong>${hifzD + revD + fixD}</strong></div>
+    <div class="s-faces-key">${parts.map(p2 => `<div><span><i style="background:${p2.c}"></i>${p2.l} : <b>${p2.v}</b></span>
+      <small>الاجزاء : ${Math.floor(p2.v / 20)}</small></div>`).join("")}</div></div>`;
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByCircle(ci, st) {
+  const g = statGroup(ci, x => x.type, "حلقة تحفيظ");
+  const cols = [SC.green, SC.indigo, SC.orange, SC.purple];
+  return sDonut(g.map(([l, v], i) => {
+    const ids = ci.filter(c => (c.type || "حلقة تحفيظ") === l).map(c => String(c.id));
+    return { l, v: st.filter(x => ids.indexOf(String(x.circleId)) > -1).length, c: cols[i % cols.length] };
+  }), st.length);
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByTime(ci, st) {
+  const g = statGroup(ci, x => x.time, "غير محدد");
+  return g.map(([t]) => {
+    const cs = ci.filter(c => (c.time || "غير محدد") === t);
+    const ids = cs.map(c => String(c.id));
+    return sGroupRow(t, [
+      sCard("طالب", st.filter(x => ids.indexOf(String(x.circleId)) > -1).length, SC.teal, "users"),
+      sCard("حلقات", cs.length, SC.teal, "grid")]);
+  }).join("");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByGender(st) {
+  const m = st.filter(x => (x.gender || "ذكر") === "ذكر").length, f = st.length - m;
+  return sDonut([{ l: "ذكر", v: m, c: SC.cyan }, { l: "أنثى", v: f, c: SC.pink }], st.length) +
+    `<div class="s-gender">
+      <span style="color:${SC.cyan}"><b>${m}</b> ذكر | ${st.length ? Math.round(m * 100 / st.length) : 0} %</span>
+      <span style="color:${SC.pink}"><b>${f}</b> أنثى | ${st.length ? Math.round(f * 100 / st.length) : 0} %</span>
+    </div>`;
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByAge(st) {
+  const bands = ["0-5","6-9","10-12","13-15","16-18","19-23","24-30","31-50","51 فأكثر"];
+  const m = {}; bands.forEach(b => m[b] = 0);
+  st.forEach(x => { if (!x.birth) return;
+    const a = Math.floor((Date.now() - new Date(x.birth).getTime()) / 31557600000);
+    const b = a <= 5 ? "0-5" : a <= 9 ? "6-9" : a <= 12 ? "10-12" : a <= 15 ? "13-15" :
+              a <= 18 ? "16-18" : a <= 23 ? "19-23" : a <= 30 ? "24-30" : a <= 50 ? "31-50" : "51 فأكثر";
+    m[b]++; });
+  return sBarChart(bands.slice().reverse().map(b => [b, m[b]]), "#38a1a5");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByNat(st) {
+  const g = statGroup(st, x => x.nationality, "المملكة العربية السعودية");
+  const byIso = {};
+  g.forEach(([n, v]) => { const iso = NAT_ISO[String(n).trim()]; if (iso) byIso[iso] = (byIso[iso] || 0) + v; });
+  setTimeout(() => window.loadWorldMap(byIso), 0);
+  return natMap(g, st.length) +
+    `<div class="s-nat-count">عدد الجنسيات : <b>${g.length} جنسية</b></div>
+    <div class="s-nat">${g.map(([n, v]) => `<div class="s-nat-item">
+      <div class="s-nat-name">${natFlag(n)}<span>${esc(n)}</span></div>
+      <div class="s-nat-v"><b>${v} طالب</b> | ${st.length ? (v * 100 / st.length).toFixed(1) : "0.0"} %</div>
+    </div>`).join("")}</div>`;
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statFacAchieve(facs, ci, st, pl, sum, days) {
+  return `<div class="s-fac-title">إنجازات المنشـآت | ${facs.length} |</div>` +
+    facs.map(f => {
+      const cs = ci.filter(c => String(c.mosqueId) === String(f.id) || String(c.complexId) === String(f.id));
+      const ids = cs.map(c => String(c.id));
+      const ss = st.filter(x => ids.indexOf(String(x.circleId)) > -1);
+      const ps = pl.filter(x => ss.some(y => String(y.id) === String(x.studentId)));
+      return sGroupRow(f.name || "—", [
+        sCard("الطلاب", ss.length, SC.blue, "users"),
+        sCard("الحلقات", cs.length, SC.blue, "grid"),
+        sCard("أوجه الحفظ", sum(ps, x => x.hifzDone), SC.blue, "book"),
+        sCard("أوجه المراجعة", sum(ps, x => x.revDone), SC.blue, "book"),
+        sCard("الأيام الفعلية", days, SC.blue, "calendar")
+      ]);
+    }).join("");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statByFac(k, facs, ci, st) {
+  const key = k === "byFacType" ? "type" : "category";
+  /* كان الاحتياطيّ واحداً على جنبَي الشرط:
+       k === "byFacType" ? "مدرسه قرأنية" : "مدرسه قرأنية"
+     فالمنشآت التي بلا نوع ولا تصنيف تقع على الاسم نفسه، ويظهر
+     القسمان مجموعةً واحدة متطابقة تبدو تكراراً. */
+  const fb = k === "byFacType" ? "غير محدد النوع" : "غير محدد التصنيف";
+  const g = statGroup(facs, x => x[key], fb);
+
+  /* تجميعٌ بحقل لم يُملأ في أي منشأة لا يقول شيئاً: مجموعة واحدة
+     اسمها «غير محدد» تكرّر أرقام القسم السابق. يُشرح بدل أن يُعرض. */
+  const filled = facs.filter(x => String(x[key] || "").trim()).length;
+  if (!filled) {
+    return `<div class="s-hint">لم يُحدَّد ${key === "type" ? "نوع" : "تصنيف"} 
+      لأي منشأة، فلا تجميع يُعرض. حدّده من بيانات المنشأة ليظهر هذا القسم.</div>`;
+  }
+
+  return g.map(([n]) => {
+    const fs = facs.filter(x => (x[key] || fb) === n);
+    const ids = fs.map(x => String(x.id));
+    const cs = ci.filter(c => ids.indexOf(String(c.mosqueId)) > -1 || ids.indexOf(String(c.complexId)) > -1);
+    const cids = cs.map(c => String(c.id));
+    return sGroupRow(n, [
+      sCard("منشاة", fs.length, SC.blue, "building"),
+      sCard("حلقة", cs.length, SC.blue, "grid"),
+      sCard("طالب", st.filter(x => cids.indexOf(String(x.circleId)) > -1).length, SC.blue, "users")]);
+  }).join("");
+}
+
+/* جزءٌ من statBody — مستخرَجٌ بلا تغيير (٧٦٢) */
+function statRisk(att, st) {
+  const nm = sid => (st.find(x => String(x.id) === String(sid)) || {});
+  const absBy = {};
+  att.forEach(a => {
+    if (!a || a.staffId || a.status !== "غائب") return;
+    const k2 = String(a.studentId);
+    absBy[k2] = absBy[k2] || { n: 0, noEx: 0, last: "" };
+    absBy[k2].n++;
+    if (!a.reason && !a.excuse) absBy[k2].noEx++;
+    if (String(a.date) > absBy[k2].last) absBy[k2].last = String(a.date);
+  });
+  const topAbs = Object.keys(absBy).filter(k2 => nm(k2).id)
+    .sort((x, y) => absBy[y].n - absBy[x].n).slice(0, 10);
+  const tId = activeTermId();
+  const asgs = (cur("assignments") || []).filter(a => !tId || !a.termId || String(a.termId) === tId);
+  const weak = {};
+  asgs.forEach(a => {
+    const bad = a.status === "failed" || (a.status === "missed" && !a.settled) || Number(a.shortQty) > 0;
+    if (!bad) return;
+    const k2 = String(a.studentId);
+    weak[k2] = (weak[k2] || 0) + 1;
+  });
+  const topWeak = Object.keys(weak).filter(k2 => nm(k2).id)
+    .sort((x, y) => weak[y] - weak[x]).slice(0, 10);
+  const tbl = (head, rows) => rows.length
+    ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable"><thead><tr>${head}</tr></thead>
+        <tbody>${rows.join("")}</tbody></table></div></div>`
+    : `<div class="muted" style="padding:14px;text-align:center">لا بيانات في هذه الفترة.</div>`;
+  return `<div class="s-sub">الأكثر غياباً</div>` +
+    tbl("<th>#</th><th>الطالب</th><th>الحلقة</th><th>أيام الغياب</th><th>بلا عذر</th><th>آخر غياب</th>",
+      topAbs.map((k2, i) => `<tr><td class="pt-num">${toArabicDigits(i + 1)}</td>
+        <td><strong>${esc(nm(k2).name || "—")}</strong></td><td class="muted">${esc(nm(k2).circle || "—")}</td>
+        <td class="pt-num pay-bad">${toArabicDigits(absBy[k2].n)}</td><td class="pt-num">${toArabicDigits(absBy[k2].noEx)}</td>
+        <td class="pt-num" dir="ltr">${esc(absBy[k2].last)}</td></tr>`)) +
+    `<div class="s-sub" style="margin-top:14px">الأكثر تعثراً في الحفظ</div>` +
+    tbl("<th>#</th><th>الطالب</th><th>الحلقة</th><th>واجبات راسبة أو فائتة أو ناقصة</th>",
+      topWeak.map((k2, i) => `<tr><td class="pt-num">${toArabicDigits(i + 1)}</td>
+        <td><strong>${esc(nm(k2).name || "—")}</strong></td><td class="muted">${esc(nm(k2).circle || "—")}</td>
+        <td class="pt-num pay-bad">${toArabicDigits(weak[k2])}</td></tr>`));
 }
 
 function adminStatsAll(cfg) {
@@ -2125,12 +2188,7 @@ function adminStatsAll(cfg) {
 
     <div class="stat-top">
       <button class="rep-exp e-pdf" onclick="window.pdfPrint()" title="تصدير PDF">
-        <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
-          <path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/>
-          <path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/>
-          <rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/>
-          <text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text>
-        </svg></button>
+        ${PDF_ICON}</button>
       <input class="stat-title" value="${esc(cfg.docTitle || "تقرير الإحصائية الشاملة")}" />
     </div>
 
@@ -2932,6 +2990,17 @@ function adminRepStudents() {
   });
 }
 
+/* (٧٦١) أعمدةُ الأوجه (الحفظ والتثبيت والمراجعة) في تقرير الحلقات وسجلّ التسميع — كانت منسوخةً فيهما */
+const REP_FACE_COLS = [
+  { k: "hifz", h: "أوجه الحفظ", s: 1, t: "n" },
+  { k: "hifzDone", h: "أوجه الحفظ المنجزة", s: 1, t: "n" },
+  { k: "fix", h: "أوجه التثبيت", s: 1, t: "n" },
+  { k: "fixDone", h: "أوجه التثبيت المنجزة", s: 1, t: "n" },
+  { k: "rev", h: "أوجه المراجعة", s: 1, t: "n" },
+  { k: "revDone", h: "أوجه المراجعة المنجزة", s: 1, t: "n" },
+  { k: "revTotal", h: "إجمالي أوجه المراجعة المنجزة (تثبيت + مراجعة)", s: 1, t: "n" }
+];
+
 const REP_CIR_COLS = [
   { k: "name", h: "اسم الحلقة", s: 1 },
   { k: "facility", h: "اسم المنشأة", s: 1, f: 1 },
@@ -2955,13 +3024,7 @@ const REP_CIR_COLS = [
   { k: "realDays", h: "ع.الأيام الفعلية", s: 1, t: "n" },
   { k: "workDays", h: "ع.أيام العمل", s: 1, t: "n" },
   { k: "lastAtt", h: "تاريخ آخر تحضير" },
-  { k: "hifz", h: "أوجه الحفظ", s: 1, t: "n" },
-  { k: "hifzDone", h: "أوجه الحفظ المنجزة", s: 1, t: "n" },
-  { k: "fix", h: "أوجه التثبيت", s: 1, t: "n" },
-  { k: "fixDone", h: "أوجه التثبيت المنجزة", s: 1, t: "n" },
-  { k: "rev", h: "أوجه المراجعة", s: 1, t: "n" },
-  { k: "revDone", h: "أوجه المراجعة المنجزة", s: 1, t: "n" },
-  { k: "revTotal", h: "إجمالي أوجه المراجعة المنجزة (تثبيت + مراجعة)", s: 1, t: "n" },
+  ...REP_FACE_COLS,
   { k: "achieve", h: "مؤشر الإنجاز", s: 1, t: "p" },
   { k: "planAvg", h: "متوسط نسبة إنجاز الخطة", s: 1, t: "p" },
   { k: "planHifz", h: "نسبة إنجاز خطة الحفظ", s: 1, t: "p" },
@@ -3067,13 +3130,7 @@ const REP_REC_COLS = [
   { k: "absDays", h: "ع.أيام الغياب", s: 1, t: "n" },
   { k: "attTotal", h: "إجمالي الحضور", s: 1, t: "n" },
   { k: "lastAtt", h: "آخر تاريخ حضور" },
-  { k: "hifz", h: "أوجه الحفظ", s: 1, t: "n" },
-  { k: "hifzDone", h: "أوجه الحفظ المنجزة", s: 1, t: "n" },
-  { k: "fix", h: "أوجه التثبيت", s: 1, t: "n" },
-  { k: "fixDone", h: "أوجه التثبيت المنجزة", s: 1, t: "n" },
-  { k: "rev", h: "أوجه المراجعة", s: 1, t: "n" },
-  { k: "revDone", h: "أوجه المراجعة المنجزة", s: 1, t: "n" },
-  { k: "revTotal", h: "إجمالي أوجه المراجعة المنجزة (تثبيت + مراجعة)", s: 1, t: "n" },
+  ...REP_FACE_COLS,
   { k: "planHifz", h: "نسبة إنجاز خطة الحفظ", s: 1, t: "p" },
   { k: "planRev", h: "نسبة إنجاز خطة المراجعة", s: 1, t: "p" },
   { k: "planFix", h: "نسبة إنجاز خطة التثبيت", s: 1, t: "p" },
@@ -3285,3 +3342,41 @@ function adminReports() {
     <div class="grid g-3 stagger">${cards}</div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    stuIdNoError,
+    toLatinDigitsSafe,
+    idIdxNorm,
+    idIdxKey,
+    idIdxPrefetch,
+    idIdxPut,
+    idIdxDrop,
+    regWrite,
+    regXPlaceHTML,
+    adminSoon,
+    mqOnlyUser,
+    facScope,
+    sCard,
+    sGrid,
+    sDonut,
+    statGroup,
+    statBody,
+    adminStatistics,
+    REP_STATE,
+    repFacRows,
+    repSaveHidden,
+    repRemount,
+    repCols,
+    repApply,
+    planTally,
+    REP_PICK,
+    repFacList,
+    repStuRows,
+    repCirRows,
+    kpiGrade,
+    reciteScore,
+    repRecRows,
+    adminReports
+  });
+})();

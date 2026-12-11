@@ -1326,6 +1326,22 @@ function freshNumId(coll) {
 const STU_LINK_ISSUES = [];
 window.studentLinkIssues = function () { return STU_LINK_ISSUES.slice(); };
 
+/* (٧٦١) ما يُكتب من الحساب في سجلّ الطالب أو المعلّم: المزامنةُ تملأ ولا تدهس — uid للحساب وحدَه
+   (ليس في أيّ نموذج)، وما عداه يُملأ إن كان فارغاً في السجلّ ولا يُمسّ إن كان مكتوباً.
+   كانت منسوخةً في syncStudentRecord و syncTeacherRecord */
+function syncFillPatch(rec, fields) {
+  const BLANK = ["", "—", "-", "null", "undefined"];
+  const empty = v => BLANK.indexOf(String(v == null ? "" : v).trim()) > -1;
+  const OWNED = ["uid"];
+  const patch = {};
+  Object.keys(fields).forEach(k => {
+    const nv = fields[k];
+    if (OWNED.indexOf(k) > -1) { if (String(rec[k] || "") !== String(nv || "")) patch[k] = nv; return; }
+    if (empty(rec[k]) && !empty(nv)) patch[k] = nv;
+  });
+  return patch;
+}
+
 function syncStudentRecord(u) {
   if (!u || u.role !== "student") return null;
   if (!Array.isArray(DB.students)) DB.students = [];
@@ -1405,15 +1421,7 @@ function syncStudentRecord(u) {
        كان فارغاً في الملفّ — وهو مقصدُ المزامنة الأصليّ: ملفٌّ ناقصٌ
        يُكمَّل — ولا يُمَسّ إن كان مكتوباً.
        ===================================================================== */
-    const BLANK = ["", "—", "-", "null", "undefined"];
-    const empty = v => BLANK.indexOf(String(v == null ? "" : v).trim()) > -1;
-    const OWNED = ["uid"];               /* للحساب وحدَه: ليس في أيّ نموذج */
-    const patch = {};
-    Object.keys(fields).forEach(k => {
-      const nv = fields[k];
-      if (OWNED.indexOf(k) > -1) { if (String(st[k] || "") !== String(nv || "")) patch[k] = nv; return; }
-      if (empty(st[k]) && !empty(nv)) patch[k] = nv;
-    });
+    const patch = syncFillPatch(st, fields);
     if (!matchedById) return st;          /* طوبق بالاسم وحدَه: لا يُكتب فيه */
     if (Object.keys(patch).length) { Object.assign(st, patch); persistSet("students", st); }
   } else {
@@ -1508,15 +1516,7 @@ function syncTeacherRecord(u) {
     if (!matchedById) return t;
 
     /* المزامنةُ تملأ ولا تدهس — كما في سجلّ الطالب سواءً بسواء */
-    const BLANK = ["", "—", "-", "null", "undefined"];
-    const empty = v => BLANK.indexOf(String(v == null ? "" : v).trim()) > -1;
-    const OWNED = ["uid"];               /* للحساب وحدَه */
-    const patch = {};
-    Object.keys(fields).forEach(k => {
-      const nv = fields[k];
-      if (OWNED.indexOf(k) > -1) { if (String(t[k] || "") !== String(nv || "")) patch[k] = nv; return; }
-      if (empty(t[k]) && !empty(nv)) patch[k] = nv;
-    });
+    const patch = syncFillPatch(t, fields);
     if (!Object.keys(patch).length) return t;
     Object.assign(t, patch);
   } else {
@@ -1680,6 +1680,21 @@ function stuLoginOf(st) {
   return us.find(u => u && u.role === "student" && String(u.studentId || "") === String(st.id)) ||
          us.find(u => u && st.uid && String(u.uid || u.id) === String(st.uid)) || null;
 }
+
+/* (٧٦١) ملفُّ الحساب (users/<uid>) يُضاف ويُنتظر قبولُه: إن رُفض أُزيل من الذاكرة ونُبِّه أنّ حساب
+   الدخول أُنشئ بلا ملفّ. كانت منسوخةً في إنشاء حساب الطالب وحساب المعلّم */
+async function userDocAdd(u) {
+  if (!Array.isArray(DB.users)) DB.users = [];
+  DB.users.push(u);
+  const ok = await Promise.resolve(persistSet("users", u));
+  if (ok === false) {
+    const i = DB.users.indexOf(u); if (i > -1) DB.users.splice(i, 1);
+    showToast("أُنشئ حساب الدخول ورفض الخادمُ حفظَ ملفّه — يحذفه مديرُ النظام من Firebase Console ← Authentication (" + (u.loginEmail || "") + ")", "warn");
+    return false;
+  }
+  return true;
+}
+
 window.stuCreateLogin = async function (sid, quiet) {
   const st = (DB.students || []).find(x => String(x.id) === String(sid));
   if (!st) { showToast("الطالب غير موجود", "warn"); return false; }
@@ -1702,14 +1717,7 @@ window.stuCreateLogin = async function (sid, quiet) {
     mosqueId: mq, complexId: cx, mosqueIds: mq ? [mq] : [], complexIds: cx ? [cx] : [],
     scopeIds: [].concat(mq ? ["mosque:" + mq] : [], cx ? ["complex:" + cx] : []),
     createdAt: Date.now() };
-  if (!Array.isArray(DB.users)) DB.users = [];
-  DB.users.push(u);
-  const ok = await Promise.resolve(persistSet("users", u));
-  if (ok === false) {
-    const i = DB.users.indexOf(u); if (i > -1) DB.users.splice(i, 1);
-    showToast("أُنشئ حساب الدخول ورفض الخادمُ حفظَ ملفّه — يحذفه مديرُ النظام من Firebase Console ← Authentication (" + (res.loginEmail || "") + ")", "warn");
-    return false;
-  }
+  if (!(await userDocAdd(u))) return false;
   st.uid = res.uid;
   /* (٧٣٢) ربطُ السجلّ بالحساب يُنتظر: إن رُفض بقي الحسابُ عاملاً بملفّه، ويُنبَّه أنّ السجلّ لم يُربط */
   const _linked = await Promise.resolve(persistSet("students", st));
@@ -1750,14 +1758,7 @@ window.tchCreateLogin = async function (tid, quiet) {
     mosqueId: mq, complexId: cx, mosqueIds: mq ? [mq] : [], complexIds: cx ? [cx] : [],
     scopeIds: [].concat(mq ? ["mosque:" + mq] : [], cx ? ["complex:" + cx] : []),
     createdByName: meUser().name || "الإدارة", createdAt: Date.now() };
-  if (!Array.isArray(DB.users)) DB.users = [];
-  DB.users.push(u);
-  const ok = await Promise.resolve(persistSet("users", u));
-  if (ok === false) {
-    const i = DB.users.indexOf(u); if (i > -1) DB.users.splice(i, 1);
-    showToast("أُنشئ حساب الدخول ورفض الخادمُ حفظَ ملفّه — يحذفه مديرُ النظام من Firebase Console ← Authentication (" + (res.loginEmail || "") + ")", "warn");
-    return false;
-  }
+  if (!(await userDocAdd(u))) return false;
   t.uid = res.uid;
   /* (٧٣٢) ربطُ السجلّ بالحساب يُنتظر: إن رُفض بقي الحسابُ عاملاً بملفّه، ويُنبَّه أنّ السجلّ لم يُربط */
   const _linked = await Promise.resolve(persistSet("teachers", t));
@@ -2286,32 +2287,7 @@ window.userSave = function () {
                        meUser().email || "الإدارة";
 
   /* ---- تعديل: لا مساس بحساب الدخول ---- */
-  if (id) {
-    const u = DB.users.find(x => String(x.id) === String(id));
-    /* (٥٠٨) «حُفظت» ومزامنةُ سجلَّي المعلّم والطالب وتنبيهُ صاحب الحساب بعد قبول الخادم —
-       كانت كلُّها تقع ولو رُفض الحفظ. وإن رُفض يعود الحسابُ كما كان وتبقى النافذة */
-    if (!u) { photoReset("us_photo"); showToast("حُفظت البيانات", "success"); closeModal(); mount(); return; }
-    const _snap = JSON.parse(JSON.stringify(u));
-    Object.assign(u, data);
-    return Promise.resolve(persistSet("users", u)).then(ok => {
-      if (ok === false) {
-        Object.keys(u).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete u[k]; });
-        Object.assign(u, _snap);
-        mount(); return false;
-      }
-      syncTeacherRecord(u); window.linkChange(() => syncStudentRecord(u));   /* (٦٩٥) */
-      /* «تم تعديل بيانات حسابك» — لصاحب الحساب لا لمن عدّله */
-      try {
-        const meId = String(meUser().id || "");
-        if (String(u.id) !== meId) notifyUser(u.id, "accountEdited",
-          "عدّلت الإدارةُ بياناتِ حسابك.");
-      } catch (e) { softFail("userSave", e); }
-      photoReset("us_photo");
-      showToast("حُفظت البيانات", "success");
-      closeModal(); mount();
-      return true;
-    });
-  }
+  if (id) return userEditSave(data, id);
 
   /* ---- إضافة: يُنشأ حساب دخول حقيقي، ومعرّف المستند = uid ---- */
   /* مديرُ المنشأة لا يُنشئ معلّماً أو مديراً «لكلّ المنشآت» (٤٣٥): الحسابُ بلا
@@ -2361,6 +2337,33 @@ window.userSave = function () {
       if (btn) { btn.disabled = false; btn.textContent = "إضافة"; }
     });
 };
+
+/* جزءٌ من userSave — مستخرَجٌ بلا تغيير (٧٦٢) */
+function userEditSave(data, id) {
+  const u = DB.users.find(x => String(x.id) === String(id));
+  /* (٥٠٨) «حُفظت» ومزامنةُ سجلَّي المعلّم والطالب وتنبيهُ صاحب الحساب بعد قبول الخادم —
+     كانت كلُّها تقع ولو رُفض الحفظ. وإن رُفض يعود الحسابُ كما كان وتبقى النافذة */
+  if (!u) { photoReset("us_photo"); showToast("حُفظت البيانات", "success"); closeModal(); mount(); return; }
+  const _snap = JSON.parse(JSON.stringify(u));
+  Object.assign(u, data);
+  return Promise.resolve(persistSet("users", u)).then(ok => {
+    if (ok === false) {
+      recRestore(u, _snap);
+      mount(); return false;
+    }
+    syncTeacherRecord(u); window.linkChange(() => syncStudentRecord(u));   /* (٦٩٥) */
+    /* «تم تعديل بيانات حسابك» — لصاحب الحساب لا لمن عدّله */
+    try {
+      const meId = String(meUser().id || "");
+      if (String(u.id) !== meId) notifyUser(u.id, "accountEdited",
+        "عدّلت الإدارةُ بياناتِ حسابك.");
+    } catch (e) { softFail("userSave", e); }
+    photoReset("us_photo");
+    showToast("حُفظت البيانات", "success");
+    closeModal(); mount();
+    return true;
+  });
+}
 
 /* =========================================================================
    المستخدمون والحسابات
@@ -2549,36 +2552,42 @@ window.usKidPick = function (id, on) {
   usKidRender();
 };
 
-function usKidList() {
+/* (٧٦٢) منتقي الطلاب المشترك — أبناءُ وليّ الأمر (USK) وطلابُ المكافأة (RWDP) — كان منسوخاً في الموضعين.
+   P: { circle, q, picked[] }. الطلابُ العاملون بتصفية الحلقة والاسم */
+function stuPickList(P) {
   let l = (cur("students") || []).filter(x => x && x.status !== "متوقف");
-  if (USK.circle) l = l.filter(x => String(x.circleId) === String(USK.circle));
-  if (USK.q) l = l.filter(x => String(x.name || "").indexOf(USK.q) > -1);
+  if (P.circle) l = l.filter(x => String(x.circleId) === String(P.circle));
+  if (P.q) l = l.filter(x => String(x.name || "").indexOf(P.q) > -1);
   return l;
 }
+
+/* مربّعُ الاختيار: المختارون خارج التصفية يُلحقون آخراً موسومين فلا يختفي اختيارٌ صامتاً.
+   pickFn اسمُ دالّة النقر على window، و inTitle عنوانُ الطالب داخل التصفية */
+function stuPickBoxHtml(P, list, pickFn, inTitle) {
+  const shown = new Set(list.map(x => String(x.id)));
+  const extra = P.picked
+    .filter(id => !shown.has(id))
+    .map(id => (cur("students") || []).find(x => String(x.id) === String(id)))
+    .filter(Boolean);
+  return (list.concat(extra).map(st => {
+    const on = P.picked.indexOf(String(st.id)) > -1;
+    const out = !shown.has(String(st.id));
+    return `<label class="pick${on ? " on" : ""}${out ? " out" : ""}"
+        title="${out ? "خارج التصفية الحالية" : inTitle(st)}">
+        <input type="checkbox"${on ? " checked" : ""}
+          onchange="window.${pickFn}('${jsAttr(st.id)}',this.checked)">
+        <span>${esc(st.name || "—")}</span></label>`;
+  }).join("")) || '<span class="muted">لا طلاب</span>';
+}
+
+function usKidList() { return stuPickList(USK); }
 
 function usKidRender() {
   const box = document.getElementById("usKidBox");
   const cnt = document.getElementById("usKidCount");
   if (!box) return;
 
-  const list = usKidList();
-  const shown = new Set(list.map(x => String(x.id)));
-
-  /* المختارون خارج التصفية يُلحقون آخراً موسومين */
-  const extra = USK.picked
-    .filter(id => !shown.has(id))
-    .map(id => (cur("students") || []).find(x => String(x.id) === String(id)))
-    .filter(Boolean);
-
-  box.innerHTML = (list.concat(extra).map(st => {
-    const on = USK.picked.indexOf(String(st.id)) > -1;
-    const out = !shown.has(String(st.id));
-    return `<label class="pick${on ? " on" : ""}${out ? " out" : ""}"
-        title="${out ? "خارج التصفية الحالية" : esc(st.circle || "")}">
-        <input type="checkbox"${on ? " checked" : ""}
-          onchange="window.usKidPick('${jsAttr(st.id)}',this.checked)">
-        <span>${esc(st.name || "—")}</span></label>`;
-  }).join("")) || '<span class="muted">لا طلاب</span>';
+  box.innerHTML = stuPickBoxHtml(USK, usKidList(), "usKidPick", st => esc(st.circle || ""));
 
   if (cnt) {
     cnt.textContent = USK.picked.length
@@ -2670,10 +2679,7 @@ window.userApproveDo = function (id) {
         text: "منح " + (logRoleAr(me.role) || "") + " (" + (me.name || "—") +
               ") دورَ مالك النظام لـ(" + (u.name || "") + ")"
       };
-      if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
-      DB.auditLog.push(rec);
-      const db = FDB();
-      if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+      auditLogPush(rec);
     } catch (e) { softFail("_ownerLog", e); }
   }
   };

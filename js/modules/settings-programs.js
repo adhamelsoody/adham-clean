@@ -1157,6 +1157,25 @@ function sysPrgCfg(pid) {
   return out;
 }
 
+/* (٧٦١) يضع إعدادَ خطةٍ في طبقة المسجد (mosques/<id>.planCfg) ويُرجع المسجدَ للحفظ — أو null بعد تنبيه.
+   كانت منسوخةً في حفظ الخطة (plSave) وحفظ الخيارات (sysOptSave) */
+function planCfgToMosque(pid, out) {
+  const m = planSaveMosque();
+  if (!m) { showToast("لا مسجد مرتبط بحسابك", "warn"); return null; }
+  m.planCfg = Object.assign({}, m.planCfg || {});
+  m.planCfg[String(pid)] = out;
+  return m;
+}
+/* (٧٦١) يضع إعدادَ خطةٍ في إعدادات النظام (settings.sysPrgCfg) ويُرجع لقطتَها قبله لـ cfgUndo */
+function planCfgToSys(pid, out) {
+  const snap = JSON.stringify(DB.settings || {});
+  if (!DB.settings) DB.settings = {};
+  if (!DB.settings.sysPrgCfg) DB.settings.sysPrgCfg = {};
+  DB.settings.sysPrgCfg[String(pid)] = out;
+  DB.settings.id = DB.settings.id || "app";
+  return snap;
+}
+
 /* الموجودُ يُدمج ولا يُستبدل: ما لا تعرضه هذه الشاشة (اللون ودرجة الاجتياز
    وما يُفعل عند الإخفاق) يبقى كما ضُبط في موضعه. */
 window.plSave = function (pid) {
@@ -1186,10 +1205,8 @@ window.plSave = function (pid) {
   /* مديرُ المسجد: سجلُّ مسجده. والنتيجةُ تُنتظر قبل إعلان الحفظ — قاعدةُ
      الخادم قد تردّ الكتابة، فلا يُقال «حُفظت» وهي لم تُحفظ. */
   if (!isTopAdmin() || planAdminMq()) {
-    const m = planSaveMosque();
-    if (!m) { showToast("لا مسجد مرتبط بحسابك", "warn"); return; }
-    m.planCfg = Object.assign({}, m.planCfg || {});
-    m.planCfg[String(pid)] = out;
+    const m = planCfgToMosque(pid, out);
+    if (!m) return;
     Promise.resolve(persistSet("mosques", m)).then(function (ok) {
       closePanel();
       /* (٧٤١) الخطةُ الافتراضية تسري على طلابها كما في «الخيارات» */
@@ -1206,11 +1223,7 @@ window.plSave = function (pid) {
   }
 
   /* (٥٣٢) خطةُ النظام: «حُفظت» بعد قبول الخادم — وإن رُفض تعود كما كانت وتبقى اللوحة */
-  const _snap = JSON.stringify(DB.settings || {});
-  if (!DB.settings) DB.settings = {};
-  if (!DB.settings.sysPrgCfg) DB.settings.sysPrgCfg = {};
-  DB.settings.sysPrgCfg[String(pid)] = out;
-  DB.settings.id = DB.settings.id || "app";
+  const _snap = planCfgToSys(pid, out);
   return Promise.resolve(persistSet("settings", DB.settings)).then(ok => {
     if (ok === false) { cfgUndo(_snap); mount(); return false; }
     closePanel();
@@ -1792,11 +1805,6 @@ window.plDirty = function () {
    يُعيد بطاقةَ الطالب نفسَه — فلا يخرج المديرُ من ملفّ الطالب الذي كان فيه.
    ========================================================================= */
 let PL_RETURN = "", PL_ARM = false;
-window.spPlanSettings = function (sid) {
-  PL_RETURN = String(sid || "");
-  PL_ARM = true;
-  window.sysPrgSetup("sys_default");
-};
 window.plBackStu = function () {
   const sid = PL_RETURN;
   PL_RETURN = "";
@@ -2088,10 +2096,8 @@ window.sysOptSave = function (pid) {
 
   /* الطريقُ نفسُه في plSave: مديرُ المسجد سجلُّ مسجده، والمديرُ الإعدادات */
   if (!isTopAdmin() || planAdminMq()) {
-    const m = planSaveMosque();
-    if (!m) { showToast("لا مسجد مرتبط بحسابك", "warn"); return; }
-    m.planCfg = Object.assign({}, m.planCfg || {});
-    m.planCfg[String(pid)] = out;
+    const m = planCfgToMosque(pid, out);
+    if (!m) return;
     Promise.resolve(persistSet("mosques", m)).then(function (ok) {
       closePanel();
       if (ok === false) { showToast("تعذّر حفظ الخيارات", "warn"); mount(); return; }
@@ -2104,11 +2110,7 @@ window.sysOptSave = function (pid) {
     return;
   }
   /* (٥٣٤) خياراتُ النظام: «حُفظت» بعد قبول الخادم — وإن رُفض تعود كما كانت */
-  const _snap = JSON.stringify(DB.settings || {});
-  if (!DB.settings) DB.settings = {};
-  if (!DB.settings.sysPrgCfg) DB.settings.sysPrgCfg = {};
-  DB.settings.sysPrgCfg[String(pid)] = out;
-  DB.settings.id = DB.settings.id || "app";
+  const _snap = planCfgToSys(pid, out);
   return Promise.resolve(persistSet("settings", DB.settings)).then(ok => {
     if (ok === false) { cfgUndo(_snap); mount(); return false; }
     closePanel();
@@ -2426,9 +2428,9 @@ function prgLiveFields(p2, sess) {
           value="${esc(Number(p2.repeatTimes) || 1)}"
           onchange="window.prgLiveSet('${jsAttr(pid)}','pgvRepTimes')">
       </div></div>`;
-  /* «الفترات اليومية» نُقلت من هنا إلى بطاقة «الإعدادات العامة» أدناه
-     (prgGeneralCardHtml) — فهي إعدادٌ عامٌّ لكلّ المستويات لا بيانَ برنامج.
-     المفتاحُ والمعرّفُ والدالّةُ كما هي: sessions و pgvSessions و prgLiveSess. */
+  /* «الفترات اليومية» نُقلت من هنا — فهي إعدادٌ عامٌّ لكلّ المستويات لا بيانَ برنامج —
+     وتُضبط في نموذج البرنامج (pgSessions) بمفتاحها sessions. وبطاقةُ «الإعدادات العامة»
+     أُزيلت بطلبٍ صريح، وحُذفت بقاياها (prgGeneralCardHtml · prgLiveSess · prgDailySet) في ٧٦٢. */
 }
 
 /* الحفظُ فورَ التغيير — بالمفاتيح نفسِها التي يكتبها نموذجُ البرنامج */
@@ -2451,16 +2453,6 @@ window.prgLiveSet = function (pid, id) {
   });
 };
 
-window.prgLiveSess = function (pid, btn) {
-  const rec = (DB.programs || []).find(x => String(x.id) === String(pid));
-  if (!rec || !btn) return;
-  btn.classList.toggle("on");
-  rec.sessions = [].slice.call(document.querySelectorAll("#pgvSessions .prg-sess.on"))
-    .map(b => b.getAttribute("data-s"));
-  Promise.resolve(persistSet("programs", rec)).then(function (okv) {
-    if (okv !== false) showToast("حُفظت الفترات اليومية", "success");
-  });
-};
 
 /* =========================================================================
    الإعداداتُ العامة — واحدةٌ للبرنامج كلِّه لا تُخصَّص في مستوى
@@ -2472,100 +2464,7 @@ window.prgLiveSess = function (pid, btn) {
    «بيانات البرنامج»، والشرطُ اليوميُّ لم يكن موجوداً. تُجمع هنا معلَّمةً،
    ولا يعرضها رأسُ المستوى فلا تُخصَّص لواحدٍ دون غيره.
    ========================================================================= */
-const PRG_DAILY_FAIL = [
-  { k: "block",  h: "لا يتجاوز — يُعاد واجبُ اليوم غداً" },
-  { k: "deduct", h: "يتجاوز ويُخصم من درجة الالتزام" },
-  { k: "warn",   h: "يتجاوز ويُنبَّه المشرف" }
-];
 
-function prgDailyOf(p2) {
-  const d = (p2 && p2.dailyPass) || {};
-  return {
-    minScore:  d.minScore  === undefined || d.minScore  === null ? 7 : Number(d.minScore),
-    maxErrors: d.maxErrors === undefined || d.maxErrors === null ? 3 : Number(d.maxErrors),
-    allDuties: d.allDuties !== false,
-    onFail:    d.onFail || "block"
-  };
-}
-
-function prgGeneralCardHtml(p2) {
-  if (!p2 || p2.system === true) return "";
-  const pid = jsAttr(String(p2.id));
-  const g = prgDailyOf(p2);
-  const on = prgSessionsOf(p2);
-
-  /* كانت بطاقةً في متن الصفحة؛ صارت تُفتح بزرِّ الإعدادات في رأس اللوحة
-     إلى جوار زرَّي التعديل والإغلاق. المحتوى والمفاتيحُ كما هي. */
-  return `<div id="prgGenCard">
-    <div class="pgen-box">
-      <div class="pgen-h">${ic("calendar", 15)} فترات البرنامج</div>
-      <div class="prg-sessions" id="pgvSessions">
-        ${PRG_SESSIONS.map(n => `<button type="button" data-s="${esc(n)}"
-          class="prg-sess${on.indexOf(n) > -1 ? " on" : ""}"
-          onclick="window.prgLiveSess('${pid}',this)">${esc(n)}</button>`).join("")}
-      </div>
-      <small class="muted">مواعيدُ انعقاد الحلقة في البرنامج كلِّه — ولكلّ واجبٍ أن يقتصر على بعضها</small>
-    </div>
-
-    <div class="pgen-box">
-      <div class="pgen-h">${ic("checkCircle", 15)} الشرط اليومي للتجاوز</div>
-      <p class="pgen-sub">ما يجب أن يبلغه الطالبُ في يومه ليُنتقل به إلى ما بعده</p>
-      <div class="pgen-grid">
-        <div class="pdu-f"><label>أقلّ درجة (من ١٠)</label>
-          <input id="pgenScore" type="number" min="0" max="10" dir="ltr" value="${esc(g.minScore)}"
-            onchange="window.prgDailySet('${pid}','minScore',this.value)"></div>
-        <div class="pdu-f"><label>أقصى أخطاء مسموحة</label>
-          <input id="pgenErr" type="number" min="0" max="50" dir="ltr" value="${esc(g.maxErrors)}"
-            onchange="window.prgDailySet('${pid}','maxErrors',this.value)"></div>
-        <div class="pdu-f"><label>إن لم يُستوفَ الشرط</label>
-          <select id="pgenFail" onchange="window.prgDailySet('${pid}','onFail',this.value)">
-            ${PRG_DAILY_FAIL.map(x => `<option value="${esc(x.k)}"${g.onFail === x.k
-              ? " selected" : ""}>${esc(x.h)}</option>`).join("")}
-          </select></div>
-        <label class="pdu-chk pgen-chk"><input type="checkbox" id="pgenAll"${g.allDuties ? " checked" : ""}
-          onchange="window.prgDailySet('${pid}','allDuties',this.checked)">
-          <span>يشترط إتمامَ واجبات اليوم كلِّها</span></label>
-      </div>
-    </div>
-
-    <div class="pgen-box pgen-links">
-      <div class="pgen-h">${ic("info", 15)} وبقيةُ العامّ في صفحة البرنامج</div>
-      <div class="pgen-bits">
-        <span class="pil-bit">درجة الالتزام</span>
-        <span class="pil-bit">تقييم الأداء</span>
-        <span class="pil-bit">ألوان كل واجب في المصحف</span>
-        <span class="pil-bit">المنع البرمجي</span>
-      </div>
-      <small class="muted">الأوّلان في «درجة الالتزام وتقييم الأداء»، والآخران في «واجبات البرنامج» — وكلُّها عامّة</small>
-    </div>
-  </div>`;
-}
-
-/* زرُّ الإعدادات في رأس اللوحة يفتحها — لا تُعرض في متن الصفحة */
-window.prgGenOpen = function (pid) {
-  const rec = (cur("programs") || []).find(x => String(x.id) === String(pid))
-           || (DB.programs || []).find(x => String(x.id) === String(pid));
-  if (!rec) return;
-  openModal("الإعدادات العامة للبرنامج",
-    "تنطبق على كلّ المستويات — لا تُخصَّص في مستوىً دون غيره",
-    prgGeneralCardHtml(rec),
-    `<button class="btn btn-ghost" data-action="close-modal">إغلاق</button>`);
-};
-
-window.prgDailySet = function (pid, field, v) {
-  const rec = prgDutyRec(pid); if (!rec) return;
-  const g = prgDailyOf(rec);
-  if (field === "minScore")       g.minScore  = Math.min(10, Math.max(0, Number(v) || 0));
-  else if (field === "maxErrors") g.maxErrors = Math.min(50, Math.max(0, Number(v) || 0));
-  else if (field === "allDuties") g.allDuties = !!v;
-  else if (field === "onFail")    g.onFail    = String(v || "block");
-  else return;
-  rec.dailyPass = g;
-  const el = document.getElementById(field === "minScore" ? "pgenScore"
-           : field === "maxErrors" ? "pgenErr" : "");
-  if (el) el.value = field === "minScore" ? g.minScore : g.maxErrors;
-  prgDutyCommit(rec, "حُفظ");
-};
 
 /* =========================================================================
    واجبات البرنامج — أربعةٌ أساسيةٌ تُسمّى وتُرتَّب وتُشترط وتُمنع
@@ -2905,21 +2804,52 @@ window.lvlView = function (id) {
                الإعداداتُ والإغلاق. والتعديلُ نفسُه باقٍ في جدول البرامج
                (زرُّ القلم في صفّ البرنامج → window.prgForm) */ ""}
           ${/* زرُّ الإعدادات أُزيل من الرأس بطلبٍ صريح؛ «الإعدادات العامة»
-               عادت بطاقةً في المتن ولها سهمُ طيّ كبقيّة البطاقات، ودالّةُ
-               window.prgGenOpen باقيةٌ تفتحها نافذةً عند الحاجة. */ ""}
+               أُزيلت بعدُ من الصفحة كذلك، وحُذفت
+               window.prgGenOpen في ٧٦٢ لأنّها لا تُنادى. */ ""}
           <button class="modal-close" data-action="close-panel">${ic("x", 18)}</button>
         </div>
       </div>
 
       <div class="panel-body sp-body">
-        <div class="sp-stats sp-wide2">
+        ${prgvStats(stat, lvls, id, studs, done, avg, p2)}
+
+        ${prgvInfoCard(fixed, info, p2, tr, sess)}
+
+        ${/* «الإعدادات العامة» أُزيلت من الصفحة بطلبٍ صريح. الفتراتُ اليومية
+             تبقى في نموذج البرنامج (pgSessions)، والشرطُ اليوميّ للتجاوز
+             محفوظٌ في السجلّ (dailyPass) ولم يُمسّ. */ ""}
+        ${prgDutiesCardHtml(p2)}
+
+        ${fixed && String(p2.id) !== SARD_ID ? "" : dedCardHtml(p2)}
+
+        ${prgvPillarsCard(fixed, p2)}
+
+        ${prgvLevelsCard(fixed, p2, lvls)}
+
+        ${/* (٦٥٥) «طلابُ البرنامج» ودرجةُ الالتزام في «الخيارات» لا في التفاصيل — للبرنامج المثبَّت
+             (خياراتُه sysPrgSetup / sardSetup). وبرنامجُ المدير بلا لوحة خيارات: يبقيان هنا */ ""}
+        ${/* (٦٥٦) السردُ المحفوظ يبقى جدولُه وبطاقتُه في تفاصيله كما كانا — النقلُ إلى الخيارات للخطة الافتراضية */ fixed && String(p2.id) !== SARD_ID ? "" : prgStudentsSection(p2)}
+
+      </div>
+    </aside>`);
+  prgvFolds();   /* أسهمُ الطيّ تُضاف بعد الرسم لكلّ بطاقة */
+};
+
+/* جزءٌ من lvlView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function prgvStats(stat, lvls, id, studs, done, avg, p2) {
+  return `
+    <div class="sp-stats sp-wide2">
           ${stat("المستويات", toArabicDigits(lvls.length || lvlCount(id)), "", "layers")}
           ${stat("الطلاب", toArabicDigits(studs.length), toArabicDigits(done) + " أتمّوا", "users")}
           ${stat("متوسط الإنجاز", avg + "%", `<div class="progress green"><span data-pct="${avg}"></span></div>`, "graph")}
           ${stat("الوحدة", esc(p2.unit || "—"), esc(p2.direction || ""), "flag")}
-        </div>
+        </div>`;
+}
 
-        <section class="sp-card sp-wide2">
+/* جزءٌ من lvlView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function prgvInfoCard(fixed, info, p2, tr, sess) {
+  return `
+    <section class="sp-card sp-wide2">
           <div class="sp-cardhead">${ic("info", 17)}
             <div><h3>بيانات البرنامج</h3><p>ما ضُبط له ويُورَّث لما تحته</p></div></div>
           <div class="sp-grid">${fixed ? `
@@ -2929,16 +2859,13 @@ window.lvlView = function (id) {
             ${info("الفترات اليومية", sess.length ? sess.join(" · ") : "—")}`
             : prgLiveFields(p2, sess)}
           </div>
-        </section>
+        </section>`;
+}
 
-        ${/* «الإعدادات العامة» أُزيلت من الصفحة بطلبٍ صريح. الفتراتُ اليومية
-             تبقى في نموذج البرنامج (pgSessions)، والشرطُ اليوميّ للتجاوز
-             محفوظٌ في السجلّ (dailyPass) ولم يُمسّ. */ ""}
-        ${prgDutiesCardHtml(p2)}
-
-        ${fixed && String(p2.id) !== SARD_ID ? "" : dedCardHtml(p2)}
-
-        ${fixed ? (function () {
+/* جزءٌ من lvlView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function prgvPillarsCard(fixed, p2) {
+  return `
+    ${fixed ? (function () {
           /* الإعدادُ المحفوظ يُعرض في صفحة البرنامج: ضبطَه المشرفُ مرّةً
              فيجب أن يراه حين يفتح البرنامج، لا أن يفتح شاشةَ الإعداد
              ليتذكّر ما اختار. القيمُ من settings.sysPrgCfg نفسِها. */
@@ -3003,9 +2930,13 @@ window.lvlView = function (id) {
             ${String(p2.id) === SARD_ID ? "" :
               `<div class="pil-commit">حالة الالتزام: <strong>${esc(commitH)}</strong></div>`}
           </section>`;
-        })() : ""}
+        })() : ""}`;
+}
 
-        ${fixed ? `<section class="sp-card sp-wide2" data-lvprog="${esc(p2.id)}">
+/* جزءٌ من lvlView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function prgvLevelsCard(fixed, p2, lvls) {
+  return `
+    ${fixed ? `<section class="sp-card sp-wide2" data-lvprog="${esc(p2.id)}">
           <div class="sp-cardhead">${ic("layers", 17)}
             <div><h3>المستويات</h3><p>النطاق القرآني لكلٍّ وعدد طلابه</p></div>
             <span class="sp-count">${toArabicDigits(lvls.length)}</span></div>
@@ -3021,16 +2952,8 @@ window.lvlView = function (id) {
                 onclick="window.lvDetail('${jsAttr(lv.id)}')">التفاصيل</button></td>
             </tr>`).join("")}</tbody></table></div></div>`
             : `<div class="qg-empty">لا مستويات مسجَّلة لهذا البرنامج</div>`}
-        </section>` : lvbSection(p2.id, lvls)}
-
-        ${/* (٦٥٥) «طلابُ البرنامج» ودرجةُ الالتزام في «الخيارات» لا في التفاصيل — للبرنامج المثبَّت
-             (خياراتُه sysPrgSetup / sardSetup). وبرنامجُ المدير بلا لوحة خيارات: يبقيان هنا */ ""}
-        ${/* (٦٥٦) السردُ المحفوظ يبقى جدولُه وبطاقتُه في تفاصيله كما كانا — النقلُ إلى الخيارات للخطة الافتراضية */ fixed && String(p2.id) !== SARD_ID ? "" : prgStudentsSection(p2)}
-
-      </div>
-    </aside>`);
-  prgvFolds();   /* أسهمُ الطيّ تُضاف بعد الرسم لكلّ بطاقة */
-};
+        </section>` : lvbSection(p2.id, lvls)}`;
+}
 
 /* =========================================================================
    درجة الالتزام وتقييم الأداء — آلية الخصم لكل ركن
@@ -4800,16 +4723,6 @@ function lvRepeatPending(plan, rg) {
   return false;
 }
 
-function lvxStudents(pid, levelName) {
-  const s = new Set();
-  (cur("plans") || []).forEach(p => {
-    if (String(p.programId) !== String(pid)) return;
-    if (levelName && String(p.level) !== String(levelName)) return;
-    if (p.studentId) s.add(String(p.studentId));
-  });
-  return s.size;
-}
-
 
 window.lvxForm = function (id) {
   if (!LVX.prog) { showToast("اختر البرنامج أولاً", "warn"); return; }
@@ -4957,29 +4870,6 @@ window.lvxSave = function () {
   });
 };
 
-window.lvxDelete = function (id) {
-  const l = (DB.levels || []).find(x => String(x.id) === String(id));
-  if (!l) return;
-  const n = lvxStudents(l.programId, l.name);
-  /* المرتبطة بالمعرّف تُحصى وحدها: هي التي ينقطع ربطها فعلاً */
-  const linked = (cur("plans") || []).filter(p => String(p.levelId) === String(l.id)).length;
-
-  openModal("حذف المستوى", "",
-    noteCard(`سيُحذف المستوى <strong>${esc(l.name)}</strong> نهائياً.` +
-      (n ? ` ويرتبط باسمه <strong>${toArabicDigits(n)}</strong> طالباً` +
-           (linked ? ` منها <strong>${toArabicDigits(linked)}</strong> خطة مربوطة بمعرّفه` : "") +
-           ` — الخطط لا تُحذف، لكنها تفقد ارتباطها بسجل المستوى.` : "")),
-    `<button class="btn btn-danger" onclick="window.lvxDeleteDo('${jsAttr(id)}')">حذف نهائي</button>
-     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
-};
-
-window.lvxDeleteDo = function (id) {
-  const i = (DB.levels || []).findIndex(x => String(x.id) === String(id));
-  if (i > -1) { DB.levels.splice(i, 1); persistDelete("levels", id); }
-  closeModal();
-  showToast("حُذف المستوى", "success");
-  mount();
-};
 
 /* استيراد الأسماء الواردة في الخطط بلا سجل */
 window.lvxImport = function () {
@@ -5041,24 +4931,6 @@ window.lvxLinkPlans = function () {
     mount();
     return true;
   });
-};
-
-/* الترتيب: تحريك بخطوة واحدة أعلى أو أسفل — أوضح من كتابة رقم بلا مرجع */
-window.lvxMove = function (id, dir) {
-  const rows = lvxOf(LVX.prog);
-  const i = rows.findIndex(x => String(x.id) === String(id));
-  const j = i + (dir === "up" ? -1 : 1);
-  if (i < 0 || j < 0 || j >= rows.length) return;
-
-  const a = rows[i], b = rows[j];
-  const _ua = objUndo(a), _ub = objUndo(b);
-  const t = Number(a.order) || i + 1;
-  a.order = Number(b.order) || j + 1;
-  b.order = t;
-
-  /* (٧٣٢) المرفوضُ يعود لترتيبه — كان يبقى مبدَّلاً في الشاشة وحدَها */
-  mount();
-  return Promise.all([saveOrUndo("levels", a, _ua), saveOrUndo("levels", b, _ub)]).then(r => r.every(Boolean));
 };
 
 

@@ -72,52 +72,6 @@ function adminSettings() {
    ومنطقُ الرفع مشتركٌ مع الطالب — دالّةٌ واحدة تكتب في المجموعتين، فلا
    تفترقان بتعديلٍ في إحداهما.
    ========================================================================= */
-function teacherProfileCard() {
-  const t = myTeacherRecord();
-  if (!t) return "";
-
-  const mine = (cur("circles") || []).filter(c =>
-    c && (String(c.teacherId) === String(t.id) ||
-      (Array.isArray(c.assistants) && c.assistants.indexOf(String(t.id)) > -1)));
-
-  const kids = (cur("students") || []).filter(st =>
-    st && st.status !== "متوقف" &&
-    mine.some(c => String(c.id) === String(st.circleId))).length;
-
-  const bits = [
-    ["الحلقات", toArabicDigits(mine.length)],
-    ["الطلاب",  toArabicDigits(kids)],
-    ["المسجد",  t.mosque || "—"],
-    ["التخصّص", t.spec || t.qual || "—"]
-  ];
-
-  return `<div class="card stp-card tpf-hero">
-    <div class="stp-top">
-      <div class="stp-av">${t.photo
-        ? `<img src="${esc(t.photo)}" alt="">`
-        : `<span>${initials(t.name)}</span>`}</div>
-
-      <div class="stp-id">
-        <strong>${esc(t.name || "—")}</strong>
-        <div class="muted">${esc(mine.map(c => c.name).join(" · ") || "بلا حلقة")}</div>
-        <div class="stp-acts">
-          <button class="btn btn-soft btn-sm"
-            onclick="document.getElementById('tpf_input').click()">
-            ${ic("plus", 14)} ${t.photo ? "تغيير الصورة" : "إضافة صورة"}</button>
-          ${t.photo ? `<button class="btn btn-ghost btn-sm"
-            onclick="window.pfClear('teachers','${jsAttr(t.id)}')">${ic("x", 14)} إزالة</button>` : ""}
-        </div>
-      </div>
-    </div>
-
-    <div class="stp-bits">
-      ${bits.map(([h, v]) => `<div><span>${esc(h)}</span><b>${esc(v)}</b></div>`).join("")}
-    </div>
-
-    <input type="file" id="tpf_input" accept="image/*" style="display:none"
-      onchange="window.pfPick(this, 'teachers', '${jsAttr(t.id)}')">
-  </div>`;
-}
 
 /* =========================================================================
    رفع الصورة — مشتركٌ بين الطالب والمعلّم
@@ -1322,37 +1276,6 @@ window.notifReadAll = function () {
   });
 };
 
-const NTF = { open: false };
-window.notifToggle = function () { NTF.open = !NTF.open; mount(); };
-
-function tchNotifBox() {
-  const list = tchNotifs();
-  const unread = list.filter(n => !n.read).length;
-  const show = list.slice(0, NTF.open ? 25 : 3);
-
-  return `<div class="ntf-box">
-    <div class="ntf-head">
-      <span class="ntf-ttl">${ic("bell", 18)} التنبيهات
-        ${unread ? `<b class="ntf-dot">${toArabicDigits(unread)}</b>` : ""}</span>
-      <div class="ntf-acts">
-        ${unread ? `<button type="button" class="ntf-mini" onclick="window.notifReadAll()">تعليم الكل مقروءاً</button>` : ""}
-        ${list.length > 3 ? `<button type="button" class="ntf-mini" onclick="window.notifToggle()">${
-          NTF.open ? "طيّ" : "عرض الكل"}</button>` : ""}
-      </div>
-    </div>
-    ${show.length ? `<div class="ntf-list">${show.map(n => {
-      const k = NOTIF_KINDS[n.kind] || NOTIF_KINDS.info;
-      return `<button type="button" class="ntf-row ${n.read ? "" : "new"} nt-${esc(k.tone)}"
-        onclick="window.notifRead('${jsAttr(n.id)}')">
-        <span class="ntf-ico">${ic(k.icon, 16)}</span>
-        <span class="ntf-txt"><strong>${esc(n.title || k.h)}</strong>
-          <small>${esc(n.text || "")}</small></span>
-        <span class="ntf-time">${urqDate(n.ts)}</span>
-      </button>`;
-    }).join("")}</div>`
-    : `<div class="ntf-empty">لا تنبيهات</div>`}
-  </div>`;
-}
 
 /* =========================================================================
    تحضيرُ المعلّم نفسِه — زرٌّ صغيرٌ بجوار التنبيهات
@@ -2238,39 +2161,44 @@ function asgProjectStarts(list, sid, dateISO, saved) {
       return;
     }
 
-    Promise.resolve(rangeEnd(baseS, baseA, (Number(a.qty) || 0) * n, a.unit, dir))
-      .then(function (e) {
-        if (!e || !(Number(e.surah) > 0)) { TSTU_PRE_START[key] = 0; return; }
-        const nx = stepFrom(Number(e.surah), Number(e.ayah), dir);
-        if (!nx || !(Number(nx.s) > 0)) { TSTU_PRE_START[key] = 0; return; }
-        if (Number(nx.a) > 0) {
-          TSTU_PRE_START[key] = [Number(nx.s), Number(nx.a)];
-          mount();
-          return;
-        }
-        /* =================================================================
-           والتنازليُّ يعبر حدَّ السورة فتعود آيتُه صفراً
-           -------------------------------------------------------------------
-           stepFrom تُعلّم الصفرَ (needEnd) حين يقع الموضعُ على أوّل سورةٍ
-           فيكون التالي آخرَ التي قبلها — ورقمُ آخرِ آيةٍ لا يُعرف إلّا من
-           جدول المصحف. وكانت الدالّةُ تردُّ الصفرَ وتنصرف، فيبقى اليومُ
-           على موضعِ أمسِه بعينه: «الناس ١» في السبت والأحد سواء.
-
-           فيُسأل الجدولُ عن آخر آياتها كما تفعل fixBackwardStarts
-           بالواجبات المخزونة — ولا جدولَ أسماءٍ ولا تقديرَ هنا.
-           ================================================================= */
-        if (typeof Quran === "undefined" || !Quran.ayahCount) {
-          TSTU_PRE_START[key] = 0; return;
-        }
-        return Promise.resolve(Quran.ayahCount(Number(nx.s))).then(function (c) {
-          const _a = Number(c) || 0;
-          if (!_a) { TSTU_PRE_START[key] = 0; return; }
-          TSTU_PRE_START[key] = [Number(nx.s), _a];
-          mount();
-        });
-      })
-      .catch(function () { TSTU_PRE_START[key] = 0; });
+    asgProjectFwd(baseS, baseA, a, n, dir, key);
   });
+}
+
+/* جزءٌ من asgProjectStarts — مستخرَجٌ بلا تغيير (٧٦٢) */
+function asgProjectFwd(baseS, baseA, a, n, dir, key) {
+  Promise.resolve(rangeEnd(baseS, baseA, (Number(a.qty) || 0) * n, a.unit, dir))
+    .then(function (e) {
+      if (!e || !(Number(e.surah) > 0)) { TSTU_PRE_START[key] = 0; return; }
+      const nx = stepFrom(Number(e.surah), Number(e.ayah), dir);
+      if (!nx || !(Number(nx.s) > 0)) { TSTU_PRE_START[key] = 0; return; }
+      if (Number(nx.a) > 0) {
+        TSTU_PRE_START[key] = [Number(nx.s), Number(nx.a)];
+        mount();
+        return;
+      }
+      /* =================================================================
+         والتنازليُّ يعبر حدَّ السورة فتعود آيتُه صفراً
+         -------------------------------------------------------------------
+         stepFrom تُعلّم الصفرَ (needEnd) حين يقع الموضعُ على أوّل سورةٍ
+         فيكون التالي آخرَ التي قبلها — ورقمُ آخرِ آيةٍ لا يُعرف إلّا من
+         جدول المصحف. وكانت الدالّةُ تردُّ الصفرَ وتنصرف، فيبقى اليومُ
+         على موضعِ أمسِه بعينه: «الناس ١» في السبت والأحد سواء.
+
+         فيُسأل الجدولُ عن آخر آياتها كما تفعل fixBackwardStarts
+         بالواجبات المخزونة — ولا جدولَ أسماءٍ ولا تقديرَ هنا.
+         ================================================================= */
+      if (typeof Quran === "undefined" || !Quran.ayahCount) {
+        TSTU_PRE_START[key] = 0; return;
+      }
+      return Promise.resolve(Quran.ayahCount(Number(nx.s))).then(function (c) {
+        const _a = Number(c) || 0;
+        if (!_a) { TSTU_PRE_START[key] = 0; return; }
+        TSTU_PRE_START[key] = [Number(nx.s), _a];
+        mount();
+      });
+    })
+    .catch(function () { TSTU_PRE_START[key] = 0; });
 }
 
 /* =========================================================================
@@ -2407,21 +2335,13 @@ function tcrcMarks(sid) {
    («الحفظ منجَز» و«المراجعة منجَزة»)، والنقطتان تُغنيان عن المطابقة فلا
    يقع لحنٌ مع نوعٍ تُسمّيه الإدارةُ باسمٍ جديد.
    ========================================================================= */
-function tcrcSummary(sid) {
-  const list = tcrcDuties(sid);
-  if (!list.length) return null;
-  const txt = list.map(a => (a.kindName || a.kind || "واجب") + ": " +
-    (a.status === "done" ? "منجَز" : "متبقٍ")).join("، ");
-  const done = list.filter(a => a.status === "done").length;
-  return { txt: txt, tone: done === list.length ? "all" : (done ? "some" : "none") };
-}
 
 /* السطرُ الثاني: حالُ الواجبات إن كانت، وإلا المستوى والحلقة كما كان */
 function tcrcSubLine(s) {
   /* «شيل الكلام الذي تحت»: سطرُ ملخّص الواجبات («حفظ جديد: متبقٍ، مراجعة:
      متبقٍ») رُفع من تحت الاسم، فيبقى المستوى وحدَه. وحالُ الواجبات باقيةٌ
      في علامات الصفّ (tcrcMarks) وفي صفحة الطالب.
-     ولم تُحذف tcrcSummary: هي كما هي لمن ينادها. */
+     ودالّتُه tcrcSummary حُذفت في ٧٦٢ لأنّها لا تُنادى — وهي في تاريخ git. */
   return `<small>${esc(stuLevelName(s) || s.circle || "—")}</small>` + stuLvDoneBadge(s);
 }
 
@@ -3762,35 +3682,6 @@ function tstuRange(a) {
              toArabicDigits(asgAyahShown(a.toS, a.toA || 1)) : "");
 }
 
-/* زرُّ «إضافة واجب» لهذا الطالب — يُعيد استعمال نافذة الواجب اليدويّ
-   نفسِها، محدَّداً فيها هذا الطالبُ وحدَه. فلا نافذةَ ثانيةٌ ولا حقولٌ
-   مكرَّرة: النوعُ والمدى والمقدارُ والتاريخُ كلُّها قائمةٌ فيها. */
-window.tstuAddDuty = function (sid) {
-  if (teacherPastRO(tstuDay())) { teacherPastROToast(); return; }
-  if (!teacherCan("editPlan")) {
-    showToast("لا تملك صلاحية تعديل الخطة", "warn"); return;
-  }
-  try {
-    const sel = dutySel();
-    if (sel) { Object.keys(sel).forEach(k => { delete sel[k]; }); sel[String(sid)] = true; }
-  } catch (e) { softFail("tstuAddDuty", e); }
-  STATE.dutyDay = tstuDay() === tstuToday() ? "today" : STATE.dutyDay;
-  /* =======================================================================
-     الواجبُ يُضاف في اليوم المعروض لا في يومٍ آخر
-     -----------------------------------------------------------------------
-     «أضفتُ واجباً ولم تظهر لي أيُّ علامات»: في النظام حالتا يومٍ مستقلّتان
-     — TSTU.day لشاشة الطالب، و STATE.attDate لشاشة الحضور والحلقة. وكانت
-     نافذةُ الإضافة تأخذ تاريخَها من attDate() أو من بقيّةِ فتحةٍ سابقة
-     (MANU.date = MANU.date || attDate())، لا من اليوم الذي ينظر إليه
-     صاحبُها. فيُكتب الواجبُ في يومٍ لا يراه، ويبقى موضعُ العلامات خالياً
-     وهو يظنُّ الإضافةَ لم تقع — وقد وقعت في يومٍ آخر.
-     قِيس: اليومُ المعروض ٢٠٢٦-١٠-٠٩ والواجبُ كُتب في ٢٠٢٦-١٠-١٠.
-     فيُضبط التاريخُ صراحةً على اليوم المعروض قبل فتح النافذة. وهو قابلٌ
-     للتغيير من حقل التاريخ داخلها كما كان — الضبطُ ابتداءٌ لا قيد.
-     ======================================================================= */
-  MANU.date = tstuDay();
-  modalBulkDuty();
-};
 
 /* =========================================================================
    زرُّ «إضافة واجب» رُفع عن شاشة المعلّم
@@ -3801,17 +3692,10 @@ window.tstuAddDuty = function (sid) {
    في يومه تقسيمُ واجبه على جلسات — وهو قائمٌ في نافذة الواجب نفسِها
    (زرّ «تقسيم» بصلاحية splitDuty) لم يُمسّ.
 
-   ولم تُحذف الدالّتان: tstuDutyAddBtn و tstuAddDuty باقيتان كما هما،
-   ونافذةُ الواجب اليدويّ modalBulkDuty تعمل كما كانت من شاشة الإدارة
-   (data-action="bulk-duty"). فمن أراد إعادةَ الزرّ ردَّ نداءَيه إلى
-   tstuDutyCards — وهما الموضعان اللذان رُفعا.
+   والدالّتان tstuDutyAddBtn و tstuAddDuty حُذفتا في ٧٦٢ لأنّهما لا تُناديان — وهما في تاريخ
+   git لمن أراد إعادةَ الزرّ. ونافذةُ الواجب اليدويّ modalBulkDuty تعمل كما كانت من شاشة الإدارة
+   (data-action="bulk-duty").
    ========================================================================= */
-function tstuDutyAddBtn(st) {
-  if (!teacherCan("editPlan")) return "";
-  return `<button type="button" class="btn btn-soft btn-sm tdt-add"
-    onclick="window.tstuAddDuty('${jsAttr(String(st.id))}')"
-    >${ic("plus", 15)} إضافة واجب</button>`;
-}
 
 function tstuDutyCards(st) {
   const d = tstuDay();
@@ -4756,32 +4640,10 @@ function tsdReactSheet(cfg) {
 
     /* فهرسُ المصحف يصل متأخّراً أحياناً: يُشترَك في طابور انتظاره نفسِه
        فتُعاد الصحيفةُ رسماً بقوائمَ مملوءة — لا بتخمين وقت. */
-    R.useEffect(function () {
-      if (surahs.length) return;
-      let alive = true;
-      const take = function () {
-        if (!alive) return;
-        if (typeof QSURAHS !== "undefined" && QSURAHS && QSURAHS.length) setSurahs(QSURAHS);
-      };
-      try {
-        if (typeof QSURAHS_WAIT !== "undefined" && QSURAHS_WAIT) QSURAHS_WAIT.push(take);
-      } catch (e) { softFail("tsdReactSheet", e); }
-      const ids = [300, 900, 1800].map(function (ms) { return setTimeout(take, ms); });
-      return function () { alive = false; ids.forEach(clearTimeout); };
-    }, [surahs.length]);
+    R.useEffect(tsdSurahWaitOf(surahs, setSurahs), [surahs.length]);
 
     /* بعد كلّ رسمٍ: حدودُ خانات الآيات من الكود القائم — هو صاحبُها */
-    R.useEffect(function () {
-      try { window.ayahCapAll(document.getElementById("modalRoot") || document); } catch (e) { softFail("tsdReactSheet", e); }
-      try {
-        const tAm = document.getElementById("tsd_tA");
-        if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
-            tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
-      } catch (e) { softFail("tsdReactSheet", e); }
-      try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdReactSheet", e); }
-      /* وبعد كلّ رسمٍ: المنتهى لا يقف عند الابتداء */
-      try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdReactSheet", e); }
-    });
+    R.useEffect(tsdSheetSyncOf(a));
 
     /* وسمُ يدِ المعلّم: لا يُوسَم ما أطلقه النظامُ نفسُه — tsdQtyRange
        تكتب في سورة المنتهى وتُطلق change وهي تعلِّم __tsdSys، فيُحترم. */
@@ -4802,126 +4664,11 @@ function tsdReactSheet(cfg) {
        change. فيُنصَت إليه، فيتبعه الزرُّ الظاهر — فلا يفترق ما يُرى عمّا
        يقرؤه الحفظ.
        ===================================================================== */
-    const SurahPick = function (props) {
-      const [open, setOpen] = R.useState(false);
-      const [q, setQ] = R.useState("");
-      const [cur, setCur] = R.useState(String(props.value || 1));
-      const boxRef = R.useRef(null);
-
-      /* نقرةٌ خارج اللوحة تُغلقها */
-      R.useEffect(function () {
-        if (!open) return;
-        const away = function (e) {
-          if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener("mousedown", away);
-        return function () { document.removeEventListener("mousedown", away); };
-      }, [open]);
-
-      const label = function () {
-        const n = Number(cur) || 0;
-        /* الأرقامُ عربيةٌ كعُرف المشروع — والقيمةُ في <select> لاتينيةٌ كما
-           يقرؤها الحفظ، فلا يتأثّر بها شيء. */
-        const rec = surahs.find(function (x) { return Number(x.i) === n; });
-        /* «عايز اسم السورة وليس ترتيب السورة — لو هي الأنفال تبان برّا»:
-           الزرُّ الظاهرُ يحمل الاسمَ وحدَه. والرقمُ باقٍ داخلَ اللوحة أمام
-           كلّ سورةٍ ليُبحَث به، وباقٍ في قيمة <select> كما يقرؤها الحفظ. */
-        return rec ? rec.n : (surahName(n) || "—");
-      };
-
-      /* (٤٦٩ب) «ترتيبُ السور على اتجاه الطالب»: من يسير «من الناس» تُعرض له
-         السورُ من الناس إلى الفاتحة، ومن يسير «من الفاتحة» من الفاتحة إلى
-         الناس. ترتيبُ العرض وحدَه — القائمةُ الأصليّةُ وقيمُها كما هي. */
-      const ordered = props.back ? surahs.slice().reverse() : surahs;
-      const hits = function () {
-        const s = String(q).trim().replace(/\s+/g, " ");
-        if (!s) return ordered;
-        /* بحثٌ بالاسم وبرقم السورة معاً */
-        return ordered.filter(function (x) {
-          return String(x.n).indexOf(s) > -1 || String(x.i) === s ||
-                 String(x.i).indexOf(s) === 0;
-        });
-      };
-
-      const pick = function (i) {
-        const el = document.getElementById(props.id);
-        setCur(String(i)); setOpen(false); setQ("");
-        if (!el) return;
-        el.value = String(i);
-        /* حدثُ يدٍ لا حدثُ نظام: يُوسَم تعديلاً كما لو بُدّلت القائمة */
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      };
-
-      const list = hits();
-      return h("span", { className: "sura-pick", ref: boxRef },
-        /* القائمةُ الأصليّةُ مخفيّةٌ وباقيةٌ — هي مصدرُ الحقيقة للحفظ */
-        h("select", {
-          id: props.id, className: "tsd-in tsd-sura sura-src",
-          defaultValue: String(props.value || 1), "aria-hidden": "true", tabIndex: -1,
-          onChange: function (e) {
-            setCur(String(e.target.value));
-            if (props.onChange) props.onChange(e);
-          }
-        }, surahs.length
-            ? surahs.map(function (x) {
-                return h("option", { key: x.i, value: x.i }, x.i + ". " + x.n);
-              })
-            : [h("option", { key: "one", value: Number(props.value) || 1 },
-                 surahName(props.value) || "—")]),
-        h("button", {
-          type: "button", className: "sura-btn" + (open ? " on" : ""),
-          "aria-expanded": open ? "true" : "false", "aria-label": props.label,
-          onClick: function () { setOpen(!open); setQ(""); }
-        }, h("span", { className: "sura-cur" }, label()),
-           h("span", { className: "sura-caret" }, "▾")),
-        open ? h("span", { className: "sura-pop" },
-          h("input", {
-            className: "sura-q", autoFocus: true, value: q,
-            placeholder: "ابحث باسم السورة أو رقمها…",
-            onChange: function (e) { setQ(e.target.value); },
-            onKeyDown: function (e) {
-              if (e.key === "Escape") setOpen(false);
-              if (e.key === "Enter" && list.length) { e.preventDefault(); pick(list[0].i); }
-            }
-          }),
-          h("span", { className: "sura-list" },
-            list.length
-              ? list.map(function (x) {
-                  return h("button", {
-                    key: x.i, type: "button",
-                    className: "sura-opt" + (String(x.i) === String(cur) ? " on" : ""),
-                    onClick: function () { pick(x.i); }
-                  }, h("b", null, toArabicDigits(x.i)), x.n);
-                })
-              : h("span", { className: "sura-none" }, "لا سورةَ بهذا الاسم")),
-          h("span", { className: "sura-foot" },
-            toArabicDigits(list.length) + " من " + toArabicDigits(surahs.length || 114))) : null);
-    };
+    const SurahPick = tsdSurahPickOf(R, surahs, h);
 
     /* خانةُ الآية: قائمةٌ بلا خياراتٍ من React — ayahCap تملؤها بحدودها،
        وهي التي تعرف عدَّ كلّ سورةٍ وحدَّ «إلى» بعد «من». */
-    const stepBox = function (o) {
-      return h("span", { className: "rcv-step" },
-        h("button", { type: "button", className: "rcv-pm", "aria-label": "زيادة " + o.label,
-                      onClick: function () { window.numStep(o.id, 1); } }, "+"),
-        h("select", {
-          id: o.id, className: "tsd-in tsd-ayah-n rcv-num rcv-pick",
-          "aria-label": o.label, defaultValue: String(o.value),
-          "data-sura": o.sura, "data-shown": "1",
-          "data-sync": o.sync || undefined,
-          "data-after": o.after || undefined,
-          "data-after-sura": o.afterSura || undefined,
-          onChange: function () {
-            touch();
-            window.ayahCap(o.id);
-            if (o.sync) window.ayahCap(o.sync);
-            if (o.qty) window.tsdQtyRange(1);
-            if (o.manual) window.tsdToManual();
-          }
-        }, h("option", { value: String(o.value) }, toArabicDigits(Number(o.value) || 1))),
-        h("button", { type: "button", className: "rcv-pm", "aria-label": "إنقاص " + o.label,
-                      onClick: function () { window.numStep(o.id, -1); } }, "−"));
-    };
+    const stepBox = tsdStepBoxOf(h, touch);
 
 
     const rows = [];
@@ -5016,6 +4763,163 @@ function tsdReactSheet(cfg) {
 
     return h("div", { className: "tsd-sheet", "data-dir": dir }, rows);
   };
+}
+
+/* جزءٌ من tsdReactSheet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdSurahWaitOf(surahs, setSurahs) {
+  return function () {
+      if (surahs.length) return;
+      let alive = true;
+      const take = function () {
+        if (!alive) return;
+        if (typeof QSURAHS !== "undefined" && QSURAHS && QSURAHS.length) setSurahs(QSURAHS);
+      };
+      try {
+        if (typeof QSURAHS_WAIT !== "undefined" && QSURAHS_WAIT) QSURAHS_WAIT.push(take);
+      } catch (e) { softFail("tsdReactSheet", e); }
+      const ids = [300, 900, 1800].map(function (ms) { return setTimeout(take, ms); });
+      return function () { alive = false; ids.forEach(clearTimeout); };
+    };
+}
+
+/* جزءٌ من tsdReactSheet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdSheetSyncOf(a) {
+  return function () {
+      try { window.ayahCapAll(document.getElementById("modalRoot") || document); } catch (e) { softFail("tsdReactSheet", e); }
+      try {
+        const tAm = document.getElementById("tsd_tA");
+        if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
+            tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
+      } catch (e) { softFail("tsdReactSheet", e); }
+      try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdReactSheet", e); }
+      /* وبعد كلّ رسمٍ: المنتهى لا يقف عند الابتداء */
+      try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdReactSheet", e); }
+    };
+}
+
+/* جزءٌ من tsdReactSheet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdStepBoxOf(h, touch) {
+  return function (o) {
+      return h("span", { className: "rcv-step" },
+        h("button", { type: "button", className: "rcv-pm", "aria-label": "زيادة " + o.label,
+                      onClick: function () { window.numStep(o.id, 1); } }, "+"),
+        h("select", {
+          id: o.id, className: "tsd-in tsd-ayah-n rcv-num rcv-pick",
+          "aria-label": o.label, defaultValue: String(o.value),
+          "data-sura": o.sura, "data-shown": "1",
+          "data-sync": o.sync || undefined,
+          "data-after": o.after || undefined,
+          "data-after-sura": o.afterSura || undefined,
+          onChange: function () {
+            touch();
+            window.ayahCap(o.id);
+            if (o.sync) window.ayahCap(o.sync);
+            if (o.qty) window.tsdQtyRange(1);
+            if (o.manual) window.tsdToManual();
+          }
+        }, h("option", { value: String(o.value) }, toArabicDigits(Number(o.value) || 1))),
+        h("button", { type: "button", className: "rcv-pm", "aria-label": "إنقاص " + o.label,
+                      onClick: function () { window.numStep(o.id, -1); } }, "−"));
+    };
+}
+
+/* جزءٌ من tsdReactSheet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdSurahPickOf(R, surahs, h) {
+  return function (props) {
+      const [open, setOpen] = R.useState(false);
+      const [q, setQ] = R.useState("");
+      const [cur, setCur] = R.useState(String(props.value || 1));
+      const boxRef = R.useRef(null);
+
+      /* نقرةٌ خارج اللوحة تُغلقها */
+      R.useEffect(function () {
+        if (!open) return;
+        const away = function (e) {
+          if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
+        };
+        document.addEventListener("mousedown", away);
+        return function () { document.removeEventListener("mousedown", away); };
+      }, [open]);
+
+      const label = function () {
+        const n = Number(cur) || 0;
+        /* الأرقامُ عربيةٌ كعُرف المشروع — والقيمةُ في <select> لاتينيةٌ كما
+           يقرؤها الحفظ، فلا يتأثّر بها شيء. */
+        const rec = surahs.find(function (x) { return Number(x.i) === n; });
+        /* «عايز اسم السورة وليس ترتيب السورة — لو هي الأنفال تبان برّا»:
+           الزرُّ الظاهرُ يحمل الاسمَ وحدَه. والرقمُ باقٍ داخلَ اللوحة أمام
+           كلّ سورةٍ ليُبحَث به، وباقٍ في قيمة <select> كما يقرؤها الحفظ. */
+        return rec ? rec.n : (surahName(n) || "—");
+      };
+
+      /* (٤٦٩ب) «ترتيبُ السور على اتجاه الطالب»: من يسير «من الناس» تُعرض له
+         السورُ من الناس إلى الفاتحة، ومن يسير «من الفاتحة» من الفاتحة إلى
+         الناس. ترتيبُ العرض وحدَه — القائمةُ الأصليّةُ وقيمُها كما هي. */
+      const ordered = props.back ? surahs.slice().reverse() : surahs;
+      const hits = function () {
+        const s = String(q).trim().replace(/\s+/g, " ");
+        if (!s) return ordered;
+        /* بحثٌ بالاسم وبرقم السورة معاً */
+        return ordered.filter(function (x) {
+          return String(x.n).indexOf(s) > -1 || String(x.i) === s ||
+                 String(x.i).indexOf(s) === 0;
+        });
+      };
+
+      const pick = function (i) {
+        const el = document.getElementById(props.id);
+        setCur(String(i)); setOpen(false); setQ("");
+        if (!el) return;
+        el.value = String(i);
+        /* حدثُ يدٍ لا حدثُ نظام: يُوسَم تعديلاً كما لو بُدّلت القائمة */
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+
+      const list = hits();
+      return h("span", { className: "sura-pick", ref: boxRef },
+        /* القائمةُ الأصليّةُ مخفيّةٌ وباقيةٌ — هي مصدرُ الحقيقة للحفظ */
+        h("select", {
+          id: props.id, className: "tsd-in tsd-sura sura-src",
+          defaultValue: String(props.value || 1), "aria-hidden": "true", tabIndex: -1,
+          onChange: function (e) {
+            setCur(String(e.target.value));
+            if (props.onChange) props.onChange(e);
+          }
+        }, surahs.length
+            ? surahs.map(function (x) {
+                return h("option", { key: x.i, value: x.i }, x.i + ". " + x.n);
+              })
+            : [h("option", { key: "one", value: Number(props.value) || 1 },
+                 surahName(props.value) || "—")]),
+        h("button", {
+          type: "button", className: "sura-btn" + (open ? " on" : ""),
+          "aria-expanded": open ? "true" : "false", "aria-label": props.label,
+          onClick: function () { setOpen(!open); setQ(""); }
+        }, h("span", { className: "sura-cur" }, label()),
+           h("span", { className: "sura-caret" }, "▾")),
+        open ? h("span", { className: "sura-pop" },
+          h("input", {
+            className: "sura-q", autoFocus: true, value: q,
+            placeholder: "ابحث باسم السورة أو رقمها…",
+            onChange: function (e) { setQ(e.target.value); },
+            onKeyDown: function (e) {
+              if (e.key === "Escape") setOpen(false);
+              if (e.key === "Enter" && list.length) { e.preventDefault(); pick(list[0].i); }
+            }
+          }),
+          h("span", { className: "sura-list" },
+            list.length
+              ? list.map(function (x) {
+                  return h("button", {
+                    key: x.i, type: "button",
+                    className: "sura-opt" + (String(x.i) === String(cur) ? " on" : ""),
+                    onClick: function () { pick(x.i); }
+                  }, h("b", null, toArabicDigits(x.i)), x.n);
+                })
+              : h("span", { className: "sura-none" }, "لا سورةَ بهذا الاسم")),
+          h("span", { className: "sura-foot" },
+            toArabicDigits(list.length) + " من " + toArabicDigits(surahs.length || 114))) : null);
+    };
 }
 
 /* تولّي الصحيفة بعد رسمها بالكود القائم — بلا وميضٍ ولا انتظار */
@@ -5130,11 +5034,7 @@ window.tstuDuty = function (id) {
   /* الاسمُ وحدَه في الخيارات كذلك — فالصحيفةُ الساقطةُ (بلا React) تقول
      ما تقوله صحيفةُ React سواءً بسواء. والقيمةُ رقمُ السورة كما كانت. */
   /* (٤٦٩ب) السورُ على اتجاه الطالب: «من الناس» تبدأ بالناس */
-  const sOpts = (sel) => (typeof QSURAHS !== "undefined" && QSURAHS)
-    ? (dirOf(a.direction) === "backward" ? QSURAHS.slice().reverse() : QSURAHS)
-        .map(x => `<option value="${x.i}"${Number(sel) === x.i ? " selected" : ""}>${
-        esc(x.n)}</option>`).join("")
-    : `<option value="${Number(sel) || 1}" selected>${esc(surahName(sel) || "—")}</option>`;
+  const sOpts = tsdSurahOpts(a);
 
   /* =======================================================================
      «شيل الثلاثةَ أزرار (تم التسميع · لم يسمّع · إعادة التسميع)، وحطّ زرَّ
@@ -5154,7 +5054,154 @@ window.tstuDuty = function (id) {
   const canRecite = !locked && !notYet && teacherCan("recite");
 
   openModal("تفاصيل الواجب", esc(a.kindName || t.h || ""),
-    `${locked ? `<div class="tsd-lock">${ic("check", 14)} واجبٌ معتمَدٌ — تفاصيلُه للعرض لا للتعديل</div>` : ""}
+    tsdBodyHtml(locked, notYet, a, t, canFrom, sOpts, fA0, canEnd, revDirRow, aDir, isRev, canEdit),
+    /* زرُّ الاعتماد في الذيل بجانب «حفظ التعديلات» باسم «تم التسميع» —
+       وهو يفتح تقييمَ الأداء (recvOpen) عبر tstuDutyResult كما كان. */
+    tsdFootHtml(canRecite, a, canEdit));
+
+  /* يدُ المعلّم تُوسَم على الصحيفة: حدثا change وinput لا يصدران إلا عن
+     تفاعلٍ بشريّ — فما كتبه النظامُ في القيم لا يُوسَم. ومنه يُعرف ما
+     يُحفظ عند «تم التسميع». */
+  tsdMarkHand();
+
+  /* =======================================================================
+     قائمتا السور تُملآن حين يصل فهرسُ المصحف
+     -----------------------------------------------------------------------
+     «عندما أفتح تفاصيل الواجب بعضَ الأحيان يظهر لي هذا الشكل»: قائمتا
+     «من» و«إلى» فارغتان وفيهما شرطةٌ، والترويسةُ تقول «– الآية ٩٧» بلا
+     اسم سورة.
+
+     والسببُ سباقٌ لا عطبٌ في البيانات: sOpts تبني الخياراتِ من QSURAHS،
+     فإن فُتحت النافذةُ قبل أن يصل فهرسُ المصحف رجعت إلى خيارٍ واحدٍ نصُّه
+     «—». وحين يصل الفهرسُ بعدها يُنادى mount() — وهو يُعيد رسمَ الصفحة لا
+     النافذةَ المفتوحة، فتبقى الشرطةُ أمام عينك. ورقمُ السورة لم يضع: هو
+     في value الخيار، ولذلك ظهرت الآيةُ صحيحةً ونصُّها كذلك.
+
+     فتُملأ القائمتان في موضعهما حين يصل الفهرس — من طابور انتظاره نفسِه
+     (QSURAHS_WAIT) لا بتخمين وقت. ويُصحَّح معها اسمُ السورة في الترويسة.
+     ولا تُمسّ قيمةٌ مختارة: تُعاد كما هي بعد الملء.
+     ======================================================================= */
+  const tsdFill = tsdFillOf(a);
+  tsdFill();
+  if ((typeof QSURAHS === "undefined" || !QSURAHS) &&
+      typeof QSURAHS_WAIT !== "undefined" && QSURAHS_WAIT) {
+    QSURAHS_WAIT.push(tsdFill);
+  }
+
+  /* ثمّ تتولّى React رسمَ الصحيفة إن وصلت مكتبتُها — وإن تعذّرت بقيت هذه
+     عاملةً كما هي. وشرطُ التولّي أن تكون الحقولُ قابلةً للتحرير: الصحيفةُ
+     المقفلةُ عرضٌ محضٌ لا حالةَ فيه تتغيّر. */
+  if (canEdit) {
+    try {
+      tsdReactTake(a, { canFrom: canFrom, canEnd: canEnd, locked: locked,
+                        canEdit: canEdit, isRev: isRev, revDirRow: revDirRow,
+                        fA0: fA0, typeName: t.h || "" });
+    } catch (e) { console.warn("tsdReactTake:", e); }
+  }
+  /* وحارسٌ زمنيٌّ معه: فهرسٌ وصل قبل فتح النافذة لا طابورَ له */
+  [300, 900, 1800].forEach(function (ms) { setTimeout(tsdFill, ms); });
+
+  /* نصُّ الآية الأولى: يُجلب من محرّك المصحف ثمّ يُوضع في موضعه */
+  tsdAyahLoad(a, fA0);
+};
+
+/* (٧٦٢) يدُ المعلّم تُوسَم على صحيفة الواجب المفتوحة (tsdTouch) — من tstuDuty */
+function tsdMarkHand() {
+  const sh = document.querySelector(".tsd-sheet");
+  if (!sh || !sh.addEventListener) return;
+  const mark = function (e) {
+    if (window.__tsdSys) return;          /* حدثٌ أطلقه النظامُ لا يدٌ */
+    const t = e && e.target;
+    if (t && t.id && String(t.id).indexOf("tsd_") === 0 &&
+        typeof window.tsdTouch === "function") window.tsdTouch();
+  };
+  sh.addEventListener("change", mark);
+  sh.addEventListener("input", mark);
+}
+
+/* (٧٦٢) نصُّ الآية الأولى في ترويسة صحيفة الواجب: يُجلب من محرّك المصحف ثمّ يُوضع في موضعه — من tstuDuty */
+function tsdAyahLoad(a, fA0) {
+  if (a.fromS && typeof window.Quran !== "undefined" && window.Quran.range) {
+    window.Quran.range(Number(a.fromS), Number(fA0),
+                       Number(a.fromS), Number(fA0))
+      .then(rows => {
+        const el = document.getElementById("tsdAyah");
+        if (el && rows && rows[0] && rows[0].w) el.textContent = rows[0].w.join(" ");
+      }).catch(() => {});
+  }
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdSurahOpts(a) {
+  return (sel) => (typeof QSURAHS !== "undefined" && QSURAHS)
+    ? (dirOf(a.direction) === "backward" ? QSURAHS.slice().reverse() : QSURAHS)
+        .map(x => `<option value="${x.i}"${Number(sel) === x.i ? " selected" : ""}>${
+        esc(x.n)}</option>`).join("")
+    : `<option value="${Number(sel) || 1}" selected>${esc(surahName(sel) || "—")}</option>`;
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdFillOf(a) {
+  return function () {
+    const box = document.getElementById("modalRoot");
+    if (!box) return;
+    if (typeof QSURAHS !== "undefined" && QSURAHS && QSURAHS.length) {
+      Array.prototype.forEach.call(box.querySelectorAll("select.tsd-sura"), function (sel) {
+        if (sel.options.length > 1) return;         /* مملوءةٌ أصلاً */
+        const cur = Number(sel.value) || 1;
+        sel.innerHTML = QSURAHS.map(function (x) {
+          return '<option value="' + x.i + '"' + (cur === x.i ? ' selected' : '') +
+                 '>' + x.i + '. ' + esc(x.n) + '</option>';
+        }).join("");
+        sel.value = String(cur);
+      });
+      const h = box.querySelector(".tsd-ayah-h");
+      if (h && h.dataset && h.dataset.s && /^\s*–/.test(h.textContent)) {
+        const nm = surahName(Number(h.dataset.s));
+        if (nm) h.textContent = nm + " – الآية " +
+          toArabicDigits(Number(h.dataset.a) || 1);
+      }
+    }
+    try { window.ayahCapAll(box); } catch (e) { softFail("tsdFill", e); }
+    /* «لمّا أضيف وجهاً بدايةً من الآية واحد تلقائياً النظامُ يعمل إلى
+       الآية ١١ — يعدّ الوجهَ ده إلى الآية كام ويحدّد هو»: فالمدى يُحسب
+       عند الفتح أيضاً، لا عند تبديل المقدار وحدَه. والمقدارُ هو الأصلُ
+       والمدى مُشتقٌّ منه — فما يُعرض هو ما يقوله جدولُ المصحف للمقدار
+       المحفوظ، لا رقمٌ قديمٌ بقي في السجلّ. ولا كتابةَ حتى تضغط الحفظ. */
+    /* -------------------------------------------------------------------
+       «مشكلةُ عدم حفظ التعديل الخاصّ بالواجب»
+       ومدىً عدّله المعلّمُ بيده وحفظه لا يُعاد حسابُه عند الفتح. فالحسبةُ
+       أعلاه للمدى الذي يقوله المقدار، وهي حقٌّ لواجبٍ لم يُمسَّ. أمّا ما
+       وسمه الحافظُ بـ edited فقرارُ معلّمٍ: كان يُكتب في السجلّ صحيحاً،
+       ثمّ تُعيد هذه الحسبةُ رسمَ «إلى» من المقدار عند كلّ فتحٍ — فيرى
+       المعلّمُ رقمَ النظام مكانَ رقمِه فيقول «تعديلي لم يُحفظ»، وهو محفوظ.
+       فيُوسَم الحقلُ يدويّاً فتسكت الحسبةُ غيرُ المُلزَمة (tsdQtyRange بلا
+       force)، ويبقى تبديلُ «من» أو الاتجاه يُعيد الحساب كما كان — فهما
+       يُنادانها مُلزَمةً. ولا حقلَ يُحذف ولا حسبةٌ تُلغى.
+       ------------------------------------------------------------------- */
+    try {
+      const tAm = document.getElementById("tsd_tA");
+      if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
+          tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
+    } catch (e) { softFail("tsdFill", e); }
+    try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdFill", e); }
+    /* وعند الفتح كذلك: مدًى قديمٌ محفوظٌ «من ٧٥ إلى ٧٥» يُصحَّح للعرض */
+    try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdFill", e); }
+  };
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdFootHtml(canRecite, a, canEdit) {
+  return `${canRecite ? `<button class="btn btn-primary" onclick="window.tstuDutyResult('${
+          jsAttr(a.id)}','done')">${ic("check", 16)} تم التسميع</button>` : ""}
+     ${canEdit ? `<button class="btn btn-soft" onclick="window.tstuDutySave('${jsAttr(a.id)}')">${
+          ic("check", 15)} حفظ التعديلات</button>` : ""}
+     <button class="btn btn-ghost" data-action="close-modal">إغلاق</button>`;
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tsdBodyHtml(locked, notYet, a, t, canFrom, sOpts, fA0, canEnd, revDirRow, aDir, isRev, canEdit) {
+  return `${locked ? `<div class="tsd-lock">${ic("check", 14)} واجبٌ معتمَدٌ — تفاصيلُه للعرض لا للتعديل</div>` : ""}
     ${!locked && notYet ? `<div class="tsd-lock tsd-soon">${ic("clock", 14)} واجبُ ${
       esc(dayNameOf(a.date) || "")} ${esc(hijriOf(a.date) || toArabicDigits(a.date))
       } — يُطَّلع عليه، ويُقيَّم في يومه</div>` : ""}
@@ -5224,123 +5271,8 @@ window.tstuDuty = function (id) {
              المطلوبُ وما سُمّع والباقي وسجلُّ الجلسات وحذفُ جلسة.
            · والجلساتُ المسجَّلةُ قبلُ لم تُمسّ: عددُها يظهر على بطاقة
              الواجب («N جلسة»)، وتفصيلُها في تلك النافذة.
-         =================================================================== -->`,
-    /* زرُّ الاعتماد في الذيل بجانب «حفظ التعديلات» باسم «تم التسميع» —
-       وهو يفتح تقييمَ الأداء (recvOpen) عبر tstuDutyResult كما كان. */
-    `${canRecite ? `<button class="btn btn-primary" onclick="window.tstuDutyResult('${
-          jsAttr(a.id)}','done')">${ic("check", 16)} تم التسميع</button>` : ""}
-     ${canEdit ? `<button class="btn btn-soft" onclick="window.tstuDutySave('${jsAttr(a.id)}')">${
-          ic("check", 15)} حفظ التعديلات</button>` : ""}
-     <button class="btn btn-ghost" data-action="close-modal">إغلاق</button>`);
-
-  /* يدُ المعلّم تُوسَم على الصحيفة: حدثا change وinput لا يصدران إلا عن
-     تفاعلٍ بشريّ — فما كتبه النظامُ في القيم لا يُوسَم. ومنه يُعرف ما
-     يُحفظ عند «تم التسميع». */
-  (function () {
-    const sh = document.querySelector(".tsd-sheet");
-    if (!sh || !sh.addEventListener) return;
-    const mark = function (e) {
-      if (window.__tsdSys) return;          /* حدثٌ أطلقه النظامُ لا يدٌ */
-      const t = e && e.target;
-      if (t && t.id && String(t.id).indexOf("tsd_") === 0 &&
-          typeof window.tsdTouch === "function") window.tsdTouch();
-    };
-    sh.addEventListener("change", mark);
-    sh.addEventListener("input", mark);
-  })();
-
-  /* =======================================================================
-     قائمتا السور تُملآن حين يصل فهرسُ المصحف
-     -----------------------------------------------------------------------
-     «عندما أفتح تفاصيل الواجب بعضَ الأحيان يظهر لي هذا الشكل»: قائمتا
-     «من» و«إلى» فارغتان وفيهما شرطةٌ، والترويسةُ تقول «– الآية ٩٧» بلا
-     اسم سورة.
-
-     والسببُ سباقٌ لا عطبٌ في البيانات: sOpts تبني الخياراتِ من QSURAHS،
-     فإن فُتحت النافذةُ قبل أن يصل فهرسُ المصحف رجعت إلى خيارٍ واحدٍ نصُّه
-     «—». وحين يصل الفهرسُ بعدها يُنادى mount() — وهو يُعيد رسمَ الصفحة لا
-     النافذةَ المفتوحة، فتبقى الشرطةُ أمام عينك. ورقمُ السورة لم يضع: هو
-     في value الخيار، ولذلك ظهرت الآيةُ صحيحةً ونصُّها كذلك.
-
-     فتُملأ القائمتان في موضعهما حين يصل الفهرس — من طابور انتظاره نفسِه
-     (QSURAHS_WAIT) لا بتخمين وقت. ويُصحَّح معها اسمُ السورة في الترويسة.
-     ولا تُمسّ قيمةٌ مختارة: تُعاد كما هي بعد الملء.
-     ======================================================================= */
-  const tsdFill = function () {
-    const box = document.getElementById("modalRoot");
-    if (!box) return;
-    if (typeof QSURAHS !== "undefined" && QSURAHS && QSURAHS.length) {
-      Array.prototype.forEach.call(box.querySelectorAll("select.tsd-sura"), function (sel) {
-        if (sel.options.length > 1) return;         /* مملوءةٌ أصلاً */
-        const cur = Number(sel.value) || 1;
-        sel.innerHTML = QSURAHS.map(function (x) {
-          return '<option value="' + x.i + '"' + (cur === x.i ? ' selected' : '') +
-                 '>' + x.i + '. ' + esc(x.n) + '</option>';
-        }).join("");
-        sel.value = String(cur);
-      });
-      const h = box.querySelector(".tsd-ayah-h");
-      if (h && h.dataset && h.dataset.s && /^\s*–/.test(h.textContent)) {
-        const nm = surahName(Number(h.dataset.s));
-        if (nm) h.textContent = nm + " – الآية " +
-          toArabicDigits(Number(h.dataset.a) || 1);
-      }
-    }
-    try { window.ayahCapAll(box); } catch (e) { softFail("tsdFill", e); }
-    /* «لمّا أضيف وجهاً بدايةً من الآية واحد تلقائياً النظامُ يعمل إلى
-       الآية ١١ — يعدّ الوجهَ ده إلى الآية كام ويحدّد هو»: فالمدى يُحسب
-       عند الفتح أيضاً، لا عند تبديل المقدار وحدَه. والمقدارُ هو الأصلُ
-       والمدى مُشتقٌّ منه — فما يُعرض هو ما يقوله جدولُ المصحف للمقدار
-       المحفوظ، لا رقمٌ قديمٌ بقي في السجلّ. ولا كتابةَ حتى تضغط الحفظ. */
-    /* -------------------------------------------------------------------
-       «مشكلةُ عدم حفظ التعديل الخاصّ بالواجب»
-       ومدىً عدّله المعلّمُ بيده وحفظه لا يُعاد حسابُه عند الفتح. فالحسبةُ
-       أعلاه للمدى الذي يقوله المقدار، وهي حقٌّ لواجبٍ لم يُمسَّ. أمّا ما
-       وسمه الحافظُ بـ edited فقرارُ معلّمٍ: كان يُكتب في السجلّ صحيحاً،
-       ثمّ تُعيد هذه الحسبةُ رسمَ «إلى» من المقدار عند كلّ فتحٍ — فيرى
-       المعلّمُ رقمَ النظام مكانَ رقمِه فيقول «تعديلي لم يُحفظ»، وهو محفوظ.
-       فيُوسَم الحقلُ يدويّاً فتسكت الحسبةُ غيرُ المُلزَمة (tsdQtyRange بلا
-       force)، ويبقى تبديلُ «من» أو الاتجاه يُعيد الحساب كما كان — فهما
-       يُنادانها مُلزَمةً. ولا حقلَ يُحذف ولا حسبةٌ تُلغى.
-       ------------------------------------------------------------------- */
-    try {
-      const tAm = document.getElementById("tsd_tA");
-      if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
-          tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
-    } catch (e) { softFail("tsdFill", e); }
-    try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdFill", e); }
-    /* وعند الفتح كذلك: مدًى قديمٌ محفوظٌ «من ٧٥ إلى ٧٥» يُصحَّح للعرض */
-    try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdFill", e); }
-  };
-  tsdFill();
-  if ((typeof QSURAHS === "undefined" || !QSURAHS) &&
-      typeof QSURAHS_WAIT !== "undefined" && QSURAHS_WAIT) {
-    QSURAHS_WAIT.push(tsdFill);
-  }
-
-  /* ثمّ تتولّى React رسمَ الصحيفة إن وصلت مكتبتُها — وإن تعذّرت بقيت هذه
-     عاملةً كما هي. وشرطُ التولّي أن تكون الحقولُ قابلةً للتحرير: الصحيفةُ
-     المقفلةُ عرضٌ محضٌ لا حالةَ فيه تتغيّر. */
-  if (canEdit) {
-    try {
-      tsdReactTake(a, { canFrom: canFrom, canEnd: canEnd, locked: locked,
-                        canEdit: canEdit, isRev: isRev, revDirRow: revDirRow,
-                        fA0: fA0, typeName: t.h || "" });
-    } catch (e) { console.warn("tsdReactTake:", e); }
-  }
-  /* وحارسٌ زمنيٌّ معه: فهرسٌ وصل قبل فتح النافذة لا طابورَ له */
-  [300, 900, 1800].forEach(function (ms) { setTimeout(tsdFill, ms); });
-
-  /* نصُّ الآية الأولى: يُجلب من محرّك المصحف ثمّ يُوضع في موضعه */
-  if (a.fromS && typeof window.Quran !== "undefined" && window.Quran.range) {
-    window.Quran.range(Number(a.fromS), Number(fA0),
-                       Number(a.fromS), Number(fA0))
-      .then(rows => {
-        const el = document.getElementById("tsdAyah");
-        if (el && rows && rows[0] && rows[0].w) el.textContent = rows[0].w.join(" ");
-      }).catch(() => {});
-  }
-};
+         =================================================================== -->`;
+}
 
 /* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٥٧) */
 function tsdFromRowHtml(canFrom, locked, sOpts, a, fA0) {
@@ -5941,7 +5873,15 @@ window.recvOpen = function (asgId) {
     esc(h)} ${toArabicDigits(Number(n) || 0)}</span>`;
 
   openModal("تقييم الأداء", esc((st.name || "") + " — " + (a.kindName || "")),
-    `<div class="tsd-sheet rcv-sheet">
+    recvBodyHtml(a, mkRow, mk, items, gOpts),
+    `<button class="btn btn-primary" onclick="window.recvSave()">${
+      ic("check", 16)} اعتماد التسميع</button>
+     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
+};
+
+/* جزءٌ من recvOpen — مستخرَجٌ بلا تغيير (٧٦٢) */
+function recvBodyHtml(a, mkRow, mk, items, gOpts) {
+  return `<div class="tsd-sheet rcv-sheet">
       <div class="tsd-row">
         <span class="tsd-k">الواجب</span>
         <span class="tsd-v"><b>${esc(a.kindName || "واجب")}</b></span>
@@ -5990,11 +5930,8 @@ window.recvOpen = function (asgId) {
         <span class="tsd-v"><textarea id="rcv_note" class="tsd-in rcv-note" rows="2"
           placeholder="اختياري"></textarea></span>
       </div>
-    </div>`,
-    `<button class="btn btn-primary" onclick="window.recvSave()">${
-      ic("check", 16)} اعتماد التسميع</button>
-     <button class="btn btn-ghost" data-action="close-modal">إلغاء</button>`);
-};
+    </div>`;
+}
 
 /* زرّا الزيادة والنقصان بجانب كلّ رقم: «خلّي بجانب الأرقام + و −».
    لوحةُ المفاتيح الرقميّة تُغطّي نصفَ الشاشة لرقمٍ من خانةٍ واحدة، وسهما
@@ -6179,18 +6116,7 @@ function recvNotifyAdmin(a, score) {
   const st = (cur("students") || []).find(x =>
     String(x.id) === String(a.studentId)) || {};
   const who = st.name || a.student || "طالب";
-  /* «اسمُ السورة يظهر في البيانات الخارجيّة»: كان السطرُ يقول «سورة 8».
-     وفهرسُ المصحف يُجلب عند أوّل حاجةٍ إليه، ولم يكن أحدٌ يطلبه في هذه
-     الشاشة — فيبقى الاسمُ رقماً أبداً. فيُطلب هنا (الطلبُ لا يتكرّر:
-     reciteLoadSurahs تعود فوراً إن كان محمَّلاً أو قيد التحميل)، وهي
-     تُنادي mount() حين يصل فيُعاد الرسمُ بالاسم. */
-  const nm = s => {
-    const n = (surahName(s)) || "";
-    if (n) return n;
-    try { reciteLoadSurahs(); } catch (e) { softFail("nm", e); }
-    return "سورة " + toArabicDigits(s);
-  };
-  const one = (s, y) => nm(s) + " (" + toArabicDigits(Number(y) || 1) + ")";
+  const one = (s, y) => surahNameOrLoad(s) + " (" + toArabicDigits(Number(y) || 1) + ")";
   const rng = o => (Number(o.fromS) > 0)
     ? ("من " + one(o.fromS, o.fromA) +
        (Number(o.toS) > 0 ? " إلى " + one(o.toS, o.toA) : ""))
@@ -6592,7 +6518,7 @@ function teacherSettings() {
 
   return `<div class="page">
     ${/* بطاقةُ المعلّم أُخرجت من هنا بطلبٍ صريح: يكفي قسمُ «الصورة الشخصية»
-          أسفلَه. ودالّتُها teacherProfileCard باقيةٌ في مكانها دون نداء،
+          أسفلَه. ودالّتُها teacherProfileCard حُذفت في ٧٦٢ (لا تُنادى؛ في تاريخ git)،
           وأرقامُه في القائمة الجانبية تحت اسمه. */ ""}
     ${pageHead("الإعدادات", esc(t.name || ""))}
 
@@ -6733,8 +6659,6 @@ function tchCirclePct(cid) {
    وبطاقاتها كما في الصورة — اسمٌ ووسمٌ وترسٌ، وصفوفُ معلوماتٍ بأيقوناتها،
    ومؤشّرُ إنجازٍ بشريطه، وزرّا «اختبارات الطلاب» و«تقارير الطلاب».
    ========================================================================= */
-const TDASH = { tab: "mine" };
-window.tdashTab = function (k) { TDASH.tab = String(k || "mine"); mount(); };
 
 /* إحصائيّاتُ صدر اللوحة — كلُّها محسوبةٌ من سجلّات المشروع لا مقدَّرة */
 function tdashStats() {
@@ -6782,8 +6706,7 @@ function tchCircleCards() {
      الحساب كلُّها في اللوحة بلا أزرارِ تبويب. والقائمةُ اتّحادُ الاثنتين
      بلا تكرار، فلا تسقط حلقةٌ كانت تظهر في أحدهما.
 
-     و TDASH و window.tdashTab وتنسيقُ التبويبين باقيةٌ في مكانها ولم
-     تُحذف — رُفع رسمُها وحدَه. */
+     وحُذف TDASH و window.tdashTab في ٧٦٢ لأنّهما لا يُقرآن — وهما في تاريخ git. */
   const seen = {};
   const list = all.concat(mine).filter(c => {
     const k = String((c && c.id) || "");
@@ -6964,9 +6887,9 @@ function teacherDashboard() {
     <h3 class="tds-h">الحلقات</h3>
     ${/* خانةُ التنبيهات أُلغيت من اللوحة بطلبٍ صريح، وزرُّ التحضير انتقل إلى
           الشريط العلويّ بجوار جرس التنبيهات (tchTopCheckBtn). ودالّةُ
-          tchNotifBox باقيةٌ في مكانها دون نداء. */ ""}
-    ${/* بطاقةُ المعلّم نُقلت من اللوحة إلى شاشة «الإعدادات» بطلبٍ صريح،
-          فلم تُحذف. وأرقامُه في القائمة الجانبية تحت اسمه. */ ""}
+          tchNotifBox حُذفت في ٧٦٢ (لا تُنادى؛ في تاريخ git). */ ""}
+    ${/* بطاقةُ المعلّم نُقلت من اللوحة إلى شاشة «الإعدادات» بطلبٍ صريح.
+          وأرقامُه في القائمة الجانبية تحت اسمه. */ ""}
     ${tchCircleCards()}
   </div>`;
 }
@@ -7133,33 +7056,9 @@ function teacherAttendance() {
      الأولى: حضورُ الفجر يساوي حضورَ العصر قهراً. صار لكلّ حلقةٍ سجلُّها،
      وهذا الشريطُ يختار أيَّها يُحضَّر الآن.
      ===================================================================== */
-  const myCirc = (function () {
-    const set = new Map();
-    students.forEach(s2 => (studentCircleIds(s2))
-      .forEach(cid => {
-        if (!cid || set.has(cid)) return;
-        const c = (cur("circles") || []).find(x => String(x.id) === cid);
-        set.set(cid, (c && c.name) || s2.circle || cid);
-      }));
-    return [...set.entries()];
-  })();
+  const myCirc = workCircles();   /* students هنا cur("students") نفسُها (٧٦٢) */
 
-  const circleBar = (myCirc.length > 1 ? workCircleBar(true) : "") +
-    staffSelfBar(attCircle() || (myCirc.length === 1 ? myCirc[0][0] : "")) +
-    (function () {
-      const cidN = attCircle() || (myCirc.length === 1 ? myCirc[0][0] : "");
-      const notes = [];
-      if (cidN && !attMayTake(cidN, true)) {
-        notes.push(attWhoOf(cidN) === "teacher"
-          ? "تحضير هذه الحلقة للمعلم وحده — تعرضه هنا للقراءة."
-          : "تحضير هذه الحلقة للمشرف والإدارة — تعرضه هنا للقراءة.");
-      }
-      const em = attCfg().editMin;
-      if (em && meUser().role === "teacher") {
-        notes.push("مهلة تعديل التحضير " + toArabicDigits(em) + " دقيقة من أوّل حفظ، وبعدها التعديل من الإدارة.");
-      }
-      return notes.length ? noteCard(notes.join("<br>")) : "";
-    })();
+  const circleBar = tattCircleBar(myCirc);
 
   /* بحلقةٍ مختارة: طلابُها وحدَهم — ومنهم من له حلقةٌ أخرى */
   if (attCircle()) {
@@ -7189,7 +7088,182 @@ function teacherAttendance() {
   const CHK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
 
   /* ---- صفوف الطلاب ---- */
-  const rowOf = s => {
+  const rowOf = tattRowOf(state, sel, saved, dateISO, CHK);
+
+  /* في وضع الفصل: الجدول الأعلى لأهل اليوم وحدهم */
+  const shown = offMode === "split" ? onDuty : students;
+  const rows = shown.map(rowOf).join("");
+  const offRows = offMode === "split" ? offDuty.map(rowOf).join("") : "";
+
+  /* ---- شريط الحالات المحدَّدة ---- */
+  const bulk = tattBulk(selN);
+
+  const summary = tattSummary(done, students, pending, cnt);
+
+  /* حلقات معتمدة اليوم — تنبيه صريح بدل رفض صامت عند الضغط */
+  /* (٦٦٤) تحضيرُ اليوم يبقى مفتوحاً بعد الاعتماد — فلا يُقال «مقفول» إلا لما مضى */
+  const lockedCircles = dateISO === todayISO() ? [] : cur("circles").filter(c => sessionOf(dateISO, c.id));
+  const lockNote = tattLockNote(lockedCircles);
+
+  const head = tattHeadHtml(isToday, dateISO);
+
+  /* تاريخُ التحضير وساعتُه وحلقتُه ووقتُها — كان العنوان يقول «تحضير اليوم»
+     بلا تاريخٍ ولا وقت، فلا يُعرف على أيّ يومٍ تُسجَّل الحالاتُ ولا متى.
+     والحلقةُ يختارها المعلّم من شريطها، أو يختارها النظامُ بأقربها وقتاً
+     عبر workCircleByTime — ووقتُها يظهر هنا ليُعرف أيَّ حلقةٍ يحضّر. */
+  const attWhen = tattWhenHtml(dateISO);
+
+  /* ---- شريط الحفظ ---- */
+  const saveBar = tattSaveBar(pending);
+
+  /* يومٌ لا حلقة فيه: التحضير كان يُفتح كأي يوم فتُسجَّل غيابات وهمية */
+  const noDuty = onDuty.length === 0 && students.length > 0;
+  const dayNote = tattDayNote(noDuty, dayName, offDuty);
+
+  return `<div class="page">
+    ${pageHead("التحضير اليومي", "حدّد الحالات ثم اضغط حفظ التحضير")}
+    <div class="section">
+      ${circleBar}
+      ${dayNote}
+      ${lockNote}
+      ${head}
+      ${attWhen}
+      ${summary}
+      ${bulk}
+      <div class="table-wrap"><div class="table-scroll"><table class="data" style="min-width:640px">
+        <thead><tr>
+          <th class="pt-check"><button class="pt-box ${allOn ? "on" : ""}"
+            onclick="window.attToggleAll()" aria-label="تحديد الكل">${CHK}</button></th>
+          <th style="width:220px">الطالب</th>
+          <th>حالة الحضور</th>
+          <th style="width:150px">سبب الاستئذان</th>
+          <th style="width:56px"></th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div></div>
+      ${saveBar}
+    </div>
+
+    ${offRows ? `<div class="card offduty-card">
+      <div class="fac-toolbar">
+        <div><strong style="font-size:14.5px">طلاب خارج جدول اليوم</strong>
+          <div class="muted" style="font-size:11.5px;margin-top:2px">
+            ${toArabicDigits(offDuty.length)} طالباً ليس اليوم من أيام دوامهم —
+            يُحضَّرون استثناءً عند الحاجة</div></div>
+      </div>
+      <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
+        <tbody>${offRows}</tbody>
+      </table></div></div>
+    </div>` : ""}
+  </div>`;
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattCircleBar(myCirc) {
+  return (myCirc.length > 1 ? workCircleBar(true) : "") +
+    staffSelfBar(attCircle() || (myCirc.length === 1 ? myCirc[0][0] : "")) +
+    (function () {
+      const cidN = attCircle() || (myCirc.length === 1 ? myCirc[0][0] : "");
+      const notes = [];
+      if (cidN && !attMayTake(cidN, true)) {
+        notes.push(attWhoOf(cidN) === "teacher"
+          ? "تحضير هذه الحلقة للمعلم وحده — تعرضه هنا للقراءة."
+          : "تحضير هذه الحلقة للمشرف والإدارة — تعرضه هنا للقراءة.");
+      }
+      const em = attCfg().editMin;
+      if (em && meUser().role === "teacher") {
+        notes.push("مهلة تعديل التحضير " + toArabicDigits(em) + " دقيقة من أوّل حفظ، وبعدها التعديل من الإدارة.");
+      }
+      return notes.length ? noteCard(notes.join("<br>")) : "";
+    })();
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattBulk(selN) {
+  return selN ? `<div class="att-bulk">
+      <strong>${selN} محدَّد</strong>
+      <div class="chip-list">
+        ${ATT_PICK.map(st => `<button type="button" class="chip ${ATT_TINT[st]}"
+          data-action="att-bulk" data-status="${esc(st)}" style="border:none;cursor:pointer">${esc(st)}</button>`).join("")}
+      </div>
+    </div>` : "";
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattSummary(done, students, pending, cnt) {
+  return `<div class="chip-list" style="margin-bottom:12px">
+    ${ATT_STATES.map(st => `<span class="chip ${ATT_TINT[st]}">${esc(attLabel(st))}: ${cnt(st)}</span>`).join("")}
+    <span class="chip">سُجّل ${done} من ${students.length}</span>
+    ${pending ? `<span class="chip t-amber">غير محفوظ: ${pending}</span>` : ""}
+  </div>`;
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattLockNote(lockedCircles) {
+  return lockedCircles.length
+    ? noteCard(`<strong>${lockedCircles.length === 1 ? "حلقة معتمدة" : lockedCircles.length + " حلقات معتمدة"}:</strong>
+        ${esc(lockedCircles.map(c => c.name).join(" · "))} — التحضير مقفول.
+        <button class="btn btn-ghost btn-sm" data-action="nav" data-page="approve"
+          style="margin-inline-start:10px">${ic("checkCircle", 15)} صفحة الاعتماد</button>`)
+    : "";
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattDayNote(noDuty, dayName, offDuty) {
+  return noDuty
+    ? `<div class="note-card"><p><strong>${esc(dayName)}</strong> ليس من أيام حلقاتك.
+        تسجيل غياب اليوم يُحتسب على الطلاب بلا وجه حق — راجع أيام الحلقة من صفحة الحلقات
+        إن كان ذلك خطأً.</p></div>`
+    : (offDuty.length
+        ? `<div class="note-card"><p><strong>${toArabicDigits(offDuty.length)}</strong> من طلابك
+            ليس اليوم يومَ دوامهم — يظهرون بلا تمييز ولا يُحسبون في المؤشرات.</p></div>`
+        : "");
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattSaveBar(pending) {
+  return `<div class="att-savebar ${pending ? "on" : ""}">
+    <span class="muted" style="font-size:12.5px">
+      ${pending ? `لديك <strong>${pending}</strong> تغييراً لم يُحفظ بعد.` : "كل التغييرات محفوظة."}
+    </span>
+    <button class="btn btn-primary" data-action="att-save" ${pending ? "" : "disabled"}>
+      ${ic("check", 16)} حفظ التحضير${pending ? " (" + pending + ")" : ""}
+    </button>
+  </div>`;
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattHeadHtml(isToday, dateISO) {
+  return `<div class="section-head" style="align-items:center;flex-wrap:wrap;gap:10px">
+    <h3>${isToday ? "تحضير اليوم" : "تحضير يوم " + esc(dateISO)}</h3>
+    <div class="row-actions">
+      <button class="btn btn-ghost btn-sm" data-action="att-shift" data-days="-1">اليوم السابق</button>
+      <button class="btn btn-ghost btn-sm" data-action="att-shift" data-days="1" ${isToday ? "disabled" : ""}>اليوم التالي</button>
+      <button class="btn btn-ghost btn-sm" data-action="att-rest">${ic("check", 15)} الباقي حاضر</button>
+      <button class="btn btn-ghost btn-sm" data-action="att-rest-absent">${ic("x", 15)} الباقي غائب</button>
+    </div>
+  </div>`;
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattWhenHtml(dateISO) {
+  return (function () {
+    const cidW = attCircle();
+    const cW = cidW ? (cur("circles") || []).find(x => String(x.id) === String(cidW)) : null;
+    const s0 = cW ? (circleStartAt(cW, dateISO) || "") : "";
+    const e0 = cW ? (circleEndAt(cW, dateISO)   || "") : "";
+    return `<div class="att-when">
+      <span>${ic("calendar", 14)} ${esc(dayNameOf(dateISO))} · ${toArabicDigits(dateISO)}</span>
+      <span>${ic("clock", 14)} ${toArabicDigits(nowHHMM())}</span>
+      ${cW ? `<span>${ic("book", 14)} ${esc(cW.name || "")}${
+          s0 ? " · " + toArabicDigits(s0) + (e0 ? " — " + toArabicDigits(e0) : "") : ""}</span>` : ""}
+    </div>`;
+  })();
+}
+
+/* جزءٌ من teacherAttendance — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tattRowOf(state, sel, saved, dateISO, CHK) {
+  return s => {
     const cs      = state(s);
     const now     = cs ? cs.status : "";
     const isDraft = !!attDraft()[String(s.id)];
@@ -7245,121 +7319,6 @@ function teacherAttendance() {
         : ""}</td>
     </tr>`;
   };
-
-  /* في وضع الفصل: الجدول الأعلى لأهل اليوم وحدهم */
-  const shown = offMode === "split" ? onDuty : students;
-  const rows = shown.map(rowOf).join("");
-  const offRows = offMode === "split" ? offDuty.map(rowOf).join("") : "";
-
-  /* ---- شريط الحالات المحدَّدة ---- */
-  const bulk = selN ? `<div class="att-bulk">
-      <strong>${selN} محدَّد</strong>
-      <div class="chip-list">
-        ${ATT_PICK.map(st => `<button type="button" class="chip ${ATT_TINT[st]}"
-          data-action="att-bulk" data-status="${esc(st)}" style="border:none;cursor:pointer">${esc(st)}</button>`).join("")}
-      </div>
-    </div>` : "";
-
-  const summary = `<div class="chip-list" style="margin-bottom:12px">
-    ${ATT_STATES.map(st => `<span class="chip ${ATT_TINT[st]}">${esc(attLabel(st))}: ${cnt(st)}</span>`).join("")}
-    <span class="chip">سُجّل ${done} من ${students.length}</span>
-    ${pending ? `<span class="chip t-amber">غير محفوظ: ${pending}</span>` : ""}
-  </div>`;
-
-  /* حلقات معتمدة اليوم — تنبيه صريح بدل رفض صامت عند الضغط */
-  /* (٦٦٤) تحضيرُ اليوم يبقى مفتوحاً بعد الاعتماد — فلا يُقال «مقفول» إلا لما مضى */
-  const lockedCircles = dateISO === todayISO() ? [] : cur("circles").filter(c => sessionOf(dateISO, c.id));
-  const lockNote = lockedCircles.length
-    ? noteCard(`<strong>${lockedCircles.length === 1 ? "حلقة معتمدة" : lockedCircles.length + " حلقات معتمدة"}:</strong>
-        ${esc(lockedCircles.map(c => c.name).join(" · "))} — التحضير مقفول.
-        <button class="btn btn-ghost btn-sm" data-action="nav" data-page="approve"
-          style="margin-inline-start:10px">${ic("checkCircle", 15)} صفحة الاعتماد</button>`)
-    : "";
-
-  const head = `<div class="section-head" style="align-items:center;flex-wrap:wrap;gap:10px">
-    <h3>${isToday ? "تحضير اليوم" : "تحضير يوم " + esc(dateISO)}</h3>
-    <div class="row-actions">
-      <button class="btn btn-ghost btn-sm" data-action="att-shift" data-days="-1">اليوم السابق</button>
-      <button class="btn btn-ghost btn-sm" data-action="att-shift" data-days="1" ${isToday ? "disabled" : ""}>اليوم التالي</button>
-      <button class="btn btn-ghost btn-sm" data-action="att-rest">${ic("check", 15)} الباقي حاضر</button>
-      <button class="btn btn-ghost btn-sm" data-action="att-rest-absent">${ic("x", 15)} الباقي غائب</button>
-    </div>
-  </div>`;
-
-  /* تاريخُ التحضير وساعتُه وحلقتُه ووقتُها — كان العنوان يقول «تحضير اليوم»
-     بلا تاريخٍ ولا وقت، فلا يُعرف على أيّ يومٍ تُسجَّل الحالاتُ ولا متى.
-     والحلقةُ يختارها المعلّم من شريطها، أو يختارها النظامُ بأقربها وقتاً
-     عبر workCircleByTime — ووقتُها يظهر هنا ليُعرف أيَّ حلقةٍ يحضّر. */
-  const attWhen = (function () {
-    const cidW = attCircle();
-    const cW = cidW ? (cur("circles") || []).find(x => String(x.id) === String(cidW)) : null;
-    const s0 = cW ? (circleStartAt(cW, dateISO) || "") : "";
-    const e0 = cW ? (circleEndAt(cW, dateISO)   || "") : "";
-    return `<div class="att-when">
-      <span>${ic("calendar", 14)} ${esc(dayNameOf(dateISO))} · ${toArabicDigits(dateISO)}</span>
-      <span>${ic("clock", 14)} ${toArabicDigits(nowHHMM())}</span>
-      ${cW ? `<span>${ic("book", 14)} ${esc(cW.name || "")}${
-          s0 ? " · " + toArabicDigits(s0) + (e0 ? " — " + toArabicDigits(e0) : "") : ""}</span>` : ""}
-    </div>`;
-  })();
-
-  /* ---- شريط الحفظ ---- */
-  const saveBar = `<div class="att-savebar ${pending ? "on" : ""}">
-    <span class="muted" style="font-size:12.5px">
-      ${pending ? `لديك <strong>${pending}</strong> تغييراً لم يُحفظ بعد.` : "كل التغييرات محفوظة."}
-    </span>
-    <button class="btn btn-primary" data-action="att-save" ${pending ? "" : "disabled"}>
-      ${ic("check", 16)} حفظ التحضير${pending ? " (" + pending + ")" : ""}
-    </button>
-  </div>`;
-
-  /* يومٌ لا حلقة فيه: التحضير كان يُفتح كأي يوم فتُسجَّل غيابات وهمية */
-  const noDuty = onDuty.length === 0 && students.length > 0;
-  const dayNote = noDuty
-    ? `<div class="note-card"><p><strong>${esc(dayName)}</strong> ليس من أيام حلقاتك.
-        تسجيل غياب اليوم يُحتسب على الطلاب بلا وجه حق — راجع أيام الحلقة من صفحة الحلقات
-        إن كان ذلك خطأً.</p></div>`
-    : (offDuty.length
-        ? `<div class="note-card"><p><strong>${toArabicDigits(offDuty.length)}</strong> من طلابك
-            ليس اليوم يومَ دوامهم — يظهرون بلا تمييز ولا يُحسبون في المؤشرات.</p></div>`
-        : "");
-
-  return `<div class="page">
-    ${pageHead("التحضير اليومي", "حدّد الحالات ثم اضغط حفظ التحضير")}
-    <div class="section">
-      ${circleBar}
-      ${dayNote}
-      ${lockNote}
-      ${head}
-      ${attWhen}
-      ${summary}
-      ${bulk}
-      <div class="table-wrap"><div class="table-scroll"><table class="data" style="min-width:640px">
-        <thead><tr>
-          <th class="pt-check"><button class="pt-box ${allOn ? "on" : ""}"
-            onclick="window.attToggleAll()" aria-label="تحديد الكل">${CHK}</button></th>
-          <th style="width:220px">الطالب</th>
-          <th>حالة الحضور</th>
-          <th style="width:150px">سبب الاستئذان</th>
-          <th style="width:56px"></th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div></div>
-      ${saveBar}
-    </div>
-
-    ${offRows ? `<div class="card offduty-card">
-      <div class="fac-toolbar">
-        <div><strong style="font-size:14.5px">طلاب خارج جدول اليوم</strong>
-          <div class="muted" style="font-size:11.5px;margin-top:2px">
-            ${toArabicDigits(offDuty.length)} طالباً ليس اليوم من أيام دوامهم —
-            يُحضَّرون استثناءً عند الحاجة</div></div>
-      </div>
-      <div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-        <tbody>${offRows}</tbody>
-      </table></div></div>
-    </div>` : ""}
-  </div>`;
 }
 
 /* =========================================================================
@@ -7412,6 +7371,18 @@ function reciteLoadSurahs() {
       QSURAHS_WAIT.splice(0).forEach(f => { try { f(); } catch (e) { softFail("reciteLoadSurahs", e); } });
     })
     .catch(e => { QSURAHS_LOADING = false; console.warn("تعذّر تحميل فهرس السور:", e); });
+}
+
+/* (٧٦١) اسمُ السورة، وإن لم يصل فهرسُ المصحف بعدُ يُطلب ويُعرض رقمُها حتى يصل.
+   «اسمُ السورة يظهر في البيانات الخارجيّة»: كان السطرُ يقول «سورة 8». وفهرسُ المصحف يُجلب
+   عند أوّل حاجةٍ إليه، ولم يكن أحدٌ يطلبه في الشاشة — فيبقى الاسمُ رقماً أبداً. فيُطلب هنا
+   (الطلبُ لا يتكرّر: reciteLoadSurahs تعود فوراً إن كان محمَّلاً أو قيد التحميل)، وهي تُنادي
+   mount() حين يصل فيُعاد الرسمُ بالاسم. كانت منسوخةً في واجب المعلّم وواجب الطالب. */
+function surahNameOrLoad(s) {
+  const n = (surahName(s)) || "";
+  if (n) return n;
+  try { reciteLoadSurahs(); } catch (e) { softFail("surahNameOrLoad", e); }
+  return "سورة " + toArabicDigits(s);
 }
 
 /* =========================================================================

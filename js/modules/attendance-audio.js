@@ -5,6 +5,8 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    الحضور اليومي — نموذج البيانات والدوال المساعدة
@@ -2333,28 +2335,9 @@ function tcrcView() {
 
   const mayAdd = teacherCan("addStudent");
 
-  const attCards = [
-    ["حضور",      nPresent, "tcl-g"],
-    ["تأخّر",      nLate,    "tcl-a"],
-    ["غياب بعذر", nExcused, "tcl-b"],
-    ["غياب",      nAbsent,  "tcl-r"]
-  ].map(([h, n, t]) => `<div class="tcl-stat ${t}">
-      <span class="tcl-slbl">${esc(h)}</span>
-      <b class="tcl-snum">${toArabicDigits(n)}</b>
-    </div>`).join("");
+  const attCards = tcrcAttCards(nPresent, nLate, nExcused, nAbsent);
 
-  const twoCards = `<div class="tcl-two">
-    ${ptsOn ? `<div class="tcl-card">
-      <span class="tcl-ico">${ic("star", 16)}</span>
-      <span class="tcl-clbl">النقاط المتاحة</span>
-      <b class="tcl-cnum">${toArabicDigits(pts)}</b>
-    </div>` : ""}
-    <div class="tcl-card">
-      <span class="tcl-ico">${ic("book", 16)}</span>
-      <span class="tcl-clbl">واجبات متبقية</span>
-      <b class="tcl-cnum">${toArabicDigits(left)}</b>
-    </div>
-  </div>`;
+  const twoCards = tcrcTwoCards(ptsOn, pts, left);
 
   /* «وعندما لا يكون يومه يكون أسفل القائمة ومكتوبٌ عليه (ليس يومه)
      باللون الأصفر»: الترتيبُ الأبجديُّ يبقى داخل كلّ مجموعة، ومن ليس
@@ -2371,28 +2354,7 @@ function tcrcView() {
     return x !== y ? x - y : 0;        /* الأبجديُّ محفوظٌ داخل المجموعة */
   });
 
-  const rows = studsOrd.map(s => {
-    const off = _noDay[String(s.id)];
-    return `<div class="tq-row tq-click${off ? " tq-off" : ""}"
-      onclick="window.tcrcOpenStudent && window.tcrcOpenStudent('${jsAttr(s.id)}')">
-      <div class="mini-avatar">${initials(s.name)}</div>
-      <div class="tq-name"><strong>${esc(s.name || "—")}</strong>
-        ${tcrcSubLine(s)}</div>
-      ${/* «حدّدتُ جميعَ الأيّام لجميع الطلاب فلِمَ يظهر ليس يومه؟»: الشارةُ تظهر لمن لا واجبَ له
-            اليوم، وكانت تقول «ليس يومه» أيّاً كان السبب — وقد يكون اليومُ يومَه والسببُ غيرُه (لا خطةَ
-            له · خطتُه لا دروسَ فيها هذا اليوم · تحضيرٌ فقط · إجازةُ الحلقة). فتقول الآن سببَها الفعليّ،
-            و«ليس يومه» حين يكون اليومُ خارجَ أيّام دوامه وحدَه */""}
-      ${off ? `<span class="tq-noday">${esc(_offWhy(s.id))}</span>` : ""}
-      <div class="tq-marks">${tcrcMarks(s.id)}</div>
-      ${/* شارةُ حالة الحضور («لم يُسجَّل» / «حاضر» …) رُفعت بطلب صاحب
-            المشروع. حالُ التحضير يبقى في بطاقات الإحصاء أعلى الشاشة
-            («حُضِّروا كذا من كذا») وفي «اعتماد التحضير» أسفلها. */""}
-      ${/* أيقونتا يسار الصفّ (السهم وزرُّ تعديل الحالة) رُفعتا بطلب صاحب
-            المشروع. الصفُّ كلُّه يبقى مضغوطاً يفتح صفحةَ الطالب، وتعديلُ
-            حالةِ طالبٍ بعينه يبقى من «اعتماد التحضير» أسفل الشاشة —
-            ودالّتُه tcrcAttOne باقيةٌ في مكانها لم تُحذف. */""}
-    </div>`;
-  }).join("");
+  const rows = tcrcRowsHtml(studsOrd, _noDay, _offWhy);
 
   return `<div class="page tcl-page">
     ${tcrcDayBar(studs, d)}
@@ -2451,11 +2413,68 @@ function tcrcView() {
     </div>
   </div>`;
 }
+
+/* جزءٌ من tcrcView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tcrcAttCards(nPresent, nLate, nExcused, nAbsent) {
+  return [
+    ["حضور",      nPresent, "tcl-g"],
+    ["تأخّر",      nLate,    "tcl-a"],
+    ["غياب بعذر", nExcused, "tcl-b"],
+    ["غياب",      nAbsent,  "tcl-r"]
+  ].map(([h, n, t]) => `<div class="tcl-stat ${t}">
+      <span class="tcl-slbl">${esc(h)}</span>
+      <b class="tcl-snum">${toArabicDigits(n)}</b>
+    </div>`).join("");
+}
+
+/* جزءٌ من tcrcView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tcrcTwoCards(ptsOn, pts, left) {
+  return `<div class="tcl-two">
+    ${ptsOn ? `<div class="tcl-card">
+      <span class="tcl-ico">${ic("star", 16)}</span>
+      <span class="tcl-clbl">النقاط المتاحة</span>
+      <b class="tcl-cnum">${toArabicDigits(pts)}</b>
+    </div>` : ""}
+    <div class="tcl-card">
+      <span class="tcl-ico">${ic("book", 16)}</span>
+      <span class="tcl-clbl">واجبات متبقية</span>
+      <b class="tcl-cnum">${toArabicDigits(left)}</b>
+    </div>
+  </div>`;
+}
+
+/* جزءٌ من tcrcView — مستخرَجٌ بلا تغيير (٧٦٢) */
+function tcrcRowsHtml(studsOrd, _noDay, _offWhy) {
+  return studsOrd.map(s => {
+    const off = _noDay[String(s.id)];
+    return `<div class="tq-row tq-click${off ? " tq-off" : ""}"
+      onclick="window.tcrcOpenStudent && window.tcrcOpenStudent('${jsAttr(s.id)}')">
+      <div class="mini-avatar">${initials(s.name)}</div>
+      <div class="tq-name"><strong>${esc(s.name || "—")}</strong>
+        ${tcrcSubLine(s)}</div>
+      ${/* «حدّدتُ جميعَ الأيّام لجميع الطلاب فلِمَ يظهر ليس يومه؟»: الشارةُ تظهر لمن لا واجبَ له
+            اليوم، وكانت تقول «ليس يومه» أيّاً كان السبب — وقد يكون اليومُ يومَه والسببُ غيرُه (لا خطةَ
+            له · خطتُه لا دروسَ فيها هذا اليوم · تحضيرٌ فقط · إجازةُ الحلقة). فتقول الآن سببَها الفعليّ،
+            و«ليس يومه» حين يكون اليومُ خارجَ أيّام دوامه وحدَه */""}
+      ${off ? `<span class="tq-noday">${esc(_offWhy(s.id))}</span>` : ""}
+      <div class="tq-marks">${tcrcMarks(s.id)}</div>
+      ${/* شارةُ حالة الحضور («لم يُسجَّل» / «حاضر» …) رُفعت بطلب صاحب
+            المشروع. حالُ التحضير يبقى في بطاقات الإحصاء أعلى الشاشة
+            («حُضِّروا كذا من كذا») وفي «اعتماد التحضير» أسفلها. */""}
+      ${/* أيقونتا يسار الصفّ (السهم وزرُّ تعديل الحالة) رُفعتا بطلب صاحب
+            المشروع. الصفُّ كلُّه يبقى مضغوطاً يفتح صفحةَ الطالب، وتعديلُ
+            حالةِ طالبٍ بعينه يبقى من «اعتماد التحضير» أسفل الشاشة —
+            ودالّتُه tcrcAttOne باقيةٌ في مكانها لم تُحذف. */""}
+    </div>`;
+  }).join("");
+}
 window.tcrcView = tcrcView;
 
 /* =========================================================
    EVENT DELEGATION
    ========================================================= */
+/* (٧٦٢) مجموعاتُ إجراءات النقر بترتيبها — انظر clickNavMsgAtt وما بعدها أسفلَ المستمع */
+const CLICK_ACTS = [clickNavMsgAtt, clickDutyRecite, clickOpsComplex, clickMosqueModal, clickCircle, clickStudent, clickStudentState, clickTeacher, clickProgramData, clickSaveFacility, clickSavePeople, clickSaveBuilder, clickBuilderCreate, clickPathRequests];
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-action]");
   if (!t) return;
@@ -2465,6 +2484,12 @@ document.addEventListener("click", (e) => {
       e.target !== t) {
     return;
   }
+  /* (٧٦٢) المحوِّلُ مقسومٌ مجموعاتٍ بترتيب حالاته: أوّلُ مجموعةٍ فيها الإجراءُ تنفّذه */
+  CLICK_ACTS.some(fn => fn(e, t, a));
+});
+
+/* (٧٦٢) إجراءاتُ النقر: التنقّل والمنشأة المفتوحة والرسائل والحضور — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickNavMsgAtt(e, t, a) {
   switch (a) {
     case "nav": /* فرزُ المساجد يُمرَّر مع الانتقال: بطاقةُ «مساجد تابعة» كانت تفتح
        الصفحة بكلّ المساجد، فيبدو الرقمُ غيرَ مطابقٍ لما فُتح. الفرزُ
@@ -2543,6 +2568,14 @@ document.addEventListener("click", (e) => {
     case "att-excuse-save": attExcuseSave(t.dataset.ids); break;
     case "att-bulk": attBulk(t.dataset.status); break;
     case "att-save": attSaveAll(); break;
+    default: return false;
+  }
+  return true;
+}
+
+/* (٧٦٢) إجراءاتُ النقر: الواجبات والتسميع والمستخدم والتبويبات — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickDutyRecite(e, t, a) {
+  switch (a) {
     case "modal-student-duty": modalDuty(t.dataset.id, t.dataset.focus || ""); break;
     case "fab-duty":   fabDuty(); break;
     case "fab-pick":   closeModal(); modalDuty(t.dataset.id); break;
@@ -2619,7 +2652,14 @@ document.addEventListener("click", (e) => {
       if (panel) { panel.innerHTML = plansTab(t.dataset.tab); runAnimations(panel); }
     }
     break;
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: نوافذُ التأكيد العامّة والمجمّعات — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickOpsComplex(e, t, a) {
+  switch (a) {
     /* ---- إجراءات جدول الأشخاص ---- */
     case "mvs-run-do":      window.mvsRunDo();       break;
     case "mvc-run-do":      window.mvcRunDo();       break;
@@ -2737,7 +2777,14 @@ document.addEventListener("click", (e) => {
       showToast("تم حذف المجمع");
       break;
     }
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: المساجد واللوحات والنوافذ والإغلاق — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickMosqueModal(e, t, a) {
+  switch (a) {
     /* ---- المساجد ---- */
     case "delete-mosque": {
       const mq = DB.mosques.find(x => x.id == t.dataset.id);
@@ -2851,7 +2898,14 @@ document.addEventListener("click", (e) => {
       closeModal(); break;
     case "close-panel": closePanel(); break;
     case "toast": showToast(t.dataset.msg || "تم التنفيذ", t.dataset.type || "success"); break;
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: الحلقات — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickCircle(e, t, a) {
+  switch (a) {
     /* ---- الحلقات ---- */
     case "edit-circle": modalEditCircle(t.dataset.id); break;
     case "save-edit-circle": {
@@ -2982,7 +3036,14 @@ document.addEventListener("click", (e) => {
       showToast("تم حذف الحلقة");
       break;
     }
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: تعديلُ الطالب — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickStudent(e, t, a) {
+  switch (a) {
     /* ---- الطلاب ---- */
     /* «تعديل» يفتح بطاقةَ الطالب: هي الشاشةُ الكاملة بتبويبَيها، والنموذجُ
        القديم كان يعرض نصفَ الحقول في قائمةٍ طويلة. وما كان فيه وحدَه —
@@ -3081,6 +3142,14 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    default: return false;
+  }
+  return true;
+}
+
+/* (٧٦٢) إجراءاتُ النقر: إيقافُ الطالب وحذفُه — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickStudentState(e, t, a) {
+  switch (a) {
     /* زرُّ الحالة يتبدّل بحالة الطالب: إيقافٌ للفعّال وتفعيلٌ للموقوف */
     case "toggle-student": {
       const st = DB.students.find(x => String(x.id) === String(t.dataset.id));
@@ -3129,7 +3198,14 @@ document.addEventListener("click", (e) => {
       showToast("تم حذف الطالب");
       break;
     }
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: المعلّمون — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickTeacher(e, t, a) {
+  switch (a) {
     /* ---- المعلمون ---- */
     case "edit-teacher": modalEditTeacher(t.dataset.id); break;
     case "save-edit-teacher": {
@@ -3258,7 +3334,14 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: البرامج وإعادةُ التحميل ومسحُ البيانات — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickProgramData(e, t, a) {
+  switch (a) {
     /* ---- البرامج ---- */
     case "edit-program": modalEditProgram(t.dataset.id); break;
     case "toggle-program": {
@@ -3383,7 +3466,14 @@ document.addEventListener("click", (e) => {
       showToast("تعذّر حذف البيانات: " + ((err && err.message) || ""), "warn");
     });
     break;
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: حفظُ المسجد والحلقة — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickSaveFacility(e, t, a) {
+  switch (a) {
     /* ---- Save handlers ---- */
     case "save-mosque": {
       const name = val("#m_name");
@@ -3458,6 +3548,14 @@ document.addEventListener("click", (e) => {
       });
       break;
     }
+    default: return false;
+  }
+  return true;
+}
+
+/* (٧٦٢) إجراءاتُ النقر: حفظُ الطالب والمعلّم — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickSavePeople(e, t, a) {
+  switch (a) {
     case "save-student": {
       const name = val("#s_name");
       if (!name) { showToast("اسم الطالب مطلوب", "warn"); break; }
@@ -3596,6 +3694,14 @@ document.addEventListener("click", (e) => {
       window.__facTeacherNeedsMosque = false;
       closeModal(); renderNav(); mount(); showToast("تمت إضافة المعلم"); break;
     }
+    default: return false;
+  }
+  return true;
+}
+
+/* (٧٦٢) إجراءاتُ النقر: حفظُ البرنامج والمستوى والواجب ومعالجُ الخطط — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickSaveBuilder(e, t, a) {
+  switch (a) {
     /* save-program و save-edit-program صارا ميتين: النموذجان يُحيلان إلى
        prgForm/prgSave. تُركا مُحيلَين لا محذوفَين، لأن نداءً قديماً من
        شاشةٍ لم تُحدَّث سيقع عليهما فيصمت بلا أثر لو حُذفا. */
@@ -3682,6 +3788,14 @@ document.addEventListener("click", (e) => {
       if (idx >= 0) arr.splice(idx, 1); else arr.push(day);
       rerenderPlansPanel(); break;
     }
+    default: return false;
+  }
+  return true;
+}
+
+/* (٧٦٢) إجراءاتُ النقر: إنشاءُ الخطط من المعالج — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickBuilderCreate(e, t, a) {
+  switch (a) {
     case "builder-create": {
       const B = builderState;
       if (!B.program) { showToast("أكمل اختيار البرنامج", "warn"); break; }
@@ -3767,7 +3881,14 @@ document.addEventListener("click", (e) => {
         "success");
       break;
     }
+    default: return false;
+  }
+  return true;
+}
 
+/* (٧٦٢) إجراءاتُ النقر: المسار والتجميد والإكمال والترقية والطلبات — حالاتُ المحوِّل القديم بترتيبها بلا تغيير. يُرجع false إن لم يكن الإجراءُ منها */
+function clickPathRequests(e, t, a) {
+  switch (a) {
     /* ---- Plan actions ---- */
     case "edit-path-save": {
       const p = planOfDs(t.dataset.id), id = p ? p.id : t.dataset.id, pl = p ? getPlan(id) : null;
@@ -3868,5 +3989,75 @@ document.addEventListener("click", (e) => {
       t.classList.add("day-on");
       break;
     }
+    default: return false;
   }
-});
+  return true;
+}
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    workCircles,
+    ATT_STATES,
+    ATT_TINT,
+    ATT_PICK,
+    ATT_WHO,
+    attCfg,
+    attCustomOf,
+    attLabel,
+    attWhoOf,
+    attStatusOf,
+    attAbsentBar,
+    attBlocksRecite,
+    attMayTake,
+    attEditOpen,
+    setPanelAttCfg,
+    QA_RECITERS,
+    qaImages,
+    MUSA,
+    qaAyahHi,
+    qaAyahEnded,
+    musaBarSync,
+    musaBar,
+    qaPrefs,
+    qaPrefsSave,
+    QA,
+    qaAudio,
+    qaBarSync,
+    qaudioPage,
+    qaBarMount,
+    isoLocal,
+    todayISO,
+    hijriParts,
+    hijriOf,
+    hijGregHere,
+    hijriSweep,
+    hijriWatch,
+    studentCircleIds,
+    stuCircleSwap,
+    movedStrays,
+    stuMoveFollow,
+    circleMembers,
+    circleStudents,
+    attCircle,
+    workCircleByTime,
+    workCircleInit,
+    workCircleBar,
+    inWorkCircle,
+    recCircleOf,
+    attMap,
+    attDate,
+    viewDateKeep,
+    HIJRI_MONTHS,
+    hijriMonthRange,
+    viewRange,
+    attShift,
+    attDraft,
+    attSel,
+    attCurrent,
+    attDraftCount,
+    attSaveAll,
+    attendedShare,
+    attSet,
+    tcrcView
+  });
+})();

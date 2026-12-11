@@ -5,6 +5,10 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+let PLAN_EXTRA = {};
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================
    ADMIN — 4. STUDENTS
@@ -39,7 +43,7 @@ function adminStudents() {
     } catch (e) { console.warn("lvAlign:", e); return ""; } })(),
     toolbar: "add", addLabel: "إضافة طالب", addAction: "modal-student",
     /* زرُّ «الإعدادات» (الخطة الافتراضية) انتقل إلى ترويسة بطاقة الطالب
-       بطلبٍ صريح: «اعمل زرّ إعدادات هنا» — panelStudent ← spPlanSettings */
+       بطلبٍ صريح: «اعمل زرّ إعدادات هنا» — ثمّ رُفع منها، وحُذفت دالّتُه spPlanSettings في ٧٦٢ */
     searchHint: "إبحث عن طالب", actionsPanel: true, rowPanel: "panel-student", coll: "students",
     empty: "أضف أول طالب من زر الإضافة، بعد إضافة المسجد والحلقة.",
     cols: [
@@ -158,7 +162,7 @@ const HEALTH = {
   frozen:  { label: "مجمدة", cls: "b-gray", tint: "t-purple", ic: "freeze" }
 };
 
-let PLAN_EXTRA = {};
+/* PLAN_EXTRA خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function planAttType(p) {
   const s = DB.students.find(x => x.name === p.student);
@@ -1121,192 +1125,12 @@ function planBuilder() {
 
 function builderStep(s) {
   const B = builderState;
-  if (s === 0) {
-    /* =====================================================================
-       نطاق الخطة: طالبٌ أو مسجدٌ أو مجمّع
-       ---------------------------------------------------------------------
-       الخطةُ الواحدةُ تُنسَخ لكلّ طالبٍ في النطاق عند الاعتماد، فيبقى لكلٍّ
-       تقدّمُه ومتأخّراتُه على حدة — ولا تُبنى أربعين مرّة.
-       ===================================================================== */
-    const SC = [["student", "طالب واحد", "person"],
-                ["mosque",  "مسجد كامل", "mosque"],
-                ["complex", "مجمّع كامل", "building"]];
-
-    const scopeTabs = `<div class="fac-tabs" style="margin-bottom:16px">
-      ${SC.map(([k, h, i2]) => `<button type="button" class="fac-tab${
-        B.scope === k ? " on" : ""}" data-action="b-scope" data-scope="${k}">
-        ${ic(i2, 16)}<span>${esc(h)}</span></button>`).join("")}
-    </div>`;
-
-    if (B.scope === "student") {
-      /* =====================================================================
-         قائمةُ الطلاب تتبع النطاق
-         ---------------------------------------------------------------------
-         كانت تعرض طلابَ النظام كلَّهم، فمن فتح البانيَ من مجمّعٍ ليبني خطّةً
-         لطالبٍ فيه بحث عنه بين مئاتٍ من مجمّعاتٍ أخرى.
-
-         تتبع الآن ما اختاره في تبويبَي المسجد والمجمّع، أو ما فُتح منه
-         الباني — فمن اختار مسجداً ثمّ رجع إلى «طالب واحد» يجد طلابه.
-         ===================================================================== */
-      let pool, poolFrom = null;
-
-      if (B.scopeKind === "mosque" && B.scopeId) {
-        pool = facilityStudents("mosque", B.scopeId);
-        poolFrom = (cur("mosques") || []).find(x => String(x.id) === String(B.scopeId));
-      } else if (B.scopeKind === "complex" && B.scopeId) {
-        pool = facilityStudents("complex", B.scopeId);
-        poolFrom = (cur("complexes") || []).find(x => String(x.id) === String(B.scopeId));
-      } else if (STATE.planMosque) {
-        pool = facilityStudents("mosque", STATE.planMosque);
-        poolFrom = (cur("mosques") || []).find(x => String(x.id) === String(STATE.planMosque));
-      } else if (STATE.planComplex) {
-        pool = facilityStudents("complex", STATE.planComplex);
-        poolFrom = (cur("complexes") || []).find(x => String(x.id) === String(STATE.planComplex));
-      } else {
-        pool = cur("students");
-      }
-
-      return `<h3 class="bstep-title">نطاق الخطة</h3>
-        <p class="bstep-sub">اختر طالباً بعينه، أو ابنِها لمسجدٍ أو مجمّعٍ كامل.${
-          poolFrom ? " الطلاب المعروضون من <strong>" + esc(poolFrom.name) + "</strong>" : ""}</p>
-        ${scopeTabs}
-        <div class="grid g-3 stagger">${pool.map(st => `<label class="pick-card ${
-          B.student === st.name ? "sel" : ""}">
-          <input type="radio" name="bstudent" value="${esc(st.name)}" ${
-            B.student === st.name ? "checked" : ""} hidden>
-          <div class="mini-avatar" style="width:40px;height:40px">${initials(st.name)}</div>
-          <div><strong>${esc(st.name)}</strong>
-            <div class="muted" style="font-size:11.5px">${esc(st.circle || "—")}</div>
-            <div style="margin-top:4px">${st.attType === "دوام جزئي"
-              ? badge("دوام جزئي", "b-amber") : badge("دوام كامل", "b-green")}</div></div>
-        </label>`).join("") || `<div class="muted" style="padding:18px">لا طلاب في هذا النطاق</div>`}</div>`;
-    }
-
-    /* مسجدٌ أو مجمّع */
-    const isMq = B.scope === "mosque";
-    const list = isMq ? cur("mosques") : cur("complexes");
-
-    const cards = list.map(f => {
-      const n = facilityStudents(isMq ? "mosque" : "complex", f.id).length;
-      const withPlan = facilityStudents(isMq ? "mosque" : "complex", f.id)
-        .filter(x => (cur("plans") || []).some(p => String(p.studentId) === String(x.id))).length;
-
-      return `<label class="pick-card ${String(B.scopeId) === String(f.id) ? "sel" : ""}"
-          data-action="b-scope-pick" data-id="${esc(f.id)}">
-        <div class="mini-avatar" style="width:40px;height:40px">${ic(isMq ? "mosque" : "building", 20)}</div>
-        <div><strong>${esc(f.name || "—")}</strong>
-          <div class="muted" style="font-size:11.5px">
-            ${toArabicDigits(n)} طالباً${withPlan ? " · " + toArabicDigits(withPlan) + " له خطة" : ""}</div>
-          ${!n ? `<div style="margin-top:4px">${badge("بلا طلاب", "b-gray")}</div>` : ""}</div>
-      </label>`;
-    }).join("");
-
-    const picked = B.scopeId
-      ? facilityStudents(isMq ? "mosque" : "complex", B.scopeId) : [];
-    const already = picked.filter(x =>
-      (cur("plans") || []).some(p => String(p.studentId) === String(x.id)));
-
-    return `<h3 class="bstep-title">نطاق الخطة</h3>
-      <p class="bstep-sub">تُنشأ نسخةٌ من الخطة لكلّ طالبٍ في النطاق، ولكلٍّ تقدّمُه على حدة.</p>
-      ${scopeTabs}
-      <div class="grid g-3 stagger">${cards ||
-        `<div class="muted" style="padding:18px">لا ${isMq ? "مساجد" : "مجمّعات"} بعد</div>`}</div>
-
-      ${B.scopeId ? `<div style="margin-top:16px">${noteCard(
-        "ستُنشأ الخطةُ لـ<strong>" + toArabicDigits(picked.length) + "</strong> طالباً." +
-        (already.length ? "<br>ومن له خطّةٌ قائمة — وعددُهم " +
-          toArabicDigits(already.length) + " — تُترك خطّتُه ولا تُستبدل." : "")
-      )}</div>` : ""}`;
-  }
-
-  if (s === 1) {
-    return `<h3 class="bstep-title">اختر البرنامج والمستوى</h3><p class="bstep-sub">يحدّد البرنامج اتجاه الخطة الافتراضي وقواعد الانتقال.</p>
-      <div class="grid g-2 stagger" style="margin-bottom:16px">${prgPickList(B.program).map(p => `<label class="pick-card wide ${B.program === p.name ? "sel" : ""}">
-        <input type="radio" name="bprogram" value="${esc(p.name)}" ${B.program === p.name ? "checked" : ""} hidden>
-        <div class="kpi-ico t-gold" style="margin:0">${ic("layers", 20)}</div>
-        <div><strong>${esc(p.name)}</strong><div class="muted" style="font-size:11.5px">${p.levels} مستوى · اتجاه ${esc(p.direction)} · انتقال ${esc(p.transition)}</div></div>
-      </label>`).join("")}</div>
-      <div class="form-grid">
-        ${(() => {
-          /* كانت أربعة نصوص ثابتة لا صلة لها بمستويات البرنامج المسجّلة،
-             فتُحفظ الخطة باسم مستوى قد لا يكون له وجود. */
-          const pg = (cur("programs") || []).find(x => String(x.name) === String(B.program));
-          const lv = pg ? (cur("levels") || [])
-            .filter(x => String(x.programId) === String(pg.id) && x.status !== "موقوف")
-            .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0)) : [];
-
-          if (!lv.length) {
-            return `<div class="field full"><label>المستوى</label>
-              <select id="blevel"><option value="">— لا مستويات لهذا البرنامج —</option></select>
-              <div class="muted" style="font-size:11.5px;margin-top:5px">
-                عرّف مستويات البرنامج من الإعدادات ← البرامج والمستويات، لترتبط الخطة بسجلٍ لا باسم.</div>
-            </div>`;
-          }
-
-          return `<div class="field"><label>المستوى <span class="req">*</span></label>
-            <select id="blevel">${lv.map(x =>
-              `<option value="${esc(x.id)}"${String(B.levelId) === String(x.id) ? " selected" : ""}>
-                ${esc(x.name)}${x.qty ? " — " + toArabicDigits(x.qty) + " " + esc(x.unit || "وجه") : ""}
-              </option>`).join("")}</select></div>`;
-        })()}
-        ${selField("نوع الخطة", ["مغلقة", "مفتوحة", "سرد المحفوظ"]).replace("<select", `<select id="bplanType"`)}
-      </div>`;
-  }
-  if (s === 2) {
-    return `<h3 class="bstep-title">حدّد النطاق القرآني والاتجاه</h3><p class="bstep-sub">بداية ونهاية الحفظ، واتجاه التقدّم في المصحف.</p>
-      <div class="form-grid">
-        <div class="field"><label>سورة البداية</label><input id="bstartS" value="${esc(B.startS)}"></div>
-        <div class="field"><label>آية البداية</label><input id="bstartA" value="${esc(B.startA)}"></div>
-        <div class="field"><label>سورة النهاية</label><input id="bendS" value="${esc(B.endS)}"></div>
-        <div class="field"><label>آية النهاية</label><input id="bendA" value="${esc(B.endA)}"></div>
-      </div>
-      <div style="margin-top:14px"><label style="font-size:12.5px;font-weight:700">اتجاه الخطة</label>
-        <div class="segx" style="margin-top:7px">
-          <button class="seg-btn ${B.direction === "تصاعدي" ? "on" : ""}" data-action="builder-pick" data-key="direction" data-val="تصاعدي">تنازلي (البقرة ← الناس)</button>
-          <button class="seg-btn ${B.direction === "تنازلي" ? "on" : ""}" data-action="builder-pick" data-key="direction" data-val="تنازلي">تصاعدي (الناس ← البقرة)</button>
-        </div>
-      </div>`;
-  }
-  if (s === 3) {
-    const units = ["أسطر", "أوجه", "صفحات", "أثمان", "أجزاء"];
-    return `<h3 class="bstep-title">المقدار اليومي ووحدته</h3><p class="bstep-sub">كم يحفظ الطالب يومياً؟ قابل للتعديل لاحقاً حسب أدائه.</p>
-      <div class="form-grid">
-        <div class="field"><label>مقدار الحفظ اليومي</label><input id="bamount" value="${esc(B.amount)}"></div>
-        <div class="field"><label>وحدة المقدار</label><select id="bunit">${units.map(u => `<option ${u === B.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
-        <div class="field"><label>دروس التثبيت</label>
-          <input id="bfixlessons" type="number" min="1" max="30" value="${esc(B.fixLessons)}">
-          <small class="muted" style="font-size:11.5px">التثبيت من آخر هذا العدد من دروس الحفظ الناجحة — لا بمقدارٍ من الأوجه</small></div>
-      </div>
-      <div class="amount-preview">${["3 أسطر", "نصف وجه", "وجه كامل", "صفحة"].map(a => `<button class="chip ${B.amount === a ? "day-on" : ""}" data-action="builder-pick" data-key="amount" data-val="${a}" style="border:none">${a}</button>`).join("")}</div>`;
-  }
-  if (s === 4) {
-    const duties = ["حفظ جديد", "مراجعة", "تثبيت", "تلاوة"];
-    return `<h3 class="bstep-title">جدول الواجبات الأسبوعي</h3><p class="bstep-sub">حدّد أي الواجبات تظهر في كل يوم.</p>
-      <div class="sched-builder">
-        <div class="sched-row head"><div class="sched-duty"></div>${DOW.map(d => `<div class="sched-day-h">${d}</div>`).join("")}</div>
-        ${duties.map(dt => `<div class="sched-row">
-          <div class="sched-duty"><span class="tl-duty ${DUTY_META[dt].cls}" style="margin:0"><span></span>${DUTY_META[dt].short}</span></div>
-          ${DOW.map(d => { const on = B.sched[dt] && B.sched[dt].includes(d); return `<button class="sched-cell ${on ? "on " + DUTY_META[dt].cls : ""}" data-action="builder-sched" data-duty="${dt}" data-day="${d}">${on ? ic("check", 13) : ""}</button>`; }).join("")}
-        </div>`).join("")}
-      </div>`;
-  }
-  if (s === 5) {
-    const r = B.rules;
-    return `<h3 class="bstep-title">قواعد التعويض والمتأخرات</h3><p class="bstep-sub">القواعد التي يطبّقها النظام آلياً على واجبات الطالب.</p>
-      <div class="grid g-2" style="margin-bottom:16px">
-        ${toggleRow("التلاوة قبل الحفظ", "تلاوة تمهيدية قبل الحفظ الجديد", r.tilawah, "b-tilawah")}
-        ${toggleRow("التثبيت يتبع الحفظ", "تتبّع آخر الدروس المتقنة", r.fixation, "b-fixation")}
-        ${toggleRow("التقييم الضعيف يعيد الواجب", "إعادة الواجب عند تقييم منخفض", r.lowEval, "b-lowEval")}
-        ${toggleRow("الغياب ينشئ تعويضاً", "توليد واجب تعويض للفائت", r.absence, "b-absence")}
-        ${toggleRow("التسميع الناقص يُرحَّل", "الفارق يُضاف إلى واجب الغد", r.partial, "b-partial")}
-        ${toggleRow("التعويض المفتوح يمنع التقدم", "قفل الواجبات حتى الإغلاق", r.openBlocks, "b-openBlocks")}
-      </div>
-      <div class="form-grid">
-        ${selField("عند التقييم الضعيف", ["إعادة نفس الواجب", "السماح بالتقدم", "يحتاج قرار مشرف"]).replace("<select", `<select id="blowEvalSel"`)}
-        ${selField("عند الغياب", ["ترحيل الواجب", "إعفاء", "قرار يدوي"]).replace("<select", `<select id="babsenceSel"`)}
-        ${selField("قاعدة الانتقال للمستوى", ["تلقائي", "باعتماد المشرف"]).replace("<select", `<select id="btransition"`)}
-      </div>`;
-  }
+  if (s === 0) return bstepScope(B);
+  if (s === 1) return bstepProgram(B);
+  if (s === 2) return bstepRange(B);
+  if (s === 3) return bstepAmount(B);
+  if (s === 4) return bstepSched(B);
+  if (s === 5) return bstepMakeup(B);
   const preview = builderToPlan();
   return `<h3 class="bstep-title">معاينة الخطة قبل الاعتماد</h3><p class="bstep-sub">راجع الخطة المولّدة. لا شيء يُحفظ حتى تضغط «اعتماد وإنشاء الخطة».</p>
     <div class="preview-grid">
@@ -1320,6 +1144,203 @@ function builderStep(s) {
       <div class="prev-item"><span>الانتقال</span><strong>${esc(builderState.transition)}</strong></div>
     </div>
     <div style="margin-top:18px"><div class="section-head"><h3 style="font-size:14px">الجدول الأسبوعي المولّد</h3></div>${planTimeline(preview)}</div>`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepScope(B) {
+  /* =====================================================================
+     نطاق الخطة: طالبٌ أو مسجدٌ أو مجمّع
+     ---------------------------------------------------------------------
+     الخطةُ الواحدةُ تُنسَخ لكلّ طالبٍ في النطاق عند الاعتماد، فيبقى لكلٍّ
+     تقدّمُه ومتأخّراتُه على حدة — ولا تُبنى أربعين مرّة.
+     ===================================================================== */
+  const SC = [["student", "طالب واحد", "person"],
+              ["mosque",  "مسجد كامل", "mosque"],
+              ["complex", "مجمّع كامل", "building"]];
+
+  const scopeTabs = `<div class="fac-tabs" style="margin-bottom:16px">
+    ${SC.map(([k, h, i2]) => `<button type="button" class="fac-tab${
+      B.scope === k ? " on" : ""}" data-action="b-scope" data-scope="${k}">
+      ${ic(i2, 16)}<span>${esc(h)}</span></button>`).join("")}
+  </div>`;
+
+  if (B.scope === "student") {
+    /* =====================================================================
+       قائمةُ الطلاب تتبع النطاق
+       ---------------------------------------------------------------------
+       كانت تعرض طلابَ النظام كلَّهم، فمن فتح البانيَ من مجمّعٍ ليبني خطّةً
+       لطالبٍ فيه بحث عنه بين مئاتٍ من مجمّعاتٍ أخرى.
+
+       تتبع الآن ما اختاره في تبويبَي المسجد والمجمّع، أو ما فُتح منه
+       الباني — فمن اختار مسجداً ثمّ رجع إلى «طالب واحد» يجد طلابه.
+       ===================================================================== */
+    let pool, poolFrom = null;
+
+    if (B.scopeKind === "mosque" && B.scopeId) {
+      pool = facilityStudents("mosque", B.scopeId);
+      poolFrom = (cur("mosques") || []).find(x => String(x.id) === String(B.scopeId));
+    } else if (B.scopeKind === "complex" && B.scopeId) {
+      pool = facilityStudents("complex", B.scopeId);
+      poolFrom = (cur("complexes") || []).find(x => String(x.id) === String(B.scopeId));
+    } else if (STATE.planMosque) {
+      pool = facilityStudents("mosque", STATE.planMosque);
+      poolFrom = (cur("mosques") || []).find(x => String(x.id) === String(STATE.planMosque));
+    } else if (STATE.planComplex) {
+      pool = facilityStudents("complex", STATE.planComplex);
+      poolFrom = (cur("complexes") || []).find(x => String(x.id) === String(STATE.planComplex));
+    } else {
+      pool = cur("students");
+    }
+
+    return `<h3 class="bstep-title">نطاق الخطة</h3>
+      <p class="bstep-sub">اختر طالباً بعينه، أو ابنِها لمسجدٍ أو مجمّعٍ كامل.${
+        poolFrom ? " الطلاب المعروضون من <strong>" + esc(poolFrom.name) + "</strong>" : ""}</p>
+      ${scopeTabs}
+      <div class="grid g-3 stagger">${pool.map(st => `<label class="pick-card ${
+        B.student === st.name ? "sel" : ""}">
+        <input type="radio" name="bstudent" value="${esc(st.name)}" ${
+          B.student === st.name ? "checked" : ""} hidden>
+        <div class="mini-avatar" style="width:40px;height:40px">${initials(st.name)}</div>
+        <div><strong>${esc(st.name)}</strong>
+          <div class="muted" style="font-size:11.5px">${esc(st.circle || "—")}</div>
+          <div style="margin-top:4px">${st.attType === "دوام جزئي"
+            ? badge("دوام جزئي", "b-amber") : badge("دوام كامل", "b-green")}</div></div>
+      </label>`).join("") || `<div class="muted" style="padding:18px">لا طلاب في هذا النطاق</div>`}</div>`;
+  }
+
+  /* مسجدٌ أو مجمّع */
+  const isMq = B.scope === "mosque";
+  const list = isMq ? cur("mosques") : cur("complexes");
+
+  const cards = list.map(f => {
+    const n = facilityStudents(isMq ? "mosque" : "complex", f.id).length;
+    const withPlan = facilityStudents(isMq ? "mosque" : "complex", f.id)
+      .filter(x => (cur("plans") || []).some(p => String(p.studentId) === String(x.id))).length;
+
+    return `<label class="pick-card ${String(B.scopeId) === String(f.id) ? "sel" : ""}"
+        data-action="b-scope-pick" data-id="${esc(f.id)}">
+      <div class="mini-avatar" style="width:40px;height:40px">${ic(isMq ? "mosque" : "building", 20)}</div>
+      <div><strong>${esc(f.name || "—")}</strong>
+        <div class="muted" style="font-size:11.5px">
+          ${toArabicDigits(n)} طالباً${withPlan ? " · " + toArabicDigits(withPlan) + " له خطة" : ""}</div>
+        ${!n ? `<div style="margin-top:4px">${badge("بلا طلاب", "b-gray")}</div>` : ""}</div>
+    </label>`;
+  }).join("");
+
+  const picked = B.scopeId
+    ? facilityStudents(isMq ? "mosque" : "complex", B.scopeId) : [];
+  const already = picked.filter(x =>
+    (cur("plans") || []).some(p => String(p.studentId) === String(x.id)));
+
+  return `<h3 class="bstep-title">نطاق الخطة</h3>
+    <p class="bstep-sub">تُنشأ نسخةٌ من الخطة لكلّ طالبٍ في النطاق، ولكلٍّ تقدّمُه على حدة.</p>
+    ${scopeTabs}
+    <div class="grid g-3 stagger">${cards ||
+      `<div class="muted" style="padding:18px">لا ${isMq ? "مساجد" : "مجمّعات"} بعد</div>`}</div>
+
+    ${B.scopeId ? `<div style="margin-top:16px">${noteCard(
+      "ستُنشأ الخطةُ لـ<strong>" + toArabicDigits(picked.length) + "</strong> طالباً." +
+      (already.length ? "<br>ومن له خطّةٌ قائمة — وعددُهم " +
+        toArabicDigits(already.length) + " — تُترك خطّتُه ولا تُستبدل." : "")
+    )}</div>` : ""}`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepProgram(B) {
+  return `<h3 class="bstep-title">اختر البرنامج والمستوى</h3><p class="bstep-sub">يحدّد البرنامج اتجاه الخطة الافتراضي وقواعد الانتقال.</p>
+    <div class="grid g-2 stagger" style="margin-bottom:16px">${prgPickList(B.program).map(p => `<label class="pick-card wide ${B.program === p.name ? "sel" : ""}">
+      <input type="radio" name="bprogram" value="${esc(p.name)}" ${B.program === p.name ? "checked" : ""} hidden>
+      <div class="kpi-ico t-gold" style="margin:0">${ic("layers", 20)}</div>
+      <div><strong>${esc(p.name)}</strong><div class="muted" style="font-size:11.5px">${p.levels} مستوى · اتجاه ${esc(p.direction)} · انتقال ${esc(p.transition)}</div></div>
+    </label>`).join("")}</div>
+    <div class="form-grid">
+      ${(() => {
+        /* كانت أربعة نصوص ثابتة لا صلة لها بمستويات البرنامج المسجّلة،
+           فتُحفظ الخطة باسم مستوى قد لا يكون له وجود. */
+        const pg = (cur("programs") || []).find(x => String(x.name) === String(B.program));
+        const lv = pg ? (cur("levels") || [])
+          .filter(x => String(x.programId) === String(pg.id) && x.status !== "موقوف")
+          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0)) : [];
+
+        if (!lv.length) {
+          return `<div class="field full"><label>المستوى</label>
+            <select id="blevel"><option value="">— لا مستويات لهذا البرنامج —</option></select>
+            <div class="muted" style="font-size:11.5px;margin-top:5px">
+              عرّف مستويات البرنامج من الإعدادات ← البرامج والمستويات، لترتبط الخطة بسجلٍ لا باسم.</div>
+          </div>`;
+        }
+
+        return `<div class="field"><label>المستوى <span class="req">*</span></label>
+          <select id="blevel">${lv.map(x =>
+            `<option value="${esc(x.id)}"${String(B.levelId) === String(x.id) ? " selected" : ""}>
+              ${esc(x.name)}${x.qty ? " — " + toArabicDigits(x.qty) + " " + esc(x.unit || "وجه") : ""}
+            </option>`).join("")}</select></div>`;
+      })()}
+      ${selField("نوع الخطة", ["مغلقة", "مفتوحة", "سرد المحفوظ"]).replace("<select", `<select id="bplanType"`)}
+    </div>`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepRange(B) {
+  return `<h3 class="bstep-title">حدّد النطاق القرآني والاتجاه</h3><p class="bstep-sub">بداية ونهاية الحفظ، واتجاه التقدّم في المصحف.</p>
+    <div class="form-grid">
+      <div class="field"><label>سورة البداية</label><input id="bstartS" value="${esc(B.startS)}"></div>
+      <div class="field"><label>آية البداية</label><input id="bstartA" value="${esc(B.startA)}"></div>
+      <div class="field"><label>سورة النهاية</label><input id="bendS" value="${esc(B.endS)}"></div>
+      <div class="field"><label>آية النهاية</label><input id="bendA" value="${esc(B.endA)}"></div>
+    </div>
+    <div style="margin-top:14px"><label style="font-size:12.5px;font-weight:700">اتجاه الخطة</label>
+      <div class="segx" style="margin-top:7px">
+        <button class="seg-btn ${B.direction === "تصاعدي" ? "on" : ""}" data-action="builder-pick" data-key="direction" data-val="تصاعدي">تنازلي (البقرة ← الناس)</button>
+        <button class="seg-btn ${B.direction === "تنازلي" ? "on" : ""}" data-action="builder-pick" data-key="direction" data-val="تنازلي">تصاعدي (الناس ← البقرة)</button>
+      </div>
+    </div>`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepAmount(B) {
+  const units = ["أسطر", "أوجه", "صفحات", "أثمان", "أجزاء"];
+  return `<h3 class="bstep-title">المقدار اليومي ووحدته</h3><p class="bstep-sub">كم يحفظ الطالب يومياً؟ قابل للتعديل لاحقاً حسب أدائه.</p>
+    <div class="form-grid">
+      <div class="field"><label>مقدار الحفظ اليومي</label><input id="bamount" value="${esc(B.amount)}"></div>
+      <div class="field"><label>وحدة المقدار</label><select id="bunit">${units.map(u => `<option ${u === B.unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
+      <div class="field"><label>دروس التثبيت</label>
+        <input id="bfixlessons" type="number" min="1" max="30" value="${esc(B.fixLessons)}">
+        <small class="muted" style="font-size:11.5px">التثبيت من آخر هذا العدد من دروس الحفظ الناجحة — لا بمقدارٍ من الأوجه</small></div>
+    </div>
+    <div class="amount-preview">${["3 أسطر", "نصف وجه", "وجه كامل", "صفحة"].map(a => `<button class="chip ${B.amount === a ? "day-on" : ""}" data-action="builder-pick" data-key="amount" data-val="${a}" style="border:none">${a}</button>`).join("")}</div>`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepSched(B) {
+  const duties = ["حفظ جديد", "مراجعة", "تثبيت", "تلاوة"];
+  return `<h3 class="bstep-title">جدول الواجبات الأسبوعي</h3><p class="bstep-sub">حدّد أي الواجبات تظهر في كل يوم.</p>
+    <div class="sched-builder">
+      <div class="sched-row head"><div class="sched-duty"></div>${DOW.map(d => `<div class="sched-day-h">${d}</div>`).join("")}</div>
+      ${duties.map(dt => `<div class="sched-row">
+        <div class="sched-duty"><span class="tl-duty ${DUTY_META[dt].cls}" style="margin:0"><span></span>${DUTY_META[dt].short}</span></div>
+        ${DOW.map(d => { const on = B.sched[dt] && B.sched[dt].includes(d); return `<button class="sched-cell ${on ? "on " + DUTY_META[dt].cls : ""}" data-action="builder-sched" data-duty="${dt}" data-day="${d}">${on ? ic("check", 13) : ""}</button>`; }).join("")}
+      </div>`).join("")}
+    </div>`;
+}
+
+/* جزءٌ من builderStep — مستخرَجٌ بلا تغيير (٧٦٢) */
+function bstepMakeup(B) {
+  const r = B.rules;
+  return `<h3 class="bstep-title">قواعد التعويض والمتأخرات</h3><p class="bstep-sub">القواعد التي يطبّقها النظام آلياً على واجبات الطالب.</p>
+    <div class="grid g-2" style="margin-bottom:16px">
+      ${toggleRow("التلاوة قبل الحفظ", "تلاوة تمهيدية قبل الحفظ الجديد", r.tilawah, "b-tilawah")}
+      ${toggleRow("التثبيت يتبع الحفظ", "تتبّع آخر الدروس المتقنة", r.fixation, "b-fixation")}
+      ${toggleRow("التقييم الضعيف يعيد الواجب", "إعادة الواجب عند تقييم منخفض", r.lowEval, "b-lowEval")}
+      ${toggleRow("الغياب ينشئ تعويضاً", "توليد واجب تعويض للفائت", r.absence, "b-absence")}
+      ${toggleRow("التسميع الناقص يُرحَّل", "الفارق يُضاف إلى واجب الغد", r.partial, "b-partial")}
+      ${toggleRow("التعويض المفتوح يمنع التقدم", "قفل الواجبات حتى الإغلاق", r.openBlocks, "b-openBlocks")}
+    </div>
+    <div class="form-grid">
+      ${selField("عند التقييم الضعيف", ["إعادة نفس الواجب", "السماح بالتقدم", "يحتاج قرار مشرف"]).replace("<select", `<select id="blowEvalSel"`)}
+      ${selField("عند الغياب", ["ترحيل الواجب", "إعفاء", "قرار يدوي"]).replace("<select", `<select id="babsenceSel"`)}
+      ${selField("قاعدة الانتقال للمستوى", ["تلقائي", "باعتماد المشرف"]).replace("<select", `<select id="btransition"`)}
+    </div>`;
 }
 
 function builderToPlan(forStudent) {
@@ -1483,3 +1504,27 @@ function planReviewTab() {
     <div class="rev-grid">${cards}</div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    adminStudents,
+    adminPrograms,
+    DOW,
+    planOfDs,
+    getPlan,
+    adminPlans,
+    plansTab,
+    rerenderPlansPanel,
+    planDetailPage,
+    BULK,
+    planLibrary,
+    planIsFrozen,
+    dailyDutiesContent,
+    builderState,
+    facilityStudents,
+    BUILDER_STEPS,
+    builderToPlan,
+    readBuilderStep,
+    reviewPlans
+  });
+})();

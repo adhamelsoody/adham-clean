@@ -5,6 +5,12 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+const SCT = { sel: {} };
+
+let TERM_VIEW_OFF = false;
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    سجل العمليات — كتاب الرقابة
@@ -150,6 +156,15 @@ function auditDrop(coll, id) { delete AUD_SHADOW[coll + "/" + id]; }
 
 let LOG_ON = true;    /* يُطفأ أثناء كتابة السجل نفسه فلا يرصد ذاته */
 
+/* (٧٦٢) قيدٌ في سجلّ العمليات: يُضاف إلى الذاكرة ويُكتب في الخادم بلا انتظار — فشلُه لا يوقف العمل (sideFail).
+   كان منسوخاً في auditWrite و trmAuditOp و userSave (منحُ المالك) و unapproveSessionDo */
+function auditLogPush(rec) {
+  if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
+  DB.auditLog.push(rec);
+  const db = FDB();
+  if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+}
+
 function auditWrite(coll, obj, act, before) {
   if (!LOG_ON) return;
   if (!LOG_COLLS[coll]) return;              /* غير مرصودة */
@@ -193,10 +208,7 @@ function auditWrite(coll, obj, act, before) {
 
   LOG_ON = false;                            /* يمنع الدوران */
   try {
-    if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
-    DB.auditLog.push(rec);
-    const db = FDB();
-    if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+    auditLogPush(rec);
     notifyAdminsOfChange(rec, u);
   } catch (e) { softFail("auditWrite", e); }
   LOG_ON = true;
@@ -1729,28 +1741,6 @@ window.dutyDel = function (id) {
   mount();
 };
 
-/* =========================================================================
-   البرامج والخطط — صفحةٌ واحدةٌ تجمع ما تفرّق
-   -------------------------------------------------------------------------
-   كان كلٌّ في موضعه: البرامجُ قسمٌ، والمستوياتُ داخلَ كلِّ برنامج،
-   والفتراتُ والأرشيفُ قسمٌ آخر، وأنواعُ الواجبات لا تُعرض أصلاً. فمن أراد
-   ضبطَ خطةٍ تنقّل بين أربعة مواضع.
-
-   تُجمع هنا في تبويباتٍ داخل القسم نفسِه — واللوحاتُ هي القائمةَ نفسُها
-   تُستدعى، لا نسخةً ثانيةً منها. فما يُصلَح في موضعه يُصلَح هنا.
-   ========================================================================= */
-const PLN_TABS = [
-  { k: "prog",   h: "البرامج والخطط" },
-  { k: "curr",   h: "المناهج" },
-  { k: "duties", h: "أنواع الواجبات" },
-  { k: "terms",  h: "الفترات والأرشيف" }
-];
-
-function plnTab() {
-  const v = String(STATE.plnTab || "");
-  return PLN_TABS.some(x => x.k === v) ? v : "prog";
-}
-
 
 function setPanelLevels() {
   const all = cur("programs");
@@ -1868,15 +1858,15 @@ function setPanelLevels() {
   </div>`;
   /* أُزيل لوحُ «المستويات» القديم من صفحة البرامج بطلب المستخدم: صار
      محرِّرُ المستويات داخل صفحة البرنامج نفسِه (lvbSection)، فكان اللوحُ
-     تكراراً لجدولٍ لا يُضيف. ودوالُّه (lvxForm و lvxMove و lvxDelete)
-     باقيةٌ كما هي، فلا يضيع شيءٌ ويسهل ردُّه بسطرٍ واحد. */
+     تكراراً لجدولٍ لا يُضيف. وبقيت lvxForm (يناديها تعديلُ المستويات)،
+     وحُذفت lvxMove و lvxDelete في ٧٦٢ لأنّهما لا تُناديان — وهما في تاريخ git. */
 }
 
 
 /* =========================================================================
    لوحة «تصنيفات المشرفين»
    ========================================================================= */
-const SCT = { sel: {} };
+/* SCT خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 const sctRows = () => cur("supCats");
 
 window.sctToggle = function (btn, id) {
@@ -2464,8 +2454,7 @@ window.trmSave = function () {
     else { r.syncWith = ""; r.syncScope = ""; }
     return Promise.resolve(persistSet("terms", r)).then(ok => {
       if (ok === false) {
-        Object.keys(r).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete r[k]; });
-        Object.assign(r, _snap);
+        recRestore(r, _snap);
         mount(); return false;
       }
       showToast("حُفظت الفترة", "success");
@@ -2896,7 +2885,7 @@ function recInTerm(x, tid) {
   return ids.map(String).indexOf(String(tid)) > -1;
 }
 
-let TERM_VIEW_OFF = false;
+/* TERM_VIEW_OFF خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function termViewFilter(coll, list) {
   if (!TERM_VIEW_OFF && TERM_FRESH_COLLS.indexOf(coll) > -1) {
@@ -3066,10 +3055,7 @@ function trmAuditOp(label, t, detail) {
   if (t && t.complexId) rec.complexId = String(t.complexId);
   if (t && t.mosqueId) rec.mosqueId = String(t.mosqueId);
   rec.text = logSentence(rec);
-  if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
-  DB.auditLog.push(rec);
-  const db = FDB();
-  if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+  auditLogPush(rec);
 }
 /* =========================================================================
    (٧١١) النقاطُ التحفيزية لكلّ فترة
@@ -3937,21 +3923,10 @@ function trmMigrateDoIn() {
   const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
 
   /* الحلقات: تنتقل التي يستمرّ فيها أحد، وتبقى غيرُها في الفترة القديمة */
-  (DB.circles || []).forEach(c => {
-    /* (٧١٣) حلقاتُ المصدر كما يعرضها المعالج (migCircles) — الموسومةُ به وحلقاتُ طلابه */
-    if (!_srcC[String(c.id)]) return;
-    /* (٧١١) الحلقةُ تنتقل باختيارها، أو إن نُقل إليها مرحَّلٌ بعينه */
-    const moves = (MIG.mode.circles !== "none" && !!(MIG.pickC && MIG.pickC[String(c.id)])) ||
-      Object.keys(MIG.dest).some(k => MIG.pick[k] && String(MIG.dest[k]) === String(c.id));
-    /* والحلقةُ التي لا ينتقل منها أحدٌ تبقى في فترتها كما هي — لا تُمسّ */
-    if (!moves) { frozenC++; return; }
-    _snapSrc("circles", c);
-    _keep("circles", c);
-    c.termIds = uniq((Array.isArray(c.termIds) ? c.termIds : []).map(String)
-      .concat([String(MIG.from), String(MIG.to)]));
-    c.termId = MIG.to; movedC++;
-    _migSet("circles", c);
-  });
+  /* (٧٦٢) الحلقةُ الواحدة في migCircleOne — والعدّادان يمرّان بكائنٍ ويعودان إلى متغيّريهما */
+  const _nc = { frozenC, movedC };
+  (DB.circles || []).forEach(c => migCircleOne(c, _nc, _srcC, _snapSrc, _keep, _migSet, uniq));
+  ({ frozenC, movedC } = _nc);
 
   /* الطلاب: المُختارون يستمرّون، وغيرهم يُعلَّمون غير نشطين ولا يُحذفون.
      ومن حُدّدت له وجهةٌ يُنقل إليها في الترحيل نفسه — نصّت المواصفات:
@@ -3959,131 +3934,10 @@ function trmMigrateDoIn() {
   let moved = 0, plansN = 0;
 
   let reAct = 0;
-  (DB.students || []).forEach(s => {
-    /* (٧١١) «الترحيلُ لا يعني حذفَ البيانات من الفترة السابقة … ولا تؤثّر التعديلاتُ التي
-       تحدث في سجلّ الفصل الثاني على سجلّ الفصل الأوّل»: من لم يُختر لا يُمسّ بحال —
-       كان يُعلَّم «متوقّفاً» فيتغيّر سجلُّه في فترته. والفترةُ الجديدة خاليةٌ إلّا ممّن رُحِّل */
-    if (!MIG.pick[String(s.id)]) return;
-    /* «التحقّق من عدم تكرار ترحيل الشخص نفسه إلى الفترة نفسها» */
-    if ((Array.isArray(s.termIds) ? s.termIds : []).map(String).indexOf(String(MIG.to)) > -1 ||
-        String(s.termId || "") === String(MIG.to)) { dupN++; return; }
-    _snapSrc("students", s);
-    _keep("students", s);
-    /* (٧١١) الشاراتُ الممنوحةُ يدوياً من بيانات فترتها — تبقى في لقطة المصدر ولا تنتقل */
-    if (s.badgeAwards && Object.keys(s.badgeAwards).length) delete s.badgeAwards;
-    /* (٧٠٣) المتوقّفُ المختارُ بعينه يعود نشطاً في الفترة الجديدة — وحالُه في المصدر في لقطته */
-    if (s.status === "متوقف") {
-      if (MIG.mode.students !== "custom") return;
-      s.status = "نشط"; delete s.stoppedAt; delete s.stoppedReason; reAct++;
-    }
-
-    /* عضويةُ الطالب في الفترات: المُرحَّل في الاثنتين، وغيرُه في القديمة وحدها */
-    const tids = (Array.isArray(s.termIds) ? s.termIds : []).map(String);
-
-    kept++;
-    s.termIds = uniq(tids.concat([String(MIG.from), String(MIG.to)]));
-    s.termId = String(MIG.to);
-
-    /* =================================================================
-       الخطةُ تُرحَّل ومعها موضعُ التسميع
-       -----------------------------------------------------------------
-       الخطةُ كانت تبقى موسومةً بالفترة المنتهية، والأسوأ أن المولّد يقرأ
-       «آخر ما سُمّع» من واجبات الفترة النشطة وحدها (asgTermList) — وقد
-       طُويت واجباتُ الفترة السابقة، فلا يجد سابقةً فيرجع إلى بداية
-       الخطة: يستأنف الطالبُ دورتَه الجديدة من أوّل مقرَّره وقد بلغ
-       نصفه. يُلتقط هنا آخرُ موضعٍ لكلّ ركنٍ ويُثبَّت في الخطة.
-       ================================================================= */
-    /* (٧١١) خطةُ المصدر: planOfStudent يقرأ الفترةَ المعروضة — وهي المصدرُ داخل migInSrc */
-    const _srcPlan = (planOfStudent(s));
-    const _srcRaw = _srcPlan ? (DB.plans || []).find(x => x && String(x.id) === String(_srcPlan.id)) : null;
-    if (MIG.withPlan === false) {
-      /* (٧١١) «بدون خطة»: «لا تنتقل خطتُه السابقة … ويبدأ الطالبُ وفق الخطة الجديدة المحدّدة له».
-         كانت القديمةُ تُعلَّم «مُستبدَلة» فتختفي من فترتها كذلك — والآن لا تُمسّ: تبقى في
-         المصدر كما هي، والفترةُ الجديدة لا تقرأ إلّا ما وُسم بها.
-         (٧١٥) وإعداداتُ الخطة في ملفّه (البرنامج · المستوى · أقسامُ الحفظ والمراجعة) تُرفع في
-         الفترة الجديدة: كانت تبقى فتُعرض في تفاصيله خطةٌ لم تُرحَّل، فلا يبدأ له المشرفُ خطةً
-         جديدة. وهي محفوظةٌ في لقطة المصدر (_snapSrc أعلاه) — تعود إن أُعيد تفعيلُه */
-      ["plan", "program", "programId", "level", "levelId", "sardEndSurah", "sardEndAyah", "sardFinishedAt"]
-        .forEach(k => { if (Object.prototype.hasOwnProperty.call(s, k)) delete s[k]; });
-    } else if (_srcRaw) {
-      /* «بخطّته»: نسخةٌ في الفترة الجديدة بآخر مواضعه — والقديمةُ تبقى في فترتها كما هي */
-      const myPlan = JSON.parse(JSON.stringify(_srcRaw));
-      myPlan.id = "pl" + Date.now() + "-" + String(s.id) + "-" + Math.random().toString(36).slice(2, 5);
-      myPlan.termId = String(MIG.to);
-      myPlan.termIds = [String(MIG.to)];
-      myPlan.copiedFrom = String(_srcRaw.id);
-      myPlan.copiedAt = Date.now();
-      delete myPlan._o;
-
-      const dirP = dirOf(myPlan.direction);
-      const mine = (cur("assignments") || []).filter(x =>
-        String(x.studentId) === String(s.id) && x.status === "done" && x.toS);
-
-      const lastOf = k => mine
-        .filter(x => String(x.kind).replace("_makeup", "") === k)
-        .sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
-
-      const h = lastOf("hifz");
-      if (h) {
-        const nx = stepFrom(h.toS, h.toA, dirP);
-        myPlan.hifzFromS = nx.s; myPlan.hifzFromA = nx.a;
-      }
-
-      /* رصيدُ المستوى يُلتقط الآن: الفترةُ النشطة ما تزال القديمة */
-      try {
-        const pg = levelProgress(myPlan);
-        if (pg && pg.done > 0) {
-          myPlan.levelDoneCarry = { levelId: String(myPlan.levelId || ""), qty: pg.done };
-        }
-      } catch (e) { softFail("trmMigrateDoIn", e); }
-
-      const carry = {};
-      [...new Set(mine.map(x => String(x.kind).replace("_makeup", "")))]
-        .filter(k => k !== "hifz")
-        .forEach(k => {
-          const l = lastOf(k);
-          if (!l || typeof stepFrom !== "function") return;
-          const nx = stepFrom(l.toS, l.toA, dirP);
-          carry[k] = { s: nx.s, a: nx.a };
-        });
-      if (Object.keys(carry).length) myPlan.carryPos = carry;
-
-      if (!Array.isArray(DB.plans)) DB.plans = [];
-      DB.plans.push(myPlan);
-      _new("plans", myPlan);
-      _migSet("plans", myPlan);
-      plansN++;
-    }
-
-    const destId = MIG.dest[String(s.id)];
-    /* (٧١١) الوجهةُ قد تكون حلقةً في الفترة النشطة — لا تمرّ بقراءة المصدر */
-    const c = destId && String(destId) !== String(s.circleId)
-      ? (DB.circles || []).find(x => x && String(x.id) === String(destId)) : null;
-    if (!c) { _migSet("students", s); return; }
-
-    const from = s.circle || "";
-    s.circleId = String(c.id);
-    s.circle = c.name || "";
-    stuTeacherFromCircle(s, c);   /* (٧٥٠) */
-    if (c.mosqueId) { s.mosqueId = c.mosqueId; s.mosque = c.mosque || s.mosque; }
-    _migSet("students", s);
-    moved++;
-
-    /* النقل يُوثَّق في سجلّ الطالب: من أين إلى أين ولماذا */
-    try {
-      const log = {
-        id: "mv" + Date.now() + "-" + moved,
-        studentId: String(s.id), student: s.name || "",
-        from, to: c.name || "", reason: "ترحيل الدورة",
-        by: meUser().name || "", ts: Date.now(),
-        date: todayISO(), termId: MIG.to
-      };
-      if (!Array.isArray(DB.moveLog)) DB.moveLog = [];
-      DB.moveLog.push(log);
-      _new("moveLog", log);
-      _migSet("moveLog", log);
-    } catch (e) { softFail("trmMigrateDoIn", e); }
-  });
+  /* (٧٦٢) الطالبُ الواحد في migStudentOne — والعدّاداتُ تمرّ بكائنٍ وتعود إلى متغيّراتها كما كانت */
+  const _n = { dupN, reAct, kept, plansN, moved };
+  (DB.students || []).forEach(s => migStudentOne(s, _n, _snapSrc, _keep, _new, _migSet, uniq));
+  ({ dupN, reAct, kept, plansN, moved } = _n);
 
   /* المعلّمون: «الموظفون غالباً مستمرون» — يُنقلون بحلقاتهم وصلاحياتهم،
      والمحدَّدون منهم وحدَهم. ومن لم يُحدَّد لا يُمَسُّ له ارتباطٌ ولا حالة. */
@@ -4152,32 +4006,7 @@ function trmMigrateDoIn() {
   return Promise.all(_migRes).then(rs => {
   const _badColls = rs.filter(x => typeof x === "string");
   const _bad = _badColls.length;
-  if (_bad) {
-    /* (٧١١) التراجعُ: يعود كلُّ ما كُتب كما كان، ويُحذف ما أُنشئ — فلا نقلَ جزئيّ */
-    _pre.forEach(x => {
-      Object.keys(x.obj).forEach(k => { if (!Object.prototype.hasOwnProperty.call(x.snap, k)) delete x.obj[k]; });
-      Object.assign(x.obj, x.snap);
-      window.linkChange(() => persistSet(x.coll, x.obj));
-    });
-    _made.forEach(x => {
-      const arr = DB[x.coll] || [];
-      const i = arr.indexOf(x.obj); if (i > -1) arr.splice(i, 1);
-      try { persistDelete(x.coll, x.obj.id); } catch (e) { softFail("trmMigrateDoIn", e); }
-    });
-    if (CUR_MEMO) CUR_MEMO = {};
-    const _ar = { students: "الطلاب", teachers: "المعلّمين", circles: "الحلقات", plans: "الخطط", terms: "الفترة", moveLog: "سجلّ النقل" };
-    const _which = [...new Set(_badColls)].map(c => _ar[c] || c).join("، ");
-    console.warn("trmMigrate rollback:", _badColls);
-    mount();
-    /* (٧١٤) نافذةٌ لا تنبيهٌ عابر: كان الترحيلُ يظهر ناجحاً ثمّ يُلغى بعد ثوانٍ برسالةٍ تختفي،
-       فيبدو أنّ من رُحِّلوا «أُلغوا» حين يُضاف غيرُهم */
-    openModal("لم يكتمل الترحيل", "",
-      noteCard(`<p>رفض الخادمُ حفظَ <strong>${toArabicDigits(_bad)}</strong> من ${toArabicDigits(rs.length)} سجلّاً
-        (<strong>${esc(_which)}</strong>)، فأُلغي الترحيلُ كلُّه وعادت البياناتُ كما كانت — لا نقلَ جزئيّ.</p>
-        <p style="margin-top:8px">لم يُرحَّل أحدٌ في هذه المرّة. صوّر هذه الرسالة إن تكرّرت.</p>`),
-      `<button class="btn btn-primary" data-action="close-modal">حسناً</button>`);
-    return false;
-  }
+  if (_bad) return migRollback(_pre, _made, _badColls, _bad, rs);
   /* (٧١١) الترحيلُ في سجلّ العمليات: من نفّذه ومتى ومن أين إلى أين وكم */
   try {
     trmAuditOp("ترحيل", (DB.terms || []).find(x => String(x.id) === String(MIG.to)),
@@ -4196,6 +4025,181 @@ function trmMigrateDoIn() {
             (dupN ? ` · ${toArabicDigits(dupN)} في الفترة سلفاً فلم يُكرَّر` : ""), "success");
   return true;
   });
+}
+
+/* (٧٦٢) ترحيلُ حلقةٍ واحدة — جسمُ حلقة الحلقات في trmMigrateDoIn بلا تغيير (return = تبقى في فترتها).
+   n: عدّادا الترحيل (frozenC · movedC) */
+function migCircleOne(c, n, _srcC, _snapSrc, _keep, _migSet, uniq) {
+  /* (٧١٣) حلقاتُ المصدر كما يعرضها المعالج (migCircles) — الموسومةُ به وحلقاتُ طلابه */
+  if (!_srcC[String(c.id)]) return;
+  /* (٧١١) الحلقةُ تنتقل باختيارها، أو إن نُقل إليها مرحَّلٌ بعينه */
+  const moves = (MIG.mode.circles !== "none" && !!(MIG.pickC && MIG.pickC[String(c.id)])) ||
+    Object.keys(MIG.dest).some(k => MIG.pick[k] && String(MIG.dest[k]) === String(c.id));
+  /* والحلقةُ التي لا ينتقل منها أحدٌ تبقى في فترتها كما هي — لا تُمسّ */
+  if (!moves) { n.frozenC++; return; }
+  _snapSrc("circles", c);
+  _keep("circles", c);
+  c.termIds = uniq((Array.isArray(c.termIds) ? c.termIds : []).map(String)
+    .concat([String(MIG.from), String(MIG.to)]));
+  c.termId = MIG.to; n.movedC++;
+  _migSet("circles", c);
+}
+
+/* (٧٦٢) تراجعُ الترحيل حين يردّ الخادمُ شيئاً — من trmMigrateDoIn بلا تغيير: يعود كلُّ ما كُتب كما كان
+   (_pre) ويُحذف ما أُنشئ (_made)، ثمّ نافذةُ «لم يكتمل الترحيل». يُرجع false */
+function migRollback(_pre, _made, _badColls, _bad, rs) {
+  /* (٧١١) التراجعُ: يعود كلُّ ما كُتب كما كان، ويُحذف ما أُنشئ — فلا نقلَ جزئيّ */
+  _pre.forEach(x => {
+    Object.keys(x.obj).forEach(k => { if (!Object.prototype.hasOwnProperty.call(x.snap, k)) delete x.obj[k]; });
+    Object.assign(x.obj, x.snap);
+    window.linkChange(() => persistSet(x.coll, x.obj));
+  });
+  _made.forEach(x => {
+    const arr = DB[x.coll] || [];
+    const i = arr.indexOf(x.obj); if (i > -1) arr.splice(i, 1);
+    try { persistDelete(x.coll, x.obj.id); } catch (e) { softFail("trmMigrateDoIn", e); }
+  });
+  if (CUR_MEMO) CUR_MEMO = {};
+  const _ar = { students: "الطلاب", teachers: "المعلّمين", circles: "الحلقات", plans: "الخطط", terms: "الفترة", moveLog: "سجلّ النقل" };
+  const _which = [...new Set(_badColls)].map(c => _ar[c] || c).join("، ");
+  console.warn("trmMigrate rollback:", _badColls);
+  mount();
+  /* (٧١٤) نافذةٌ لا تنبيهٌ عابر: كان الترحيلُ يظهر ناجحاً ثمّ يُلغى بعد ثوانٍ برسالةٍ تختفي،
+     فيبدو أنّ من رُحِّلوا «أُلغوا» حين يُضاف غيرُهم */
+  openModal("لم يكتمل الترحيل", "",
+    noteCard(`<p>رفض الخادمُ حفظَ <strong>${toArabicDigits(_bad)}</strong> من ${toArabicDigits(rs.length)} سجلّاً
+      (<strong>${esc(_which)}</strong>)، فأُلغي الترحيلُ كلُّه وعادت البياناتُ كما كانت — لا نقلَ جزئيّ.</p>
+      <p style="margin-top:8px">لم يُرحَّل أحدٌ في هذه المرّة. صوّر هذه الرسالة إن تكرّرت.</p>`),
+    `<button class="btn btn-primary" data-action="close-modal">حسناً</button>`);
+  return false;
+}
+
+/* (٧٦٢) ترحيلُ طالبٍ واحد — جسمُ حلقة الطلاب في trmMigrateDoIn بلا تغيير (return = يُترك هذا الطالب).
+   n: عدّاداتُ الترحيل (dupN · reAct · kept · plansN · moved)، والباقي أدواتُ الترحيل نفسُها */
+function migStudentOne(s, n, _snapSrc, _keep, _new, _migSet, uniq) {
+  /* (٧١١) «الترحيلُ لا يعني حذفَ البيانات من الفترة السابقة … ولا تؤثّر التعديلاتُ التي
+     تحدث في سجلّ الفصل الثاني على سجلّ الفصل الأوّل»: من لم يُختر لا يُمسّ بحال —
+     كان يُعلَّم «متوقّفاً» فيتغيّر سجلُّه في فترته. والفترةُ الجديدة خاليةٌ إلّا ممّن رُحِّل */
+  if (!MIG.pick[String(s.id)]) return;
+  /* «التحقّق من عدم تكرار ترحيل الشخص نفسه إلى الفترة نفسها» */
+  if ((Array.isArray(s.termIds) ? s.termIds : []).map(String).indexOf(String(MIG.to)) > -1 ||
+      String(s.termId || "") === String(MIG.to)) { n.dupN++; return; }
+  _snapSrc("students", s);
+  _keep("students", s);
+  /* (٧١١) الشاراتُ الممنوحةُ يدوياً من بيانات فترتها — تبقى في لقطة المصدر ولا تنتقل */
+  if (s.badgeAwards && Object.keys(s.badgeAwards).length) delete s.badgeAwards;
+  /* (٧٠٣) المتوقّفُ المختارُ بعينه يعود نشطاً في الفترة الجديدة — وحالُه في المصدر في لقطته */
+  if (s.status === "متوقف") {
+    if (MIG.mode.students !== "custom") return;
+    s.status = "نشط"; delete s.stoppedAt; delete s.stoppedReason; n.reAct++;
+  }
+
+  /* عضويةُ الطالب في الفترات: المُرحَّل في الاثنتين، وغيرُه في القديمة وحدها */
+  const tids = (Array.isArray(s.termIds) ? s.termIds : []).map(String);
+
+  n.kept++;
+  s.termIds = uniq(tids.concat([String(MIG.from), String(MIG.to)]));
+  s.termId = String(MIG.to);
+
+  /* =================================================================
+     الخطةُ تُرحَّل ومعها موضعُ التسميع
+     -----------------------------------------------------------------
+     الخطةُ كانت تبقى موسومةً بالفترة المنتهية، والأسوأ أن المولّد يقرأ
+     «آخر ما سُمّع» من واجبات الفترة النشطة وحدها (asgTermList) — وقد
+     طُويت واجباتُ الفترة السابقة، فلا يجد سابقةً فيرجع إلى بداية
+     الخطة: يستأنف الطالبُ دورتَه الجديدة من أوّل مقرَّره وقد بلغ
+     نصفه. يُلتقط هنا آخرُ موضعٍ لكلّ ركنٍ ويُثبَّت في الخطة.
+     ================================================================= */
+  /* (٧١١) خطةُ المصدر: planOfStudent يقرأ الفترةَ المعروضة — وهي المصدرُ داخل migInSrc */
+  const _srcPlan = (planOfStudent(s));
+  const _srcRaw = _srcPlan ? (DB.plans || []).find(x => x && String(x.id) === String(_srcPlan.id)) : null;
+  if (MIG.withPlan === false) {
+    /* (٧١١) «بدون خطة»: «لا تنتقل خطتُه السابقة … ويبدأ الطالبُ وفق الخطة الجديدة المحدّدة له».
+       كانت القديمةُ تُعلَّم «مُستبدَلة» فتختفي من فترتها كذلك — والآن لا تُمسّ: تبقى في
+       المصدر كما هي، والفترةُ الجديدة لا تقرأ إلّا ما وُسم بها.
+       (٧١٥) وإعداداتُ الخطة في ملفّه (البرنامج · المستوى · أقسامُ الحفظ والمراجعة) تُرفع في
+       الفترة الجديدة: كانت تبقى فتُعرض في تفاصيله خطةٌ لم تُرحَّل، فلا يبدأ له المشرفُ خطةً
+       جديدة. وهي محفوظةٌ في لقطة المصدر (_snapSrc أعلاه) — تعود إن أُعيد تفعيلُه */
+    ["plan", "program", "programId", "level", "levelId", "sardEndSurah", "sardEndAyah", "sardFinishedAt"]
+      .forEach(k => { if (Object.prototype.hasOwnProperty.call(s, k)) delete s[k]; });
+  } else if (_srcRaw) {
+    /* «بخطّته»: نسخةٌ في الفترة الجديدة بآخر مواضعه — والقديمةُ تبقى في فترتها كما هي */
+    const myPlan = JSON.parse(JSON.stringify(_srcRaw));
+    myPlan.id = "pl" + Date.now() + "-" + String(s.id) + "-" + Math.random().toString(36).slice(2, 5);
+    myPlan.termId = String(MIG.to);
+    myPlan.termIds = [String(MIG.to)];
+    myPlan.copiedFrom = String(_srcRaw.id);
+    myPlan.copiedAt = Date.now();
+    delete myPlan._o;
+
+    const dirP = dirOf(myPlan.direction);
+    const mine = (cur("assignments") || []).filter(x =>
+      String(x.studentId) === String(s.id) && x.status === "done" && x.toS);
+
+    const lastOf = k => mine
+      .filter(x => String(x.kind).replace("_makeup", "") === k)
+      .sort((x, y) => String(y.date).localeCompare(String(x.date)))[0];
+
+    const h = lastOf("hifz");
+    if (h) {
+      const nx = stepFrom(h.toS, h.toA, dirP);
+      myPlan.hifzFromS = nx.s; myPlan.hifzFromA = nx.a;
+    }
+
+    /* رصيدُ المستوى يُلتقط الآن: الفترةُ النشطة ما تزال القديمة */
+    try {
+      const pg = levelProgress(myPlan);
+      if (pg && pg.done > 0) {
+        myPlan.levelDoneCarry = { levelId: String(myPlan.levelId || ""), qty: pg.done };
+      }
+    } catch (e) { softFail("trmMigrateDoIn", e); }
+
+    const carry = {};
+    [...new Set(mine.map(x => String(x.kind).replace("_makeup", "")))]
+      .filter(k => k !== "hifz")
+      .forEach(k => {
+        const l = lastOf(k);
+        if (!l || typeof stepFrom !== "function") return;
+        const nx = stepFrom(l.toS, l.toA, dirP);
+        carry[k] = { s: nx.s, a: nx.a };
+      });
+    if (Object.keys(carry).length) myPlan.carryPos = carry;
+
+    if (!Array.isArray(DB.plans)) DB.plans = [];
+    DB.plans.push(myPlan);
+    _new("plans", myPlan);
+    _migSet("plans", myPlan);
+    n.plansN++;
+  }
+
+  const destId = MIG.dest[String(s.id)];
+  /* (٧١١) الوجهةُ قد تكون حلقةً في الفترة النشطة — لا تمرّ بقراءة المصدر */
+  const c = destId && String(destId) !== String(s.circleId)
+    ? (DB.circles || []).find(x => x && String(x.id) === String(destId)) : null;
+  if (!c) { _migSet("students", s); return; }
+
+  const from = s.circle || "";
+  s.circleId = String(c.id);
+  s.circle = c.name || "";
+  stuTeacherFromCircle(s, c);   /* (٧٥٠) */
+  if (c.mosqueId) { s.mosqueId = c.mosqueId; s.mosque = c.mosque || s.mosque; }
+  _migSet("students", s);
+  n.moved++;
+
+  /* النقل يُوثَّق في سجلّ الطالب: من أين إلى أين ولماذا */
+  try {
+    const log = {
+      id: "mv" + Date.now() + "-" + n.moved,
+      studentId: String(s.id), student: s.name || "",
+      from, to: c.name || "", reason: "ترحيل الدورة",
+      by: meUser().name || "", ts: Date.now(),
+      date: todayISO(), termId: MIG.to
+    };
+    if (!Array.isArray(DB.moveLog)) DB.moveLog = [];
+    DB.moveLog.push(log);
+    _new("moveLog", log);
+    _migSet("moveLog", log);
+  } catch (e) { softFail("trmMigrateDoIn", e); }
 }
 
 /* لوحة الفترة النشطة — تُلحق بشاشة الفترات */
@@ -4660,3 +4664,67 @@ function adminSettingsNew() {
     </div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    auditLogPush,
+    LOG_COLLS,
+    logRoleAr,
+    auditShadow,
+    auditKeep,
+    auditDrop,
+    auditWrite,
+    audLazyLoad,
+    adminAudit,
+    msgEvent,
+    msgEvents,
+    msgFill,
+    msgFire,
+    msgCopyFallback,
+    adminOutbox,
+    teacherWelcome,
+    stuAppOn,
+    stuChatTargets,
+    setPanelStudentApp,
+    setPanelTeacherApp,
+    setPanelDuties,
+    setPanelLevels,
+    TRM,
+    trmState,
+    TRM_STATE_AR,
+    trmById,
+    trmCanManage,
+    activeTerm,
+    activeTermId,
+    termOfDate,
+    recordTerm,
+    termArchived,
+    recLocked,
+    inTerm,
+    viewTermPicked,
+    viewTermId,
+    viewReadOnly,
+    TERM_FRESH_COLLS,
+    termIsFresh,
+    trmSupsIn,
+    recInTerm,
+    termViewFilter,
+    curAll,
+    trmAuditOp,
+    ptsTermEarned,
+    workTermId,
+    enrollOverlay,
+    trmBlockNoActive,
+    inPausedTerm,
+    trmViewBanner,
+    MIG,
+    migChosenStu,
+    trmMigrateDoIn,
+    ARC,
+    arcSet,
+    SET_DENIED,
+    setSections,
+    setSecAllowed,
+    adminSettingsNew
+  });
+})();

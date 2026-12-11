@@ -423,23 +423,24 @@ function adminProcReport() {
 /* =========================================================================
    إعدادات دليل الإجراءات
    ========================================================================= */
-window.procSet = function (track, i, v) {
+/* (٧٦٢) قائمةُ إجراءات المسار في الإعدادات للتعديل: تُنسخ من الافتراضية أوّلَ مرّة — كانت منسوخةً في procSet و procAdd */
+function procEditable(track) {
   const s = DB.settings || (DB.settings = {});
   if (!s.procedures) s.procedures = {};
   if (!Array.isArray(s.procedures[track])) {
     s.procedures[track] = procList(track).map(x => ({ h: x.h }));
   }
-  if (!s.procedures[track][i]) s.procedures[track][i] = { h: "" };
-  s.procedures[track][i].h = String(v || "");
+  return s.procedures[track];
+}
+
+window.procSet = function (track, i, v) {
+  const list = procEditable(track);
+  if (!list[i]) list[i] = { h: "" };
+  list[i].h = String(v || "");
 };
 
 window.procAdd = function (track) {
-  const s = DB.settings || (DB.settings = {});
-  if (!s.procedures) s.procedures = {};
-  if (!Array.isArray(s.procedures[track])) {
-    s.procedures[track] = procList(track).map(x => ({ h: x.h }));
-  }
-  s.procedures[track].push({ h: "إجراء جديد" });
+  procEditable(track).push({ h: "إجراء جديد" });
   mount();
 };
 
@@ -773,36 +774,14 @@ window.rwdPickAll = function (on) {
   rwdPickRender();
 };
 
-function rwdPickList() {
-  let l = (cur("students") || []).filter(x => x && x.status !== "متوقف");
-  if (RWDP.circle) l = l.filter(x => String(x.circleId) === String(RWDP.circle));
-  if (RWDP.q) l = l.filter(x => String(x.name || "").indexOf(RWDP.q) > -1);
-  return l;
-}
+function rwdPickList() { return stuPickList(RWDP); }
 
 function rwdPickRender() {
   const box = document.getElementById("rwPickBox");
   const cnt = document.getElementById("rwPickCount");
   if (!box) return;
 
-  const list = rwdPickList();
-
-  /* المختارون خارج التصفية يُضافون آخراً فلا يختفي اختيارٌ صامتاً */
-  const shown = new Set(list.map(x => String(x.id)));
-  const extra = RWDP.picked
-    .filter(id => !shown.has(id))
-    .map(id => (cur("students") || []).find(x => String(x.id) === String(id)))
-    .filter(Boolean);
-
-  box.innerHTML = (list.concat(extra).map(st => {
-    const on = RWDP.picked.indexOf(String(st.id)) > -1;
-    const off = !shown.has(String(st.id));
-    return `<label class="pick${on ? " on" : ""}${off ? " out" : ""}"
-        title="${off ? "خارج التصفية الحالية" : ""}">
-        <input type="checkbox"${on ? " checked" : ""}
-          onchange="window.rwdPickOne('${jsAttr(st.id)}',this.checked)">
-        <span>${esc(st.name || "—")}</span></label>`;
-  }).join("")) || '<span class="muted">لا طلاب</span>';
+  box.innerHTML = stuPickBoxHtml(RWDP, rwdPickList(), "rwdPickOne", () => "");
 
   if (cnt) {
     cnt.textContent = RWDP.picked.length
@@ -1203,6 +1182,22 @@ window.storeBuyDo = function (rewardId) {
   }
 };
 
+/* (٧٦١) تغييرُ حال طلب المتجر (تسليم · اعتماد) بالترتيب المعتمد في ٥٧٢: يُفحص الرصيد، ثمّ يُحفظ الطلب،
+   ولا يُخصم إلّا بعد قبوله — وإن رُفض عاد الطلبُ كما كان. يُرجع وعدَ القبول، أو undefined إن لم يكفِ الرصيد.
+   كانت منسوخةً في orderDeliver و orderApprove */
+function orderStatusSave(o, fields) {
+  const _need = o.debited === false;
+  const _st = _need ? orderDebitCheck(o) : null;
+  if (_need && !_st) return;
+  const _snap = JSON.parse(JSON.stringify(o));
+  Object.assign(o, fields);
+  if (_need) o.debited = true;
+  return saveOrUndo("storeOrders", o, () => recRestore(o, _snap)).then(ok => {
+    if (ok && _need) orderDebitApply(o, _st);
+    return ok;
+  });
+}
+
 /* =========================================================================
    تسليم الطلبات — لوحة الإدارة
    ========================================================================= */
@@ -1213,17 +1208,10 @@ window.orderDeliver = function (orderId) {
   if (!o) return;
   const u = (STATE && STATE.user) || {};
   /* (٥٧٢) يُفحص الرصيد، ثمّ يُحفظ التسليم، ولا يُخصم إلا بعد قبوله */
-  const _need = o.debited === false;
-  const _st = _need ? orderDebitCheck(o) : null;
-  if (_need && !_st) return;
-  const _snap = JSON.parse(JSON.stringify(o));
-  o.status = "delivered";
-  o.deliveredAt = Date.now();
-  o.deliveredBy = u.name || u.email || "";
-  if (_need) o.debited = true;
-  return saveOrUndo("storeOrders", o, () => recRestore(o, _snap)).then(ok => {
+  const _p = orderStatusSave(o, { status: "delivered", deliveredAt: Date.now(), deliveredBy: u.name || u.email || "" });
+  if (!_p) return;
+  return _p.then(ok => {
     if (!ok) return false;
-    if (_need) orderDebitApply(o, _st);
     showToast("سُجّل تسليم " + (o.reward || "") + " لـ" + (o.student || ""), "success");
     mount();
     return true;
@@ -1304,6 +1292,22 @@ function orderGiveBack(o, why) {
   if (r && r.qty != null) { r.qty = (Number(r.qty) || 0) + 1; persistSet("rewards", r); }
 }
 
+/* (٧٦١) إلغاءُ طلب المتجر أو رفضُه: حالتُه تُحفظ أوّلاً، وردُّ النقاط والكميّة بعد قبولها (٥١٢ · ٥١٣)،
+   وإن رُفضت عاد الطلبُ كما كان. يُرجع وعدَ القبول. كانت منسوخةً في orderCancelDo و orderRejectDo */
+function orderReturnSave(o, fields, why) {
+  const _snap = JSON.parse(JSON.stringify(o));
+  Object.assign(o, fields);
+  return Promise.resolve(persistSet("storeOrders", o)).then(ok => {
+    if (ok === false) {
+      recRestore(o, _snap);
+      PTS_HOLD_VER++;
+      mount(); return false;
+    }
+    orderGiveBack(o, why);
+    return true;
+  });
+}
+
 window.orderCancelDo = function (orderId) {
   if (!canEditMotivation()) { showToast("إلغاء الطلبات للمدير", "warn"); return; }
 
@@ -1312,17 +1316,8 @@ window.orderCancelDo = function (orderId) {
 
   /* (٥١٢) حالةُ الطلب تُحفظ أوّلاً، وردُّ النقاط والكميّة و«أُلغي» بعد قبول الخادم —
      كانت النقاطُ تُردّ والطلبُ باقٍ معلَّقاً إن رُفض. وإن رُفض يعود الطلبُ كما كان */
-  const _snap = JSON.parse(JSON.stringify(o));
-  o.status = "canceled";
-  o.canceledAt = Date.now();
-  return Promise.resolve(persistSet("storeOrders", o)).then(ok => {
-    if (ok === false) {
-      Object.keys(o).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete o[k]; });
-      Object.assign(o, _snap);
-      PTS_HOLD_VER++;
-      mount(); return false;
-    }
-    orderGiveBack(o, "إلغاء استبدال: ");
+  return orderReturnSave(o, { status: "canceled", canceledAt: Date.now() }, "إلغاء استبدال: ").then(ok => {
+    if (!ok) return false;
     closeModal();
     showToast("أُلغي الطلب ورُدّت النقاط", "success");
     mount();
@@ -1337,17 +1332,10 @@ window.orderApprove = function (orderId) {
   if (!o || o.status !== "pending") return;
   const u = (STATE && STATE.user) || {};
   /* (٥٧٢) يُفحص الرصيد، ثمّ يُحفظ الاعتماد، ولا يُخصم ولا يُبلَّغ الطالب إلا بعد قبوله */
-  const _need = o.debited === false;
-  const _st = _need ? orderDebitCheck(o) : null;
-  if (_need && !_st) return;
-  const _snap = JSON.parse(JSON.stringify(o));
-  o.status = "approved";
-  o.approvedAt = Date.now();
-  o.approvedBy = u.name || u.email || "";
-  if (_need) o.debited = true;
-  return saveOrUndo("storeOrders", o, () => recRestore(o, _snap)).then(ok => {
+  const _p = orderStatusSave(o, { status: "approved", approvedAt: Date.now(), approvedBy: u.name || u.email || "" });
+  if (!_p) return;
+  return _p.then(ok => {
     if (!ok) return false;
-    if (_need) orderDebitApply(o, _st);
     try {
       pushNotif({
         key: "ordok|" + o.id, studentId: String(o.studentId),
@@ -1383,35 +1371,25 @@ window.orderRejectDo = function (orderId) {
   if (!o) return;
 
   /* (٥١٣) حالةُ الطلب تُحفظ أوّلاً، وردُّ النقاط وتنبيهُ الطالب و«رُفض» بعد قبول الخادم */
-  const _snap = JSON.parse(JSON.stringify(o));
   const u = (STATE && STATE.user) || {};
-  o.status = "rejected";
-  o.rejectedAt = Date.now();
-  o.rejectedBy = u.name || u.email || "";
-  o.rejectWhy = (val("#ord_why") || "").trim();
-  return Promise.resolve(persistSet("storeOrders", o)).then(ok => {
-  if (ok === false) {
-    Object.keys(o).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete o[k]; });
-    Object.assign(o, _snap);
-    PTS_HOLD_VER++;
-    mount(); return false;
-  }
-  orderGiveBack(o, "رفض استبدال: ");
+  return orderReturnSave(o, { status: "rejected", rejectedAt: Date.now(), rejectedBy: u.name || u.email || "",
+                              rejectWhy: (val("#ord_why") || "").trim() }, "رفض استبدال: ").then(ok => {
+    if (!ok) return false;
 
-  try {
-    pushNotif({
-      key: "ordno|" + o.id, studentId: String(o.studentId),
-      title: "طلبك لم يُقبل",
-      text: "طلبُك «" + (o.reward || "") + "» رُفض" +
-            (o.rejectWhy ? " — " + o.rejectWhy : "") + "، ورُدّت نقاطُك.",
-      type: "warn", label: "المتجر"
-    });
-  } catch (e) { softFail("orderRejectDo", e); }
+    try {
+      pushNotif({
+        key: "ordno|" + o.id, studentId: String(o.studentId),
+        title: "طلبك لم يُقبل",
+        text: "طلبُك «" + (o.reward || "") + "» رُفض" +
+              (o.rejectWhy ? " — " + o.rejectWhy : "") + "، ورُدّت نقاطُك.",
+        type: "warn", label: "المتجر"
+      });
+    } catch (e) { softFail("orderRejectDo", e); }
 
-  closeModal();
-  showToast("رُفض الطلب ورُدّت النقاط", "success");
-  mount();
-  return true;
+    closeModal();
+    showToast("رُفض الطلب ورُدّت النقاط", "success");
+    mount();
+    return true;
   });
 };
 

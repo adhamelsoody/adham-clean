@@ -383,6 +383,8 @@ const PDF_ICON = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none">' 
   '<rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/>' +
   '<text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text>' +
   '</svg>';
+/* (٧٦١) الأيقونةُ نفسُها بقياس ٢٤ لأشرطة أدوات التقارير — كانت منسوخةً في خمس شاشات (PDFI) */
+const PDF_ICON_24 = PDF_ICON.replace('width="26" height="26"', 'width="24" height="24"');
 
 /* زرُّ التصدير — واحدٌ لكلّ الشاشات، بالشكل المعتمد في تقارير الإدارة */
 function pdfBtn(title) {
@@ -653,6 +655,18 @@ function recByName(coll, name) {
 function idByName(coll, name) {
   const rec = recByName(coll, name);
   return rec ? String(rec.id) : "";
+}
+
+/* (٧٦٢) المساجدُ العاملة، والمسجدُ المختار منها: المختارُ إن كان منها، وإلّا مسجدُ الحساب، وإلّا أوّلُها.
+   كانت منسوخةً في إعدادات الدوام (dcfg*) وفي القبول والتسجيل (reg*) */
+function mosquesActive() { return (cur("mosques") || []).filter(m => m && m.status !== "متوقف"); }
+function mosqueIdPicked(pick0) {
+  const ms = mosquesActive();
+  const pick = String(pick0 || "");
+  if (pick && ms.some(m => String(m.id) === pick)) return pick;
+  const own = String(meUser().mosqueId || "");
+  if (own && ms.some(m => String(m.id) === own)) return own;
+  return ms[0] ? String(ms[0].id) : "";
 }
 
 /* =========================================================================

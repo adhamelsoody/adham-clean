@@ -5,6 +5,30 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+const XR = {
+  path: "", exam: "", mode: "pct", total: 0,
+  student: 0, teacher: 0, manager: 0, round: "halala"
+};
+
+const XT = { path: "", order: false, seq: false, limit: 0, fromApp: true };
+
+const QB = { surah: 1, ayah: 1, level: "easy", q: "", filterSurah: "", surahs: null, max: 7 };
+
+const QG = {
+  path: "", exam: "", mode: "auto", lines: 1, dist: "even", level: "mid",
+  preview: [], busy: false
+};
+
+const XSUP = { q: "", chosen: {} };
+
+const XCM = { rows: null, dirty: false };
+
+const XAU = { rows: null, dirty: false };
+
+const XCT = { tab: "exam", sel: {} };
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    لوحة تحكم الاختبارات
@@ -127,12 +151,7 @@ function adminExamsHome() {
         ${[15, 30, 60, 120].map(n => `<option value="${n}"${n === EXAM_STATE.size ? " selected" : ""}>${n}</option>`).join("")}
       </select>
       <button class="rep-exp e-pdf" onclick="window.pdfPrint()" title="تصدير PDF">
-        <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
-          <path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/>
-          <path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/>
-          <rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/>
-          <text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text>
-        </svg></button>
+        ${PDF_ICON}</button>
       <button type="button" class="ex-filter" onclick="window.examOpen('exam')" title="خيارات">${SLIDERS}</button>
     </div>
 
@@ -179,14 +198,19 @@ const REC_ICONS = {
   arrow:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>'
 };
 
-const REC_COLS = [
+/* (٧٦١) أعمدةُ بيانات الطالب في كشف التسجيل وكشف الدرجات — كانت منسوخةً فيهما */
+const EXAM_STU_COLS = [
   { k: "student",  h: "اسم الطالب",       s: 1 },
   { k: "nameEn",   h: "الاسم بالانجليزي" },
   { k: "username", h: "اسم المستخدم" },
   { k: "phone",    h: "رقم الواتس" },
   { k: "guardian", h: "جوال ولي الأمر" },
   { k: "email",    h: "البريد الإلكتروني" },
-  { k: "birth",    h: "تاريخ الميلاد" },
+  { k: "birth",    h: "تاريخ الميلاد" }
+];
+
+const REC_COLS = [
+  ...EXAM_STU_COLS,
   { k: "part",     h: "الأجزاء" }
 ];
 
@@ -452,13 +476,7 @@ function adminExamsRecord() {
 const SHEET_STATE = { q: "", size: 10, deleted: false, sel: {} };
 
 const SHEET_COLS = [
-  { k: "student",  h: "اسم الطالب", s: 1 },
-  { k: "nameEn",   h: "الاسم بالانجليزي" },
-  { k: "username", h: "اسم المستخدم" },
-  { k: "phone",    h: "رقم الواتس" },
-  { k: "guardian", h: "جوال ولي الأمر" },
-  { k: "email",    h: "البريد الإلكتروني" },
-  { k: "birth",    h: "تاريخ الميلاد" },
+  ...EXAM_STU_COLS,
   { k: "part",     h: "المنهج" },
   { k: "score",    h: "الدرجة" },
   { k: "result",   h: "النتيجة" }
@@ -639,7 +657,7 @@ function adminExamsSheet() {
   const SEND= '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5L10.8 13.2M21.5 2.5l-6.8 19-3.9-8.3-8.3-3.9z"/></svg>';
   const DL  = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 20h16"/></svg>';
   const TRASH='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v7M14 10v7"/></svg>';
-  const PDFI= '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/><path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/><rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/><text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg>';
+  const PDFI = PDF_ICON_24;
   const XLS = '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M9 3.6h10.4L26 10.2V27a1.4 1.4 0 01-1.4 1.4H9A1.4 1.4 0 017.6 27V5A1.4 1.4 0 019 3.6z" fill="#fff" stroke="#1c7578" stroke-width="1.7"/><path d="M19.4 3.6V10H26" stroke="#1c7578" stroke-width="1.7" stroke-linejoin="round"/><rect x="3" y="11" width="14" height="14" rx="2" fill="#1c7578"/><path d="M7 14.6l6 6.8M13 14.6l-6 6.8" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>';
   const CPY = '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><rect x="5.4" y="4.6" width="9.6" height="22.8" rx="2.4" fill="#fff" stroke="#239fa3" stroke-width="1.8"/><rect x="16.4" y="4.6" width="9.6" height="22.8" rx="2.4" fill="#e7fbfc" stroke="#239fa3" stroke-width="1.8"/><path d="M25.6 15.4l4.2 4.2-6.4 6.4-4.4.4.4-4.4z" fill="#239fa3"/></svg>';
   const DOC = '<svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="#a657b5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h11l5 5v19a1 1 0 01-1 1H8a1 1 0 01-1-1V5a1 1 0 011-1z" fill="#f3e9f5"/><path d="M19 4v5h5M11 15l2 2 4-4M11 22h10"/></svg>';
@@ -745,7 +763,7 @@ function adminExamsLog() {
   const today = todayISO().replace(/-/g, "/");
 
   const CH  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  const PDFI= '<svg viewBox="0 0 32 32" width="24" height="24" fill="none"><path d="M7 3.6h11.4L25 10.2V27a1.4 1.4 0 01-1.4 1.4H7A1.4 1.4 0 015.6 27V5A1.4 1.4 0 017 3.6z" fill="#fff" stroke="#d64541" stroke-width="1.7"/><path d="M18.4 3.6V10h6.6" stroke="#d64541" stroke-width="1.7" stroke-linejoin="round"/><rect x="4" y="16.4" width="20" height="8" rx="1.6" fill="#d64541"/><text x="14" y="22.6" font-size="6" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg>';
+  const PDFI = PDF_ICON_24;
 
   const sel = (label, count, key, value, options, placeholder) => `
     <div class="lg-pick">
@@ -1229,10 +1247,7 @@ function xsOptRow(label, key, type, def, hint) {
 /* =========================================================================
    لوحة «مكافآت الاختبار» — توزيع نسب بحساب لحظي
    ========================================================================= */
-const XR = {
-  path: "", exam: "", mode: "pct", total: 0,
-  student: 0, teacher: 0, manager: 0, round: "halala"
-};
+/* XR خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const XR_ROUND = [
   { k: "halala", h: "المبلغ بالهللة" },
@@ -1450,7 +1465,7 @@ function xsPanelRewards() {
 /* =========================================================================
    لوحة «آلية طلب تحويل الاختبار» — إعدادات لكل مسار على حدة
    ========================================================================= */
-const XT = { path: "", order: false, seq: false, limit: 0, fromApp: true };
+/* XT خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function xtKey() { return XT.path || "_all"; }
 function xtLoad() {
@@ -1540,7 +1555,7 @@ function xsPanelTransfer() {
    لوحة «بنك الأسئلة الخاص» — مربوطة بمحرّك القرآن
    السور والآيات تُقرأ من quran.js لا من قائمة مكتوبة يدوياً.
    ========================================================================= */
-const QB = { surah: 1, ayah: 1, level: "easy", q: "", filterSurah: "", surahs: null, max: 7 };
+/* QB خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const QB_LEVELS = [
   { k: "easy", h: "سهل",      c: "#107d81" },
@@ -1711,10 +1726,7 @@ function xsPanelBank() {
    لوحة «آلية توليد الأسئلة»
    التوليد حقيقي: يقرأ نطاق الاختبار من المصحف ويوزّع الأسئلة عليه.
    ========================================================================= */
-const QG = {
-  path: "", exam: "", mode: "auto", lines: 1, dist: "even", level: "mid",
-  preview: [], busy: false
-};
+/* QG خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const QG_MODES = [
   { k: "auto",   h: "توليد آلي",         d: "سيقوم النظام بتوليد الاسئلة بشكل تلقائي", i: "refresh", c: "teal" },
@@ -1926,7 +1938,7 @@ function xsPanelGen() {
 /* =========================================================================
    لوحة «مشرفي الاختبارات»
    ========================================================================= */
-const XSUP = { q: "", chosen: {} };
+/* XSUP خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function xsupList() {
   const base = (cur("examSupervisors") || []);
@@ -2077,7 +2089,7 @@ function xsPanelSupers() {
 /* =========================================================================
    لوحة «لجان الاختبارات» — جدول صفوف قابلة للإضافة والتحرير
    ========================================================================= */
-const XCM = { rows: null, dirty: false };
+/* XCM خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function xcmPool() {
   const sv = (cur("examSupervisors") || []).map(x => ({ id: "sv:" + x.id, name: x.name }));
@@ -2197,7 +2209,7 @@ function xsPanelBoards() {
 /* =========================================================================
    لوحة «تحويل الاختبار التلقائي» — ربط كل منشأة بمشرفيها
    ========================================================================= */
-const XAU = { rows: null, dirty: false };
+/* XAU خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function xauFacs() { return cur("complexes").concat(cur("mosques")); }
 function xauSupers() {
@@ -2366,7 +2378,7 @@ function xsPanelAuto() {
 /* =========================================================================
    لوحة «تصميم الشهادات»
    ========================================================================= */
-const XCT = { tab: "exam", sel: {} };
+/* XCT خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 const XCT_TABS = [
   { k: "exam", h: "شهادات الاختبارات" },
@@ -2612,3 +2624,25 @@ function adminExamsSettings() {
     </div>
   </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    adminExamsHome,
+    REC_STATE,
+    EXAM_STAGES,
+    adminExamsRecord,
+    SHEET_STATE,
+    adminExamsSheet,
+    adminExamsLog,
+    RWD_STATE,
+    adminExamsRewards,
+    XS_STATE,
+    xrRound,
+    xrSum,
+    QB_LEVELS,
+    xcmPool,
+    examinerUidsOf,
+    examForeignToMe,
+    adminExamsSettings
+  });
+})();

@@ -228,6 +228,15 @@ function rangeValue(pre) {
   };
 }
 
+/* (٧٦٢) أنواعُ الواجب المتاحة: ما عرّفته الإدارةُ مفعَّلاً، وإلّا الافتراضية — والمطفأُ ركنُه في إعداد الخطة لا يُعرض.
+   كانت منسوخةً في modalDuty و modalBulkDuty */
+function dutyKindsOn() {
+  return ((Array.isArray(DB.dutyTypes) && DB.dutyTypes.length)
+    ? DB.dutyTypes.filter(x => x.active !== false).map(x => x.name)
+    : ["حفظ جديد", "سرد", "مراجعة", "تثبيت", "تلاوة"])
+    .filter(k => pillarOn(k));
+}
+
 /* =========================================================================
    نافذةُ الواجب: بابٌ للحفظ وبابٌ للمراجعة
    -------------------------------------------------------------------------
@@ -257,10 +266,7 @@ function modalDuty(studentId, focus) {
 
   /* أنواع الواجب: ما عرّفته الإدارة، وإلا الافتراضية */
   /* المطفأُ في إعداد الخطة لا يُعرض: الإيقافُ منعُ توليدٍ لا إخفاءُ زرّ */
-  const kinds = ((Array.isArray(DB.dutyTypes) && DB.dutyTypes.length)
-    ? DB.dutyTypes.filter(x => x.active !== false).map(x => x.name)
-    : ["حفظ جديد", "سرد", "مراجعة", "تثبيت", "تلاوة"])
-    .filter(k => pillarOn(k));
+  const kinds = dutyKindsOn();
 
   const curKind = p.kind || kinds[0];
   const forDay = STATE.dutyDay === "tomorrow" ? "tomorrow" : "today";
@@ -776,10 +782,7 @@ function modalBulkDuty() {
   reciteLoadSurahs();
 
   /* المطفأُ في إعداد الخطة لا يُعرض: الإيقافُ منعُ توليدٍ لا إخفاءُ زرّ */
-  const kinds = ((Array.isArray(DB.dutyTypes) && DB.dutyTypes.length)
-    ? DB.dutyTypes.filter(x => x.active !== false).map(x => x.name)
-    : ["حفظ جديد", "سرد", "مراجعة", "تثبيت", "تلاوة"])
-    .filter(k => pillarOn(k));
+  const kinds = dutyKindsOn();
 
   const bkDay = STATE.dutyDay === "tomorrow" ? "tomorrow" : "today";
 
@@ -1014,6 +1017,16 @@ function saveLinkPlans() {
 
 const DCHK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
 
+/* (٧٦١) طلابُ المعلّم والمختارون منهم لشاشتَي «الواجبات» و«واجب الغد» — كانت منسوخةً فيهما */
+function dutyPickState() {
+  const studs = cur("students");
+  const canEdit = teacherCan("editPlan");
+  const sel = dutySel();
+  const selN = studs.filter(x => sel[String(x.id)]).length;
+  const allOn = studs.length && studs.every(x => sel[String(x.id)]);
+  return { studs, canEdit, sel, selN, allOn };
+}
+
 /* =========================================================================
    واجب الغد — تحضير جلسة الغد قبل موعدها
    -------------------------------------------------------------------------
@@ -1024,11 +1037,7 @@ const DCHK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke
    صفحة «واجب الغد» ليستعدّ له قبل الجلسة.
    ========================================================================= */
 function teacherTomorrow() {
-  const studs = cur("students");
-  const canEdit = teacherCan("editPlan");
-  const sel = dutySel();
-  const selN = studs.filter(x => sel[String(x.id)]).length;
-  const allOn = studs.length && studs.every(x => sel[String(x.id)]);
+  const { studs, canEdit, sel, selN, allOn } = dutyPickState();
 
   if (!studs.length) {
     return `<div class="page">
@@ -1114,11 +1123,7 @@ function teacherTomorrow() {
 }
 
 function teacherDuties() {
-  const studs = cur("students");
-  const canEdit = teacherCan("editPlan");
-  const sel = dutySel();
-  const selN = studs.filter(x => sel[String(x.id)]).length;
-  const allOn = studs.length && studs.every(x => sel[String(x.id)]);
+  const { studs, canEdit, sel, selN, allOn } = dutyPickState();
 
   if (!studs.length) {
     return `<div class="page">
@@ -1551,10 +1556,7 @@ window.unapproveSessionDo = function () {
               "» — السبب: " + why +
               (sess ? " · كانت: حاضر " + (sess.present || 0) + " · غائب " + (sess.absent || 0) : "")
       };
-      if (!Array.isArray(DB.auditLog)) DB.auditLog = [];
-      DB.auditLog.push(rec);
-      const db = FDB();
-      if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
+      auditLogPush(rec);
     } catch (e) { softFail("unapproveSessionDo", e); }
 
     closeModal();

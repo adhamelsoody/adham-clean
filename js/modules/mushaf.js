@@ -5,6 +5,10 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+let QLINES = null, QLINES_WAIT = false;
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    حساب الدرجة
@@ -1496,7 +1500,7 @@ window.musAyahOpen = function (sv, av) {
    (QCF v4 · رخصة MIT)، وطُوبقت على نصّ المشروع نفسِه فطابقت ٦١٦٦ آيةً من
    ٦٢٣٦ حرفاً بحرف، والباقي آياتٌ تنقسم بين صفحتين وتُجلب صفحتُها الثانية
    عند الحاجة. والنصُّ المعروضُ نصُّ المشروع لا نصٌّ مستورد. */
-let QLINES = null, QLINES_WAIT = false;
+/* QLINES · QLINES_WAIT خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 function qlinesLoad() {
   if (QLINES || QLINES_WAIT) return;
@@ -1949,6 +1953,15 @@ window.q4Fit = q4Fit;
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); } catch (e) { softFail("mushaf:1950", e); }
 })();
 
+/* (٧٦١) رأسُ صفحة المصحف فوق الإطار: الجزءُ وسورةُ أوّل الصفحة (إن طُلب الرأس P.top).
+   كان منسوخاً في الخطوط الثلاثة (q4Sheet · qv2Sheet · mushafSheet) */
+function musPageTop(P, first, sName) {
+  return P.top ? `<div class="mus-ptop">
+      <span>الجزء ${esc(juzOrd(first.j))}</span>
+      <span>سُورَةُ ${esc(sName(first.s))}</span>
+    </div>` : "";
+}
+
 /* الورقةُ بخطوط صفحتها — أو "" ليُرسم ما بعدَها */
 function q4Sheet(n, L, idx, wordHTML, first, P, sName) {
   if (Q4.fail || Q4.bad[n]) return "";
@@ -2049,10 +2062,7 @@ function q4Sheet(n, L, idx, wordHTML, first, P, sName) {
 
   const pf = Q4.d.f[Number(String(Q4.d.p[String(n)]).split(";")[0])];
   return `<div class="mus-page">
-    ${P.top ? `<div class="mus-ptop">
-      <span>الجزء ${esc(juzOrd(first.j))}</span>
-      <span>سُورَةُ ${esc(sName(first.s))}</span>
-    </div>` : ""}
+    ${musPageTop(P, first, sName)}
     <div class="mus-orn${P.orn ? "" : " plain"}">
       <div class="mus-inner">
         <div class="mus-text qv-lines${P.thick ? " thick" : ""}${n <= 2 ? " qv-first" : ""}"
@@ -2093,10 +2103,7 @@ function qv2Sheet(n, L, idx, wordHTML, first, P, sName) {
   try { requestAnimationFrame(function () { qv2Fit(); }); } catch (e) { softFail("qv2Sheet", e); }
 
   return `<div class="mus-page">
-    ${P.top ? `<div class="mus-ptop">
-      <span>الجزء ${esc(juzOrd(first.j))}</span>
-      <span>سُورَةُ ${esc(sName(first.s))}</span>
-    </div>` : ""}
+    ${musPageTop(P, first, sName)}
     <div class="mus-orn${P.orn ? "" : " plain"}">
       <div class="mus-inner">
         <div class="mus-text qv-lines${P.thick ? " thick" : ""}${n <= 2 ? " qv-first" : ""}"
@@ -2153,81 +2160,7 @@ function mushafSheet(n) {
 
   /* المسارُ المطابقُ للمصحف المطبوع متى وصل ملفُّ الأسطر */
   const L = QLINES && QLINES[String(n)];
-  if (L && L.length) {
-    const idx = musWordIndex(n);
-    /* بخطّ الصفحة متى وصلت كلماتُها وخطُّها وطابقت — وإلّا فالمسارُ القائم.
-       الترتيب: تخطيطُ المصحف المدنيّ (QCF4) أوّلاً فهو محليٌّ لا يحتاج
-       دالّةَ سحابة، ثمّ مسارُ QPC V2، ثمّ الرسمُ القائم. */
-    const q4 = q4Sheet(n, L, idx, wordHTML, first, P, sName);
-    if (q4) return q4;
-    const qv = qv2Sheet(n, L, idx, wordHTML, first, P, sName);
-    if (qv) return qv;
-    /* موضعُ آخر سطرٍ فيه كلام — ما بعده ليس سطرَ نصّ */
-    let lastTextIdx = -1;
-    L.forEach((x, i) => { if (x[0] !== "h" && x[0] !== "b") lastTextIdx = i; });
-    const linesHTML = L.map((ln, li) => {
-      const last = li === lastTextIdx;
-      let wc = 0;
-      if (ln[0] !== "h" && ln[0] !== "b") {
-        (ln[1] || []).forEach(sg => { wc += Math.max(0, Number(sg[3]) - Number(sg[2]) + 1); });
-      }
-      if (ln[0] === "h") {
-        return `<div class="mus-surah"><span>سُورَةُ ${esc(sName(ln[1]) || ln[1])}</span></div>`;
-      }
-      if (ln[0] === "b") {
-        return `<div class="mus-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
-      }
-      let html = "";
-      (ln[1] || []).forEach(seg => {
-        const sv = idx[seg[0] + ":" + seg[1]];
-        if (!sv) { mushafLoad(seg[0] === (first.s || 0) ? n - 1 : n + 1); return; }
-        const rb = P.marks ? QRUB[seg[0] + ":" + seg[1]] : null;
-        if (rb && seg[2] === 1) {
-          const h = rb[1] === 1 ? "الحزب " + toArabicDigits(rb[0]) : QNAME[rb[1]];
-          /* في الورقة المطبوعة علامةُ الحزب نجمةٌ صغيرةٌ لا كلمةٌ في
-             صدر السطر — والكلمةُ كانت تُطيل السطرَ فيُضَمّ ما بعدها. */
-          html += `<span class="mus-hizb" title="${esc(h)}">۞</span> `;
-        }
-        for (let p = seg[2]; p <= seg[3] && p <= sv.w.length; p++) {
-          html += wordHTML(sv, p - 1) + " ";
-        }
-        /* رقمُ الآية عند آخر كلمةٍ منها */
-        if (seg[3] >= sv.w.length) {
-          const hl = m.hl && m.hl === seg[0] + ":" + seg[1] ? " mus-hl" : "";
-          html += `<span class="mus-num tap${hl}" title="تفسير الآية"
-            onclick="window.musAyahOpen(${seg[0]},${seg[1]})">${
-            toArabicDigits(seg[1])}</span> `;
-        }
-      });
-      /* سطرُ الصفحة الأخيرُ إن قصُر لا يُمطّ: في المصحف المطبوع يُتوسَّط،
-         وتمطيطُه يباعد بين كلماته الثلاث أو الأربع عرضَ الورقة كلَّه.
-         والفراغُ الأخيرُ يُقصّ لأنّ القياسَ في musFit يحسبه عرضاً. */
-      return `<div class="mus-line${wc > 0 && wc <= 5 && last ? " mus-short" : ""}">${
-        html.replace(/\s+$/, "")}</div>`;
-    }).join("");
-
-    /* الضبطُ بعد الرسم لا قبله: يُجدوَل هنا فيقع بعد وضع الورقة في
-       الصفحة مهما كان مَن استدعى الرسم. */
-    try { requestAnimationFrame(function () { musFit(); }); } catch (e) { softFail("mushafSheet", e); }
-
-    /* الرأسُ فوق الإطار والرقمُ تحته — هكذا هما في المصحف المطبوع،
-       وكانا داخل الإطار. */
-    return `<div class="mus-page">
-      ${P.top ? `<div class="mus-ptop">
-        <span>الجزء ${esc(juzOrd(first.j))}</span>
-        <span>سُورَةُ ${esc(sName(first.s))}</span>
-      </div>` : ""}
-      <div class="mus-orn${P.orn ? "" : " plain"}">
-        <div class="mus-inner">
-          <div class="mus-text mus-lines${P.thick ? " thick" : ""}${
-            n === 1 ? " mus-first" : ""}" dir="rtl"
-            data-size="${Number(P.size) || 21}"
-            style="font-size:${Number(P.size) || 21}px">${linesHTML}</div>
-        </div>
-      </div>
-      <div class="mus-pfoot">${toArabicDigits(n)}</div>
-    </div>`;
-  }
+  if (L && L.length) return musLinedSheet(n, L, wordHTML, first, P, sName, m);
 
   /* وإلى أن يصل ملفُّ الأسطر: التدفّقُ كما كان — لا شاشةَ فارغة */
   let body = "", lastSurah = null;
@@ -2241,19 +2174,9 @@ function mushafSheet(n) {
       }
       lastSurah = v.s;
     }
-    const words = v.w.map((w, i) => {
-      const key = v.s + ":" + v.a + ":" + i;
-      const k = m.marks[key];
-      const cls = k ? " marked " + musMark(k).cls : "";
-      /* لونُ الخطأ بحسب نوع الواجب متى حدّدته الإدارةُ لركنه، وإلّا فلونُ
-         نوع الخطأ كما هو — فلا يُفقد تمييزُ النسيان من التشكيل. */
-      const dk = k ? (m.dkind || {})[key] : "";
-      const dc = dk ? musDutyColor(dk) : "";
-      const sty = dc ? ` style="background:${esc(dc)}"` : "";
-      const ttl = k ? ` title="${esc(musMark(k).h + (dk && MUSD.name && String(MUSD.kind) === String(dk)
-        ? " — " + MUSD.name : ""))}"` : "";
-      return `<span class="mus-w${cls}" data-k="${esc(key)}"${ttl}${sty} onclick="window.mushafMark('${key}')">${esc(w)}</span>`;
-    }).join(" ");
+    /* الكلمةُ نفسُها في المسار المطابق (wordHTML) — والداخلُ نصُّها المهرَّب كما كان (٧٦٢).
+       ولونُ الخطأ بحسب نوع الواجب متى حدّدته الإدارةُ لركنه، وإلّا فلونُ نوع الخطأ كما هو. */
+    const words = v.w.map((w, i) => wordHTML(v, i, esc(w))).join(" ");
     /* علامةُ الربع/الحزب قبل الآية التي يبدأ عندها. وموضعُها من جدولٍ
        مستخرجٍ من صفحات المشروع نفسِها (حقلا h و q)، لا من المقارنة داخل
        الصفحة — فالربعُ الذي يبدأ بأوّل آيةٍ في الورقة كان يسقط. */
@@ -2283,6 +2206,80 @@ function mushafSheet(n) {
         <div class="mus-pagenum">${toArabicDigits(n)}</div>
       </div>
     </div>
+  </div>`;
+}
+
+/* جزءٌ من mushafSheet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musLinedSheet(n, L, wordHTML, first, P, sName, m) {
+  const idx = musWordIndex(n);
+  /* بخطّ الصفحة متى وصلت كلماتُها وخطُّها وطابقت — وإلّا فالمسارُ القائم.
+     الترتيب: تخطيطُ المصحف المدنيّ (QCF4) أوّلاً فهو محليٌّ لا يحتاج
+     دالّةَ سحابة، ثمّ مسارُ QPC V2، ثمّ الرسمُ القائم. */
+  const q4 = q4Sheet(n, L, idx, wordHTML, first, P, sName);
+  if (q4) return q4;
+  const qv = qv2Sheet(n, L, idx, wordHTML, first, P, sName);
+  if (qv) return qv;
+  /* موضعُ آخر سطرٍ فيه كلام — ما بعده ليس سطرَ نصّ */
+  let lastTextIdx = -1;
+  L.forEach((x, i) => { if (x[0] !== "h" && x[0] !== "b") lastTextIdx = i; });
+  const linesHTML = L.map((ln, li) => {
+    const last = li === lastTextIdx;
+    let wc = 0;
+    if (ln[0] !== "h" && ln[0] !== "b") {
+      (ln[1] || []).forEach(sg => { wc += Math.max(0, Number(sg[3]) - Number(sg[2]) + 1); });
+    }
+    if (ln[0] === "h") {
+      return `<div class="mus-surah"><span>سُورَةُ ${esc(sName(ln[1]) || ln[1])}</span></div>`;
+    }
+    if (ln[0] === "b") {
+      return `<div class="mus-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>`;
+    }
+    let html = "";
+    (ln[1] || []).forEach(seg => {
+      const sv = idx[seg[0] + ":" + seg[1]];
+      if (!sv) { mushafLoad(seg[0] === (first.s || 0) ? n - 1 : n + 1); return; }
+      const rb = P.marks ? QRUB[seg[0] + ":" + seg[1]] : null;
+      if (rb && seg[2] === 1) {
+        const h = rb[1] === 1 ? "الحزب " + toArabicDigits(rb[0]) : QNAME[rb[1]];
+        /* في الورقة المطبوعة علامةُ الحزب نجمةٌ صغيرةٌ لا كلمةٌ في
+           صدر السطر — والكلمةُ كانت تُطيل السطرَ فيُضَمّ ما بعدها. */
+        html += `<span class="mus-hizb" title="${esc(h)}">۞</span> `;
+      }
+      for (let p = seg[2]; p <= seg[3] && p <= sv.w.length; p++) {
+        html += wordHTML(sv, p - 1) + " ";
+      }
+      /* رقمُ الآية عند آخر كلمةٍ منها */
+      if (seg[3] >= sv.w.length) {
+        const hl = m.hl && m.hl === seg[0] + ":" + seg[1] ? " mus-hl" : "";
+        html += `<span class="mus-num tap${hl}" title="تفسير الآية"
+          onclick="window.musAyahOpen(${seg[0]},${seg[1]})">${
+          toArabicDigits(seg[1])}</span> `;
+      }
+    });
+    /* سطرُ الصفحة الأخيرُ إن قصُر لا يُمطّ: في المصحف المطبوع يُتوسَّط،
+       وتمطيطُه يباعد بين كلماته الثلاث أو الأربع عرضَ الورقة كلَّه.
+       والفراغُ الأخيرُ يُقصّ لأنّ القياسَ في musFit يحسبه عرضاً. */
+    return `<div class="mus-line${wc > 0 && wc <= 5 && last ? " mus-short" : ""}">${
+      html.replace(/\s+$/, "")}</div>`;
+  }).join("");
+
+  /* الضبطُ بعد الرسم لا قبله: يُجدوَل هنا فيقع بعد وضع الورقة في
+     الصفحة مهما كان مَن استدعى الرسم. */
+  try { requestAnimationFrame(function () { musFit(); }); } catch (e) { softFail("mushafSheet", e); }
+
+  /* الرأسُ فوق الإطار والرقمُ تحته — هكذا هما في المصحف المطبوع،
+     وكانا داخل الإطار. */
+  return `<div class="mus-page">
+    ${musPageTop(P, first, sName)}
+    <div class="mus-orn${P.orn ? "" : " plain"}">
+      <div class="mus-inner">
+        <div class="mus-text mus-lines${P.thick ? " thick" : ""}${
+          n === 1 ? " mus-first" : ""}" dir="rtl"
+          data-size="${Number(P.size) || 21}"
+          style="font-size:${Number(P.size) || 21}px">${linesHTML}</div>
+      </div>
+    </div>
+    <div class="mus-pfoot">${toArabicDigits(n)}</div>
   </div>`;
 }
 
@@ -2325,22 +2322,7 @@ function mushafPage() {
     : "";
 
   /* ---- الشريط العلوي ---- */
-  const top = `<div class="mus-top">
-    <div class="mus-top-r">
-      ${ic("book", 18)}<strong>المصحف التفاعلي</strong>
-    </div>
-    <div class="mus-top-l">
-      ${stuAppOn("show.audio") ? `<button type="button" class="mus-sel mus-aud"
-        title="القرآن الكريم المسموع" onclick="window.go('audio')">
-        ${ic("play", 14)}<span>المسموع</span></button>` : ""}
-      <button type="button" class="mus-sel mus-idx" onclick="window.sidxOpen()">
-        ${ic("list", 15)}<span>${esc(curSurahName || "فهرس المصحف")}</span>
-        ${ic("arrowDown", 13)}</button>
-      <input class="mus-jump" type="number" min="1" max="604" value="${n}" dir="ltr"
-        onchange="window.mushafJump(this.value)" title="اذهب إلى صفحة">
-      <span class="mus-juz">الجزء ${toArabicDigits(juz)}</span>
-    </div>
-  </div>`;
+  const top = musTopHtml(curSurahName, n, juz);
 
   /* ---- شريطُ الاستماع بالآية ----
      انتقل من فوقِ الفرشة إلى داخلِ شريطِ القارئ السفليّ (readBar أدناه)،
@@ -2364,25 +2346,11 @@ function mushafPage() {
   </div>`;
 
   /* ---- التنقّل ---- */
-  const navBar = `<div class="mus-nav">
-    <button class="mus-btn" data-action="mus-go" data-page="${n - step}" ${n <= 1 ? "disabled" : ""}>
-      السابق ←</button>
-    <span class="mus-count">${left ? toArabicDigits(right) + " — " + toArabicDigits(left) : toArabicDigits(n)} من ٦٠٤</span>
-    <button class="mus-btn" data-action="mus-go" data-page="${n + step}" ${n + step > 604 ? "disabled" : ""}>
-      → التالي</button>
-  </div>`;
+  const navBar = musNavHtml(n, step, left, right);
 
   /* ---- اختيار الطالب (للمعلم) والفلاتر الزمنية ---- */
   const studs = isReader ? [] : cur("students");
-  const picker = isReader ? "" : `<div class="mus-tools">
-    <span class="mus-tools-lbl">الطالب</span>
-    <select class="mus-sel" onchange="window.pickMusStudent(this.value)">
-      <option value="">— اختر الطالب —</option>
-      ${studs.map(x => `<option value="${esc(String(x.id))}" ${musSt && String(musSt.id) === String(x.id) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
-    </select>
-    ${musSt ? `<span class="mus-cnt m-forget">مصحف ${esc(musSt.name)}</span>`
-            : `<span class="muted" style="font-size:12.5px">اختر الطالب ليُحفظ التأشير في مصحفه</span>`}
-  </div>`;
+  const picker = musPickerHtml(isReader, studs, musSt);
 
   /* فلاتر المراجعة الذكية — نص الوثيقة */
   const f = musFilter();
@@ -2405,67 +2373,50 @@ function mushafPage() {
      ولا يُفقَد شيء: منطقُ الفلترة باقٍ في studentMarks، وشريطُ التأشير
      وإحصاءُ مواضع الضعف عند المعلّم بحالهما. */
   const dutyKinds = musDutyKinds();
-  const filters = isReader ? `<div class="mus-tools">
-    <span class="mus-tools-lbl">عرض الأخطاء</span>
-    <button type="button" class="mus-mode ${!f.duty ? "on" : ""}"
-      onclick="window.musFilterSet('duty','')">الكل</button>
-    ${dutyKinds.map(t => `<button type="button" class="mus-mode mus-duty-f ${
-      f.duty === t.k ? "on" : ""}"${t.color ? ` style="--mus-dk:${esc(t.color)}"` : ""}
-      onclick="window.musFilterSet('duty','${jsAttr(t.k)}')"><i></i>خطأ ${esc(t.h)}</button>`).join("")}
-    <span class="mus-sp"></span>
-    <button type="button" class="mus-mode ${!f.since ? "on" : ""}" onclick="window.musFilterSet('since','')">كل الفترات</button>
-    <button type="button" class="mus-mode ${f.since === since30 ? "on" : ""}" onclick="window.musFilterSet('since','${since30}')">آخر شهر</button>
-    <button type="button" class="mus-mode ${f.since === since7 ? "on" : ""}" onclick="window.musFilterSet('since','${since7}')">هذا الأسبوع</button>
-  </div>` : "";
+  const filters = musFiltersHtml(isReader, f, dutyKinds, since30, since7);
 
   /* ألوان اللوحة تُحقن متغيّراتٍ فيقرؤها التنسيق بلا تكرار */
   const colorVars = musColorVars();
 
   /* ---- شريط أدوات التأشير ---- */
-  const tools = isReader ? "" : `<div class="mus-tools">
-    <span class="mus-tools-lbl">نوع الخطأ</span>
-    ${musMarks().map(t => `<button type="button" class="mus-mode ${t.cls} ${m.mode === t.k ? "on" : ""}"
-      onclick="window.mushafMode('${t.k}')"><i></i>${esc(t.h)}</button>`).join("")}
-    <span class="mus-sp"></span>
-    ${musMarks().filter(t => countOf(t.k)).map(t =>
-      `<span class="mus-cnt ${t.cls}">${esc(t.h)}: ${toArabicDigits(countOf(t.k))}</span>`).join("")}
-    ${marks ? `<button class="mus-btn sm" data-action="mus-clear">مسح التأشير (${toArabicDigits(marks)})</button>` : ""}
-  </div>`;
+  const tools = musToolsHtml(isReader, marks, m, countOf);
 
   /* إحصاء الأخطاء في مصحف الطالب كاملاً لا في الصفحة وحدها */
   const allMarks = musSt ? studentMarks(musSt) : m.marks;
   const totalOf = k => Object.keys(allMarks).filter(x => allMarks[x] === k).length;
-  const stats = Object.keys(allMarks).length ? `<div class="mus-tools">
-    <span class="mus-tools-lbl">${isReader ? "مواضع ضعفك" : "مواضع الضعف"}</span>
-    ${musMarks().filter(t => totalOf(t.k)).map(t =>
-      `<span class="mus-cnt ${t.cls}">${esc(t.h)}: ${toArabicDigits(totalOf(t.k))}</span>`).join("")}
-    <span class="mus-sp"></span>
-    <span class="muted" style="font-size:12px">في المصحف كاملاً</span>
-  </div>` : "";
+  const stats = musStatsHtml(allMarks, isReader, totalOf);
 
   /* شريطُ الواجب: فُتح المصحفُ من واجبٍ بعينه، فمنه يُعتمد تسميعُه */
-  const dutyBar = (function () {
-    if (typeof MUSD === "undefined" || !MUSD.asgId) return "";
-    const a = tstuAsgById(MUSD.asgId);
-    if (!a) return "";
-    const stn = (cur("students") || []).find(x => String(x.id) === String(a.studentId));
-    return `<div class="mus-duty">
-      <span class="mus-duty-h">${ic("book", 15)} ${esc(a.kindName || MUSD.name || "واجب")}
-        — ${esc((stn && stn.name) || "")}</span>
-      ${a.fromS ? `<span class="muted">${esc(tstuRange(a))}</span>` : ""}
-      ${a.status === "pending" && teacherCan("recite")
-        ? `<button type="button" class="btn btn-primary btn-sm"
-            onclick="window.recvOpen('${jsAttr(a.id)}')">${ic("check", 15)} ${
-            String(a.kind || "").replace("_makeup", "") === "sard" && !(Number(a.toS) > 0)
-              ? "تحديد النهاية والاعتماد" : "تقييم واعتماد التسميع"}</button>`
-        : `<span class="chip t-green">معتمد</span>`}
-    </div>`;
-  })();
+  const dutyBar = musDutyBarHtml();
 
   /* شريطُ القارئ السفليّ: التفضيلاتُ والوضعُ الليليُّ والفهرسُ ورقمُ الصفحة
      وزرُّ الاستماع وزرُّ البحث وزرُّ التكبير ملءَ الشاشة. ولوحةُ الاستماع
      تُفتح فوقَه من زرّ التشغيل، فالصوتياتُ داخلَ الشريط لا في سطرٍ مستقلّ. */
-  const readBar = `<div class="mus-barwrap${MUSA.on ? " aud" : ""}">
+  const readBar = musReadBarHtml(audBar, n);
+
+  return `${colorVars}<div class="page mus-page-wrap${MUS_FS ? " mus-fs" : ""}">
+    ${top}
+    ${dutyBar}
+    ${picker}
+    ${filters}
+    ${spread}
+    ${navBar}
+    ${Object.keys(Q4.font).some(k => Q4.font[k] === "ok")
+      ? `<div class="qv-credit">خطُّ المصحف المدنيّ (١٤٤١هـ) بخطّ عثمان طه —
+          <a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener"
+            >مجمّع الملك فهد لطباعة المصحف الشريف</a></div>`
+      : Object.keys(QV2.font).some(k => QV2.font[k] === "ok")
+      ? `<div class="qv-credit">خطوط المصحف مقدَّمة من
+          <a href="https://quran.foundation/" target="_blank" rel="noopener">Quran Foundation</a></div>` : ""}
+    ${readBar}
+    ${tools}
+    ${stats}
+  </div>`;
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musReadBarHtml(audBar, n) {
+  return `<div class="mus-barwrap${MUSA.on ? " aud" : ""}">
     ${audBar}
     <div class="mus-bar">
       <button type="button" class="mus-bbtn" title="التفضيلات"
@@ -2486,24 +2437,110 @@ function mushafPage() {
         onclick="window.musFull()">${ic(MUS_FS ? "shrink" : "expand", 20)}</button>
     </div>
   </div>`;
+}
 
-  return `${colorVars}<div class="page mus-page-wrap${MUS_FS ? " mus-fs" : ""}">
-    ${top}
-    ${dutyBar}
-    ${picker}
-    ${filters}
-    ${spread}
-    ${navBar}
-    ${Object.keys(Q4.font).some(k => Q4.font[k] === "ok")
-      ? `<div class="qv-credit">خطُّ المصحف المدنيّ (١٤٤١هـ) بخطّ عثمان طه —
-          <a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener"
-            >مجمّع الملك فهد لطباعة المصحف الشريف</a></div>`
-      : Object.keys(QV2.font).some(k => QV2.font[k] === "ok")
-      ? `<div class="qv-credit">خطوط المصحف مقدَّمة من
-          <a href="https://quran.foundation/" target="_blank" rel="noopener">Quran Foundation</a></div>` : ""}
-    ${readBar}
-    ${tools}
-    ${stats}
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musDutyBarHtml() {
+  return (function () {
+    if (typeof MUSD === "undefined" || !MUSD.asgId) return "";
+    const a = tstuAsgById(MUSD.asgId);
+    if (!a) return "";
+    const stn = (cur("students") || []).find(x => String(x.id) === String(a.studentId));
+    return `<div class="mus-duty">
+      <span class="mus-duty-h">${ic("book", 15)} ${esc(a.kindName || MUSD.name || "واجب")}
+        — ${esc((stn && stn.name) || "")}</span>
+      ${a.fromS ? `<span class="muted">${esc(tstuRange(a))}</span>` : ""}
+      ${a.status === "pending" && teacherCan("recite")
+        ? `<button type="button" class="btn btn-primary btn-sm"
+            onclick="window.recvOpen('${jsAttr(a.id)}')">${ic("check", 15)} ${
+            String(a.kind || "").replace("_makeup", "") === "sard" && !(Number(a.toS) > 0)
+              ? "تحديد النهاية والاعتماد" : "تقييم واعتماد التسميع"}</button>`
+        : `<span class="chip t-green">معتمد</span>`}
+    </div>`;
+  })();
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musStatsHtml(allMarks, isReader, totalOf) {
+  return Object.keys(allMarks).length ? `<div class="mus-tools">
+    <span class="mus-tools-lbl">${isReader ? "مواضع ضعفك" : "مواضع الضعف"}</span>
+    ${musMarks().filter(t => totalOf(t.k)).map(t =>
+      `<span class="mus-cnt ${t.cls}">${esc(t.h)}: ${toArabicDigits(totalOf(t.k))}</span>`).join("")}
+    <span class="mus-sp"></span>
+    <span class="muted" style="font-size:12px">في المصحف كاملاً</span>
+  </div>` : "";
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musToolsHtml(isReader, marks, m, countOf) {
+  return isReader ? "" : `<div class="mus-tools">
+    <span class="mus-tools-lbl">نوع الخطأ</span>
+    ${musMarks().map(t => `<button type="button" class="mus-mode ${t.cls} ${m.mode === t.k ? "on" : ""}"
+      onclick="window.mushafMode('${t.k}')"><i></i>${esc(t.h)}</button>`).join("")}
+    <span class="mus-sp"></span>
+    ${musMarks().filter(t => countOf(t.k)).map(t =>
+      `<span class="mus-cnt ${t.cls}">${esc(t.h)}: ${toArabicDigits(countOf(t.k))}</span>`).join("")}
+    ${marks ? `<button class="mus-btn sm" data-action="mus-clear">مسح التأشير (${toArabicDigits(marks)})</button>` : ""}
+  </div>`;
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musFiltersHtml(isReader, f, dutyKinds, since30, since7) {
+  return isReader ? `<div class="mus-tools">
+    <span class="mus-tools-lbl">عرض الأخطاء</span>
+    <button type="button" class="mus-mode ${!f.duty ? "on" : ""}"
+      onclick="window.musFilterSet('duty','')">الكل</button>
+    ${dutyKinds.map(t => `<button type="button" class="mus-mode mus-duty-f ${
+      f.duty === t.k ? "on" : ""}"${t.color ? ` style="--mus-dk:${esc(t.color)}"` : ""}
+      onclick="window.musFilterSet('duty','${jsAttr(t.k)}')"><i></i>خطأ ${esc(t.h)}</button>`).join("")}
+    <span class="mus-sp"></span>
+    <button type="button" class="mus-mode ${!f.since ? "on" : ""}" onclick="window.musFilterSet('since','')">كل الفترات</button>
+    <button type="button" class="mus-mode ${f.since === since30 ? "on" : ""}" onclick="window.musFilterSet('since','${since30}')">آخر شهر</button>
+    <button type="button" class="mus-mode ${f.since === since7 ? "on" : ""}" onclick="window.musFilterSet('since','${since7}')">هذا الأسبوع</button>
+  </div>` : "";
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musPickerHtml(isReader, studs, musSt) {
+  return isReader ? "" : `<div class="mus-tools">
+    <span class="mus-tools-lbl">الطالب</span>
+    <select class="mus-sel" onchange="window.pickMusStudent(this.value)">
+      <option value="">— اختر الطالب —</option>
+      ${studs.map(x => `<option value="${esc(String(x.id))}" ${musSt && String(musSt.id) === String(x.id) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+    </select>
+    ${musSt ? `<span class="mus-cnt m-forget">مصحف ${esc(musSt.name)}</span>`
+            : `<span class="muted" style="font-size:12.5px">اختر الطالب ليُحفظ التأشير في مصحفه</span>`}
+  </div>`;
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musNavHtml(n, step, left, right) {
+  return `<div class="mus-nav">
+    <button class="mus-btn" data-action="mus-go" data-page="${n - step}" ${n <= 1 ? "disabled" : ""}>
+      السابق ←</button>
+    <span class="mus-count">${left ? toArabicDigits(right) + " — " + toArabicDigits(left) : toArabicDigits(n)} من ٦٠٤</span>
+    <button class="mus-btn" data-action="mus-go" data-page="${n + step}" ${n + step > 604 ? "disabled" : ""}>
+      → التالي</button>
+  </div>`;
+}
+
+/* جزءٌ من mushafPage — مستخرَجٌ بلا تغيير (٧٦٢) */
+function musTopHtml(curSurahName, n, juz) {
+  return `<div class="mus-top">
+    <div class="mus-top-r">
+      ${ic("book", 18)}<strong>المصحف التفاعلي</strong>
+    </div>
+    <div class="mus-top-l">
+      ${stuAppOn("show.audio") ? `<button type="button" class="mus-sel mus-aud"
+        title="القرآن الكريم المسموع" onclick="window.go('audio')">
+        ${ic("play", 14)}<span>المسموع</span></button>` : ""}
+      <button type="button" class="mus-sel mus-idx" onclick="window.sidxOpen()">
+        ${ic("list", 15)}<span>${esc(curSurahName || "فهرس المصحف")}</span>
+        ${ic("arrowDown", 13)}</button>
+      <input class="mus-jump" type="number" min="1" max="604" value="${n}" dir="ltr"
+        onchange="window.mushafJump(this.value)" title="اذهب إلى صفحة">
+      <span class="mus-juz">الجزء ${toArabicDigits(juz)}</span>
+    </div>
   </div>`;
 }
 
@@ -2655,7 +2692,69 @@ function teacherRecite() {
 
   /* المطفأُ لا يُعرض، والاسمُ المعروض ما سمّاه المشرف — والمفتاحُ الداخليّ
      في data-kind كما هو، فلا تنكسر السجلاتُ ولا المنطق. */
-  const kindChips = reciteKindsFor(f.studentId || f.student)
+  const kindChips = recKindChips(f);
+
+  const gradeChips = RECITE_GRADES.map(g =>
+    `<button type="button" class="chip ${f.grade === g ? "active " + GRADE_TINT[g] : ""}"
+      data-action="recite-grade" data-grade="${esc(g)}" style="border:none;cursor:pointer">${esc(g)}</button>`).join("");
+
+  const form = recFormHtml(f, studentOpts, kindChips, nextFrom, curSid, surahOpts, gradeChips);
+
+  /* ---- سجل اليوم ---- */
+  const today = (cur("recitations") || []).filter(r => String(r.date) === String(attDate()))
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  /* واجبات الطالب المختار: كان المعلّم يسمّع بلا مرجعٍ لما هو مطلوب */
+  /* الجلسة المعتمدة تُقال قبل الرصد: من رصد ثمّ رُفض ضاع عمله */
+  const recLock = recLockNote();
+
+  const asgBox = (STATE.recite && STATE.recite.student)
+    ? asgCard(STATE.recite.student, attDate(), true) : "";
+
+  const logRows = recLogRows(today);
+
+  const byGrade = RECITE_GRADES.map(g =>
+    `<span class="chip ${GRADE_TINT[g]}">${esc(g)}: ${today.filter(r => r.grade === g).length}</span>`).join("");
+  const faces = today.reduce((n, r) => n + (Number(r.faces) || 0), 0);
+
+  return `<div class="page">
+    ${pageHead("التسميع والتقييم", "تسجيل تسميع الطلاب وتقييمه")}
+    <div style="margin-bottom:14px"><button class="btn btn-primary btn-sm"
+      onclick="window.manuAssign()">${ic("plus", 15)} إسناد واجب لعدّة طلاب</button></div>
+    <div class="grid g-2" style="align-items:start">
+      <div>${recLock}${asgBox}${form}</div>
+      <div class="card">
+        <div class="section-head"><h3>سجل اليوم</h3>
+          <span class="badge b-gold">${today.length} تسميع · ${faces} وجه</span></div>
+        <div class="chip-list" style="margin-bottom:10px">${byGrade}</div>
+        <div class="list-card">${logRows}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* جزءٌ من teacherRecite — مستخرَجٌ بلا تغيير (٧٦٢) */
+function recLockNote() {
+  return (function () {
+    const sid = STATE.recite && STATE.recite.student;
+    if (!sid) return "";
+    const st = (cur("students") || []).find(x => String(x.id) === String(sid));
+    if (!st || !st.circleId) return "";
+    const sess = sessionOf(attDate(), st.circleId);
+    if (!sess) return "";
+    if (canReopenSession()) {
+      return `<div class="ro-bar">${ic("info", 15)}
+        <span>جلسة «${esc(sess.circle || "")}» معتمدة — رصدُك بعدها يُوثَّق في السجل.</span></div>`;
+    }
+    return `<div class="asg-lockbar">${ic("lock", 15)}
+      <div><strong>الجلسة معتمدة</strong>
+      <small>لا يُرصد تسميعٌ بعد الاعتماد — اطلب فتحها من مشرفك.</small></div></div>`;
+  })();
+}
+
+/* جزءٌ من teacherRecite — مستخرَجٌ بلا تغيير (٧٦٢) */
+function recKindChips(f) {
+  return reciteKindsFor(f.studentId || f.student)
     .filter(k => pillarOn(k))
     .map(k => {
       /* علامةُ الجلسات: يرى المعلّم قبل أن يبدأ أنّ لهذا النوع جلسةً
@@ -2676,12 +2775,31 @@ function teacherRecite() {
       data-action="recite-kind" data-kind="${esc(k)}" style="border:none;cursor:pointer">${
         esc(pillarLabel(k))}${mark}</button>`;
     }).join("");
+}
 
-  const gradeChips = RECITE_GRADES.map(g =>
-    `<button type="button" class="chip ${f.grade === g ? "active " + GRADE_TINT[g] : ""}"
-      data-action="recite-grade" data-grade="${esc(g)}" style="border:none;cursor:pointer">${esc(g)}</button>`).join("");
+/* جزءٌ من teacherRecite — مستخرَجٌ بلا تغيير (٧٦٢) */
+function recLogRows(today) {
+  return today.length ? today.map(r => `<div class="list-row">
+      <div class="mini-avatar">${initials(r.student)}</div>
+      <div style="flex:1">
+        <strong style="font-size:13.5px">${esc(r.student)}</strong>
+        <div class="muted" style="font-size:12px">
+          ${esc(r.kind)} — ${esc(r.fromName)} ${toArabicDigits(r.fromA)} إلى ${esc(r.toName)} ${toArabicDigits(r.toA)}
+          ${r.faces ? " · " + r.faces + " وجه" : ""}
+          ${r.errors || r.tajweed ? " · أخطاء " + toArabicDigits(r.errors || 0) + "/" + toArabicDigits(r.tajweed || 0) : ""}
+        </div>
+        ${r.note ? `<div class="muted" style="font-size:11.5px">${esc(r.note)}</div>` : ""}
+      </div>
+      <span class="chip ${GRADE_TINT[r.grade] || ""}">${esc(r.grade || "—")}${
+        r.score != null && r.score !== "" ? " · " + toArabicDigits(r.score) + "٪" : ""}</span>
+      <button class="row-btn" data-action="recite-del" data-id="${esc(String(r.id))}" title="حذف">${ic("x", 15)}</button>
+    </div>`).join("")
+    : `<div class="muted" style="padding:14px;text-align:center">لم يُسجَّل تسميع اليوم بعد.</div>`;
+}
 
-  const form = `<div class="card">
+/* جزءٌ من teacherRecite — مستخرَجٌ بلا تغيير (٧٦٢) */
+function recFormHtml(f, studentOpts, kindChips, nextFrom, curSid, surahOpts, gradeChips) {
+  return `<div class="card">
     <div class="section-head"><h3>تسجيل تسميع</h3><span class="badge b-gold">${esc(attDate())}</span></div>
     <input type="hidden" id="r_kind" value="${esc(f.kind || "حفظ")}">
     <div class="form-grid">
@@ -2733,65 +2851,47 @@ function teacherRecite() {
       <button class="btn btn-soft" data-action="recite-again">${ic("plus", 16)} إضافة تسميع جديد</button>
     </div>
   </div>`;
-
-  /* ---- سجل اليوم ---- */
-  const today = (cur("recitations") || []).filter(r => String(r.date) === String(attDate()))
-    .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-
-  /* واجبات الطالب المختار: كان المعلّم يسمّع بلا مرجعٍ لما هو مطلوب */
-  /* الجلسة المعتمدة تُقال قبل الرصد: من رصد ثمّ رُفض ضاع عمله */
-  const recLock = (function () {
-    const sid = STATE.recite && STATE.recite.student;
-    if (!sid) return "";
-    const st = (cur("students") || []).find(x => String(x.id) === String(sid));
-    if (!st || !st.circleId) return "";
-    const sess = sessionOf(attDate(), st.circleId);
-    if (!sess) return "";
-    if (canReopenSession()) {
-      return `<div class="ro-bar">${ic("info", 15)}
-        <span>جلسة «${esc(sess.circle || "")}» معتمدة — رصدُك بعدها يُوثَّق في السجل.</span></div>`;
-    }
-    return `<div class="asg-lockbar">${ic("lock", 15)}
-      <div><strong>الجلسة معتمدة</strong>
-      <small>لا يُرصد تسميعٌ بعد الاعتماد — اطلب فتحها من مشرفك.</small></div></div>`;
-  })();
-
-  const asgBox = (STATE.recite && STATE.recite.student)
-    ? asgCard(STATE.recite.student, attDate(), true) : "";
-
-  const logRows = today.length ? today.map(r => `<div class="list-row">
-      <div class="mini-avatar">${initials(r.student)}</div>
-      <div style="flex:1">
-        <strong style="font-size:13.5px">${esc(r.student)}</strong>
-        <div class="muted" style="font-size:12px">
-          ${esc(r.kind)} — ${esc(r.fromName)} ${toArabicDigits(r.fromA)} إلى ${esc(r.toName)} ${toArabicDigits(r.toA)}
-          ${r.faces ? " · " + r.faces + " وجه" : ""}
-          ${r.errors || r.tajweed ? " · أخطاء " + toArabicDigits(r.errors || 0) + "/" + toArabicDigits(r.tajweed || 0) : ""}
-        </div>
-        ${r.note ? `<div class="muted" style="font-size:11.5px">${esc(r.note)}</div>` : ""}
-      </div>
-      <span class="chip ${GRADE_TINT[r.grade] || ""}">${esc(r.grade || "—")}${
-        r.score != null && r.score !== "" ? " · " + toArabicDigits(r.score) + "٪" : ""}</span>
-      <button class="row-btn" data-action="recite-del" data-id="${esc(String(r.id))}" title="حذف">${ic("x", 15)}</button>
-    </div>`).join("")
-    : `<div class="muted" style="padding:14px;text-align:center">لم يُسجَّل تسميع اليوم بعد.</div>`;
-
-  const byGrade = RECITE_GRADES.map(g =>
-    `<span class="chip ${GRADE_TINT[g]}">${esc(g)}: ${today.filter(r => r.grade === g).length}</span>`).join("");
-  const faces = today.reduce((n, r) => n + (Number(r.faces) || 0), 0);
-
-  return `<div class="page">
-    ${pageHead("التسميع والتقييم", "تسجيل تسميع الطلاب وتقييمه")}
-    <div style="margin-bottom:14px"><button class="btn btn-primary btn-sm"
-      onclick="window.manuAssign()">${ic("plus", 15)} إسناد واجب لعدّة طلاب</button></div>
-    <div class="grid g-2" style="align-items:start">
-      <div>${recLock}${asgBox}${form}</div>
-      <div class="card">
-        <div class="section-head"><h3>سجل اليوم</h3>
-          <span class="badge b-gold">${today.length} تسميع · ${faces} وجه</span></div>
-        <div class="chip-list" style="margin-bottom:10px">${byGrade}</div>
-        <div class="list-card">${logRows}</div>
-      </div>
-    </div>
-  </div>`;
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    reciteWeights,
+    reciteForm,
+    reciteAgain,
+    reciteSave,
+    reciteSaveAfter,
+    musColorVars,
+    musCfgPanel,
+    musMarks,
+    markId,
+    MUS_LIVE,
+    musLiveStop,
+    musLiveSync,
+    saveMark,
+    MUSHAF_CACHE,
+    mushaf,
+    mushafGo,
+    QJUZ,
+    mushafClear,
+    muspCfg,
+    musFullSync,
+    qlinesLoad,
+    juzOrd,
+    musFit,
+    QV2,
+    qv2Remount,
+    qv2Load,
+    Q4,
+    q4Remount,
+    q4FitBanner,
+    q4Fit,
+    q4Sheet,
+    qv2Sheet,
+    mushafSheet,
+    mushafPage,
+    toArabicDigits,
+    safeUrl,
+    reciteNorm,
+    teacherRecite
+  });
+})();

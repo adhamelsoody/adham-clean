@@ -2206,8 +2206,7 @@ window.admInterviewDo = function (state) {
   if (state === "rejected") a.rejectedAt = Date.now();
   return Promise.resolve(persistSet("admissions", a)).then(ok => {
   if (ok === false) {
-    Object.keys(a).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete a[k]; });
-      Object.assign(a, _snap);
+    recRestore(a, _snap);
     mount(); return false;
   }
 
@@ -2329,8 +2328,7 @@ window.admEnrollDo = function () {
     a.enrolledAt = Date.now();
     return Promise.resolve(persistSet("admissions", a)).then(ok2 => {
       if (ok2 === false) {
-        Object.keys(a).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete a[k]; });
-        Object.assign(a, _snap);
+        recRestore(a, _snap);
         mount(); return false;
       }
       closeModal();

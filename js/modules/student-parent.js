@@ -1576,19 +1576,8 @@ function stuRangeText(a) {
   /* واجبُ السرد قبل تسميعه: مداه يُدخله المعلّم (٤٦٤) */
   if (a && String(a.kind || "").replace("_makeup", "") === "sard" && !a.fromS) return "البدايةُ والنهايةُ يحدّدهما المعلّم";
   if (!a || !a.fromS) return "";
-  /* «اسمُ السورة يظهر في البيانات الخارجيّة»: كان السطرُ يقول «سورة 8».
-     وفهرسُ المصحف يُجلب عند أوّل حاجةٍ إليه، ولم يكن أحدٌ يطلبه في هذه
-     الشاشة — فيبقى الاسمُ رقماً أبداً. فيُطلب هنا (الطلبُ لا يتكرّر:
-     reciteLoadSurahs تعود فوراً إن كان محمَّلاً أو قيد التحميل)، وهي
-     تُنادي mount() حين يصل فيُعاد الرسمُ بالاسم. */
-  const nm = s => {
-    const n = (surahName(s)) || "";
-    if (n) return n;
-    try { reciteLoadSurahs(); } catch (e) { softFail("nm", e); }
-    return "سورة " + toArabicDigits(s);
-  };
   /* بالعدّ المعروضِ نفسِه الذي يحدّده المعلّمُ في صحيفة الواجب */
-  const one = (s, y, st) => nm(s) + " (" +
+  const one = (s, y, st) => surahNameOrLoad(s) + " (" +
     toArabicDigits(asgAyahShown(s, y || 1, !!st)) + ")";
   const from = "من " + one(a.fromS, a.fromA, true);
   if (!a.toS && String(a.kind || "").replace("_makeup", "") === "sard") return from + " — النهايةُ يحدّدها المعلّم";

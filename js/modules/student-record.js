@@ -5,6 +5,10 @@
    الدوالُّ عامّةٌ مشتركةٌ بين الأجزاء كلِّها كما كانت في الملف الواحد.
    ========================================================================= */
 "use strict";
+let SP_SURAHS = null;
+
+/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */
+(function () {
 
 /* =========================================================================
    سجلّ الطالب
@@ -1035,11 +1039,7 @@ function modalEditStudent(id) {
       <div class="field"><label>نوع الدوام</label><select id="es_attType"><option ${s.attType === "دوام كامل" ? "selected" : ""}>دوام كامل</option><option ${s.attType === "دوام جزئي" ? "selected" : ""}>دوام جزئي</option></select></div>
       <div class="field"><label>حلقات إضافية</label>
         <select id="es_circles" multiple size="3">
-          ${(cur("circles") || []).map(c => {
-            const on = (studentCircleIds(s))
-              .indexOf(String(c.id)) > -1;
-            return `<option value="${esc(c.id)}"${on ? " selected" : ""}>${esc(c.name)}</option>`;
-          }).join("")}
+          ${stuCirclesMultiOpts(s)}
         </select>
         <small class="muted" style="font-size:11px">تحضيرُه مستقلٌّ في كلّ حلقة، وخطتُه ومصحفُه واحد</small></div>
       <div class="field"><label>وضع الطالب</label>
@@ -2204,6 +2204,17 @@ function spLivePos(st, which) {
   } catch (e) { return null; }
 }
 
+/* (٧٦١) عدّادُ الآية (+ / −) لحقل السورة والآية ${pfx}Sura · ${pfx}Ayah — كان منسوخاً في spSardRow و spStartRow */
+function spAyahStep(pfx, ayah) {
+  return `<div class="sp-step">
+          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
+          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
+            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
+            onchange="window.ayahCap('${pfx}Ayah')">
+          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
+        </div>`;
+}
+
 /* حقلُ السورة والآية لموضعٍ في السرد («من» / «إلى») */
 function spSardRow(pfx, label, sura, ayah, sidx) {
   return `
@@ -2214,13 +2225,7 @@ function spSardRow(pfx, label, sura, ayah, sidx) {
           onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
           <option>${esc(sura || "الناس")}</option>
         </select>
-        <div class="sp-step">
-          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
-          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
-            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
-            onchange="window.ayahCap('${pfx}Ayah')">
-          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
-        </div>
+        ${spAyahStep(pfx, ayah)}
       </div>
     </div>`;
 }
@@ -2238,13 +2243,7 @@ function spStartRow(pfx, sura, ayah, dirId, dirVal, sidx) {
           onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
           <option>${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}</option>
         </select>
-        <div class="sp-step">
-          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
-          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
-            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
-            onchange="window.ayahCap('${pfx}Ayah')">
-          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
-        </div>
+        ${spAyahStep(pfx, ayah)}
       </div>
     </div>`;
 }
@@ -2319,29 +2318,9 @@ function panelStudent(id, keepDraft) {
   /* رابطُ الطالب: صفحتُه العامّة يُشاركها وليُّ أمره. تُبنى من عنوان
      الموقع ومعرّفه، فلا تُخزَّن ولا تحتاج حقلاً. */
   const pubLink = `${location.origin}/index.html?s=${encodeURIComponent(s.id)}`;
-  const linkRow = `<div class="sp-link">
-    <span class="sp-link-ico">${ic("layers", 17)}</span>
-    <div class="sp-link-txt">
-      <small>رابط الطالب العام</small>
-      <strong>رابط خاص بالطالب — انسخه أو امسح رمز QR للمشاركة</strong>
-    </div>
-    <div class="sp-link-btns">
-      <button type="button" class="btn btn-ghost btn-sm"
-        onclick="window.spQr('${jsAttr(pubLink)}')">${ic("grid", 15)} رمز QR</button>
-      <button type="button" class="btn btn-ghost btn-sm"
-        onclick="window.spCopy('${jsAttr(pubLink)}')">${ic("doc", 15)} نسخ الرابط</button>
-      <button type="button" class="btn btn-ghost btn-sm" title="فتح موقع الطالب وحسابه"
-        onclick="window.spLocate('${jsAttr(s.id)}')">${ic("arrowUp", 15)} فتح</button>
-    </div>
-  </div>`;
+  const linkRow = spLinkRowHtml(pubLink, s);
 
-  const tabs = `<div class="sp-tabs">
-    <button type="button" class="sp-tab${tab === "info" ? " on" : ""}"
-      onclick="window.stuTabSet('info','${jsAttr(s.id)}')">${ic("user", 16)} بيانات الطالب</button>
-    <button type="button" class="sp-tab${tab === "plan" ? " on" : ""}"
-      onclick="window.stuTabSet('plan','${jsAttr(s.id)}')">${ic("book", 16)} المستوى وخطة التسميع
-      ${circlesN ? `<span class="sp-tabnum">${toArabicDigits(circlesN)}</span>` : ""}</button>
-  </div>`;
+  const tabs = spTabsHtml(tab, s, circlesN);
 
   const secInfo = spInfoSecHtml(s);
 
@@ -2395,27 +2374,11 @@ function panelStudent(id, keepDraft) {
     ${spCircleCardHtml(s)}
     ${spLevelCardHtml(s)}
 
-    <div class="sp-stats sp-wide2">
-      ${spStatCard("مؤشر الالتزام", lateN ? "متأخر" : "منتظم",
-        `<span class="sp-late${lateN ? " on" : ""}">${lateN ? toArabicDigits(lateN) + " يوم" : "لا تأخير"}</span>`,
-        "clock", lateN ? "warn" : "ok")}
-      ${spStatCard("مؤشر الإنجاز", prog + "%", `<div class="progress green"><span data-pct="${prog}"></span></div>`, "graph")}
-      ${spStatCard("تقرير الحضور", attPct + "%",
-        `<span class="sp-dot g">${nPresent} حضور</span> <span class="sp-dot a">${nLate} تأخر</span>
-         <span class="sp-dot b">${nExc} استئذان</span> <span class="sp-dot r">${nAbs} غياب</span>`, "calendar")}
-      ${spStatCard("المستوى", esc(stuLevelName(s) || "—"),
-        startDate ? "تاريخ البداية: " + esc(startDate) : esc(stuProgramName(s)), "flag")}
-    </div>
+    ${spPlanStatsHtml(lateN, prog, attPct, nPresent, nLate, nExc, nAbs, s, startDate)}
 
     ${spEvalCardHtml(s)}
 
-    <span id="spDaysHome" hidden></span>
-    <section class="sp-card sp-wide2" id="spDaysCard">
-      <div class="sp-cardhead">${ic("calendar", 17)}
-        <div><h3 id="spDaysTitle">أيام الخطة الأسبوعية</h3><p id="spDaysSub">الأيام التي يُسمّع فيها الطالب خطته</p></div>
-        <span class="sp-count" id="spDaysCount">${days.length} أيام</span></div>
-      <div class="sp-days">${dayBtns}</div>
-    </section>
+    ${spDaysCardHtml(days, dayBtns)}
 
     ${secSard}
     ${spSard ? `<div style="display:none">` : ""}
@@ -2453,6 +2416,64 @@ function panelStudent(id, keepDraft) {
   });
 }
 
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spPlanStatsHtml(lateN, prog, attPct, nPresent, nLate, nExc, nAbs, s, startDate) {
+  return `
+    <div class="sp-stats sp-wide2">
+      ${spStatCard("مؤشر الالتزام", lateN ? "متأخر" : "منتظم",
+        `<span class="sp-late${lateN ? " on" : ""}">${lateN ? toArabicDigits(lateN) + " يوم" : "لا تأخير"}</span>`,
+        "clock", lateN ? "warn" : "ok")}
+      ${spStatCard("مؤشر الإنجاز", prog + "%", `<div class="progress green"><span data-pct="${prog}"></span></div>`, "graph")}
+      ${spStatCard("تقرير الحضور", attPct + "%",
+        `<span class="sp-dot g">${nPresent} حضور</span> <span class="sp-dot a">${nLate} تأخر</span>
+         <span class="sp-dot b">${nExc} استئذان</span> <span class="sp-dot r">${nAbs} غياب</span>`, "calendar")}
+      ${spStatCard("المستوى", esc(stuLevelName(s) || "—"),
+        startDate ? "تاريخ البداية: " + esc(startDate) : esc(stuProgramName(s)), "flag")}
+    </div>`;
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spDaysCardHtml(days, dayBtns) {
+  return `
+    <span id="spDaysHome" hidden></span>
+    <section class="sp-card sp-wide2" id="spDaysCard">
+      <div class="sp-cardhead">${ic("calendar", 17)}
+        <div><h3 id="spDaysTitle">أيام الخطة الأسبوعية</h3><p id="spDaysSub">الأيام التي يُسمّع فيها الطالب خطته</p></div>
+        <span class="sp-count" id="spDaysCount">${days.length} أيام</span></div>
+      <div class="sp-days">${dayBtns}</div>
+    </section>`;
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spTabsHtml(tab, s, circlesN) {
+  return `<div class="sp-tabs">
+    <button type="button" class="sp-tab${tab === "info" ? " on" : ""}"
+      onclick="window.stuTabSet('info','${jsAttr(s.id)}')">${ic("user", 16)} بيانات الطالب</button>
+    <button type="button" class="sp-tab${tab === "plan" ? " on" : ""}"
+      onclick="window.stuTabSet('plan','${jsAttr(s.id)}')">${ic("book", 16)} المستوى وخطة التسميع
+      ${circlesN ? `<span class="sp-tabnum">${toArabicDigits(circlesN)}</span>` : ""}</button>
+  </div>`;
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spLinkRowHtml(pubLink, s) {
+  return `<div class="sp-link">
+    <span class="sp-link-ico">${ic("layers", 17)}</span>
+    <div class="sp-link-txt">
+      <small>رابط الطالب العام</small>
+      <strong>رابط خاص بالطالب — انسخه أو امسح رمز QR للمشاركة</strong>
+    </div>
+    <div class="sp-link-btns">
+      <button type="button" class="btn btn-ghost btn-sm"
+        onclick="window.spQr('${jsAttr(pubLink)}')">${ic("grid", 15)} رمز QR</button>
+      <button type="button" class="btn btn-ghost btn-sm"
+        onclick="window.spCopy('${jsAttr(pubLink)}')">${ic("doc", 15)} نسخ الرابط</button>
+      <button type="button" class="btn btn-ghost btn-sm" title="فتح موقع الطالب وحسابه"
+        onclick="window.spLocate('${jsAttr(s.id)}')">${ic("arrowUp", 15)} فتح</button>
+    </div>
+  </div>`;
+}
+
 /* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
 function spSardSecHtml(spSard, s, sp0) {
   return spSard ? `
@@ -2481,6 +2502,15 @@ function spSardSecHtml(spSard, s, sp0) {
 }
 
 /* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+/* (٧٦٢) خياراتُ «حلقات إضافية» للطالب، والمختارُ منها حلقاتُه — كانت منسوخةً في نموذج التعديل وبطاقة الطالب */
+function stuCirclesMultiOpts(s) {
+  const mine = studentCircleIds(s);
+  return (cur("circles") || []).map(c => {
+    const on = mine.indexOf(String(c.id)) > -1;
+    return `<option value="${esc(c.id)}"${on ? " selected" : ""}>${esc(c.name)}</option>`;
+  }).join("");
+}
+
 function spHeadHtml(s, circlesN) {
   return `<div class="sp-head">
     <div class="sp-id">
@@ -2517,7 +2547,7 @@ function spHeadHtml(s, circlesN) {
       ${/* «سجلّ الطالب» (stuLog) كان مبنيّاً بلا زرّ يفتحه (٤٢٨) */ ""}<button class="sp-act" title="سجلّ الطالب"
         onclick="window.stuLog('${jsAttr(s.id)}')">${ic("clock", 17)}</button>
       ${/* «شيل علامة الإعدادات في صفحة الطالب» — رُفع زرُّها. والخطةُ تُضبط من
-           «الخيارات» في بطاقة الخطة الافتراضية، و spPlanSettings باقيةٌ بلا زرّ. */ ""}
+           «الخيارات» في بطاقة الخطة الافتراضية، و spPlanSettings حُذفت في ٧٦٢ (لا تُنادى). */ ""}
       <button class="modal-close" data-action="close-panel">${ic("x", 18)}</button>
     </div>
   </div>`;
@@ -2690,11 +2720,7 @@ function spCircleCardHtml(s) {
       <div class="sp-field sp-wide">
         <label for="sp_circles">حلقات إضافية</label>
         <select id="sp_circles" multiple size="3">
-          ${(cur("circles") || []).map(c => {
-            const on = (studentCircleIds(s))
-              .indexOf(String(c.id)) > -1;
-            return `<option value="${esc(c.id)}"${on ? " selected" : ""}>${esc(c.name)}</option>`;
-          }).join("")}
+          ${stuCirclesMultiOpts(s)}
         </select>
         <small class="muted" style="font-size:11px">تحضيرُه مستقلٌّ في كلّ حلقة، وخطتُه ومصحفُه واحد</small>
       </div>
@@ -3344,7 +3370,7 @@ function spFillSurahs(root) {
 }
 
 /* فهرسُ السور للبحث عن رقم سورة الابتداء — يُملأ مع قائمة السور */
-let SP_SURAHS = null;
+/* SP_SURAHS خارجَ النطاق الخاصّ (أعلاه): حالةٌ مشتركةٌ تُقرأ وتُسند من خارج الملف */
 
 /* من طُلب له الفهرسُ مرّةً فلا يُطلب له ثانية — حرزٌ من دورةٍ لا تنتهي */
 const SP_SURA_RETRY = {};
@@ -3443,20 +3469,7 @@ function spSyncEnginePlan(st, opts) {
      أسماءٍ يُكتب في الكود)، ويُعاد الجسرُ مرّةً واحدةً حين يصل. والكتابةُ
      الأولى تمضي كما كانت فلا يتعطّل حفظٌ ولا يُحجب، والثانيةُ تصحّح الموضع.
      ======================================================================= */
-  if ((p.hifzSura && !spSurahIdx(p.hifzSura)) ||
-      (p.revSura && !spSurahIdx(p.revSura))) {
-    const _k = String(st.id);
-    if (!SP_SURA_RETRY[_k] && window.Quran && typeof Quran.surahs === "function") {
-      SP_SURA_RETRY[_k] = 1;
-      Quran.surahs().then(function (list) {
-        const _l = (list || []).filter(x => x && x.i && x.n);
-        if (!_l.length) return;
-        SP_SURAHS = _l;
-        /* ولا يُعاد الجسرُ إلّا إن صار للاسم رقمٌ — وإلّا فالاسمُ ليس سورة */
-        if (spSurahIdx(p.hifzSura) || spSurahIdx(p.revSura)) spSyncEnginePlan(st, opts);
-      }).catch(function () { delete SP_SURA_RETRY[_k]; });
-    }
-  }
+  spSuraRetry(p, st, opts);
 
   const hs = (_may("hifzSura") || _may("hifzAyah")) ? spSurahIdx(p.hifzSura) : 0;
   if (hs) {
@@ -3510,6 +3523,32 @@ function spSyncEnginePlan(st, opts) {
   }
 
   /* واجبُ السرد من بطاقة الطالب إلى خطته — يقرؤه المحرّك (sardDutyOf) */
+  spSyncSard(p, rec, st);
+
+  persistSet("plans", rec);
+  return rec;
+}
+
+/* جزءٌ من spSyncEnginePlan — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spSuraRetry(p, st, opts) {
+  if ((p.hifzSura && !spSurahIdx(p.hifzSura)) ||
+      (p.revSura && !spSurahIdx(p.revSura))) {
+    const _k = String(st.id);
+    if (!SP_SURA_RETRY[_k] && window.Quran && typeof Quran.surahs === "function") {
+      SP_SURA_RETRY[_k] = 1;
+      Quran.surahs().then(function (list) {
+        const _l = (list || []).filter(x => x && x.i && x.n);
+        if (!_l.length) return;
+        SP_SURAHS = _l;
+        /* ولا يُعاد الجسرُ إلّا إن صار للاسم رقمٌ — وإلّا فالاسمُ ليس سورة */
+        if (spSurahIdx(p.hifzSura) || spSurahIdx(p.revSura)) spSyncEnginePlan(st, opts);
+      }).catch(function () { delete SP_SURA_RETRY[_k]; });
+    }
+  }
+}
+
+/* جزءٌ من spSyncEnginePlan — مستخرَجٌ بلا تغيير (٧٦٢) */
+function spSyncSard(p, rec, st) {
   if (p.sardFromSura && p.sardToSura) {
     const sfS = spSurahIdx(p.sardFromSura), stS = spSurahIdx(p.sardToSura);
     if (sfS && stS) {
@@ -3535,9 +3574,6 @@ function spSyncEnginePlan(st, opts) {
       }
     }
   }
-
-  persistSet("plans", rec);
-  return rec;
 }
 
 /* =========================================================================
@@ -3718,18 +3754,25 @@ window.sardBackOpen = function (sid) {
     Quran.surahs().then(list => { if (!QSURAHS) QSURAHS = list; window.sardBackOpen(sid); }).catch(e => console.warn("فهرس السور:", e));
   }
 };
-window.sardBackSave = function (sid, sS, aA) {
+/* (٧٦١) ما يُرجَع إليه الطالب في «إرجاع السرد» و«إرجاع الحفظ»: الطالبُ والسورةُ والآيةُ (لا تتجاوز
+   آياتِ السورة) وخطتُه — أو null بعد تنبيهٍ بالسبب. كانت منسوخةً في الدالّتين */
+function backPosOf(sid, sS, aA) {
   const st = (DB.students || []).find(x => String(x.id) === String(sid));
-  if (!st) return;
+  if (!st) return null;
   const S = Number(sS) || Number((document.getElementById("sbSura") || {}).value) || 0;
   let A = Number(aA) || Number((document.getElementById("sbAyah") || {}).value) || 1;
   const cnt = (Number(ayahCountOf(S)) || 0);
-  if (!(S >= 1 && S <= 114)) { showToast("اختر السورة", "warn"); return; }
+  if (!(S >= 1 && S <= 114)) { showToast("اختر السورة", "warn"); return null; }
   if (cnt && A > cnt) A = cnt;
   A = Math.max(1, A);
   const pl = planOfStudent(st);
-  if (!pl) { showToast("لا خطةَ لهذا الطالب", "warn"); return; }
-  const name = surahName(S);
+  if (!pl) { showToast("لا خطةَ لهذا الطالب", "warn"); return null; }
+  return { st, S, A, pl, name: surahName(S) };
+}
+window.sardBackSave = function (sid, sS, aA) {
+  const bp = backPosOf(sid, sS, aA);
+  if (!bp) return;
+  const { st, S, A, pl, name } = bp;
   pl.sardFromS = S; pl.sardFromA = A; pl.sardPosTs = Date.now();
   st.plan = Object.assign({}, st.plan || {}, name ? { sardFromSura: name, sardFromAyah: A } : {});
   Promise.all([persistSet("plans", pl), persistSet("students", st)]).then(r => {
@@ -3790,17 +3833,9 @@ window.planBackOpen = function (sid) {
   }
 };
 window.planBackSave = function (sid, sS, aA) {
-  const st = (DB.students || []).find(x => String(x.id) === String(sid));
-  if (!st) return;
-  const S = Number(sS) || Number((document.getElementById("sbSura") || {}).value) || 0;
-  let A = Number(aA) || Number((document.getElementById("sbAyah") || {}).value) || 1;
-  const cnt = (Number(ayahCountOf(S)) || 0);
-  if (!(S >= 1 && S <= 114)) { showToast("اختر السورة", "warn"); return; }
-  if (cnt && A > cnt) A = cnt;
-  A = Math.max(1, A);
-  const pl = planOfStudent(st);
-  if (!pl) { showToast("لا خطةَ لهذا الطالب", "warn"); return; }
-  const name = surahName(S);
+  const bp = backPosOf(sid, sS, aA);
+  if (!bp) return;
+  const { st, S, A, pl, name } = bp;
   const snap = { s: pl.hifzFromS, a: pl.hifzFromA, t: pl.hifzPosTs };
   pl.hifzFromS = S; pl.hifzFromA = A; pl.hifzPosTs = Date.now();
   if (name) st.plan = Object.assign({}, st.plan || {}, { hifzSura: name, hifzAyah: A });
@@ -4034,8 +4069,7 @@ window.spProgLevelSave = function () {
      (رسالةُ الرفض من persistFail) */
   const _snap = JSON.parse(JSON.stringify(s));
   const _undo = () => {
-    Object.keys(s).forEach(k => { if (!Object.prototype.hasOwnProperty.call(_snap, k)) delete s[k]; });
-    Object.assign(s, _snap);
+    recRestore(s, _snap);
     mount();
     return false;
   };
@@ -4555,3 +4589,79 @@ function panelProgram(id) {
     </aside>`);
   requestAnimationFrame(() => runAnimations($("#panelRoot")));
 }
+
+  /* ما يُستعمل خارجَ هذا الملف: الأجزاءُ الأخرى والصفحاتُ والأزرارُ (onclick) */
+  Object.assign(window, {
+    donorHonor,
+    donorDashboard,
+    modalCircle,
+    photoField,
+    photoVal,
+    photoReset,
+    facLockedMosqueId,
+    facTwoFields,
+    circleDelBlocked,
+    facTwoValue,
+    lvNameById,
+    stuActivePlanOf,
+    stuLevelName,
+    stuLevelAlign,
+    stuHifzPos,
+    stuLevelMismatches,
+    stuProgramName,
+    ageFromBirth,
+    circleDaysOf,
+    modalStudent,
+    modalEditStudent,
+    payFields,
+    modalTeacher,
+    modalEditTeacher,
+    modalProgram,
+    modalEditProgram,
+    modalLevel,
+    dutyTypesOrdered,
+    dutyUnlocked,
+    modalDutyType,
+    modalDailyDuties,
+    modalEditPath,
+    modalFreeze,
+    modalAddComp,
+    modalPromote,
+    modalReport,
+    exportReportCSV,
+    panelComplex,
+    panelMosque,
+    panelCircle,
+    stuDraftReset,
+    SP_CC_BY1,
+    SP_PHONE_MAX_OTHER,
+    phoneMax,
+    phoneRead,
+    spQtyCtl,
+    spLivePos,
+    spPlanFieldsHtml,
+    panelStudent,
+    ayahCountOf,
+    tsdCappedShown,
+    tsdCapEnd,
+    spFillSurahs,
+    spSurahIdx,
+    spSyncEnginePlan,
+    spSafe,
+    planBackStart,
+    planBackBtn,
+    prgOwnerShown,
+    spIsSardProg,
+    planIsSard,
+    spLevelsOfProgram,
+    spLevelDutiesHtml,
+    lvApplyToStudent,
+    builderAdopt,
+    stuCurriculumWins,
+    stuCardFollowPlan,
+    stuAdoptLevel,
+    spCallFn,
+    panelTeacher,
+    panelProgram
+  });
+})();

@@ -389,7 +389,6 @@ js/modules/data-boot.js	  const _mgrRead = !_r || _r === "admin" || _r === "owne
 js/app.js	function dbArr(c) { return Array.isArray(DB[c]) ? DB[c] : []; }	(٧٥٣) مرآة المجموعة مصفوفة
 js/app.js	function meUser() { return STATE.user || {}; }	(٧٥٣) حساب الجلسة
 js/modules/attendance-audio.js	function isoLocal(d) {	(٧٥٣) اليوم بتوقيت الجهاز لا غرينتش
-js/modules/facilities.js	const to = isoLocal(new Date(d.getFullYear(), d.getMonth() + 1, 0));	(٧٥٣) نطاق الشهر لا يبدأ من آخر يوم في الشهر السابق
 js/modules/mushaf.js	asgId: _asg ? String(_asg.id) : "",	(٧٥٥) التسميعُ يُربط بواجبه من أوّل حفظه فلا يُكتب فوقه درسُ الغد
 js/modules/mushaf.js	if (faces > 0) carryPartial(asg, already + faces);	(٧٥٥) المقدارُ غيرُ المقيس لا يُكتب عجزاً
 js/modules/plan-engine.js	if (L && L.none && !a.manual && !a.edited) return Promise.resolve(null);	(٧٥٥) لا مدى لمراجعةٍ لا محفوظَ خارجَ التثبيت لها
@@ -400,3 +399,35 @@ js/modules/student-record.js	function spPlanFieldsHtml(k, pl, pos, sp, h) {	(٧�
 js/modules/teacher.js	spPlanFieldsHtml("rev", pl, posR, sp, { qtyFn: "tstuQtyType", dirFn: "tstuDirSet" })	(٧٥٨) خطةُ المعلّم من الحقول المشتركة
 js/modules/points-payroll.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٥٩) الجزءُ في نطاقٍ خاصّ يُصدّر ما يُستعمل خارجَه وحدَه
 js/modules/teacher-plans.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٥٩) الجزءُ في نطاقٍ خاصّ يُصدّر ما يُستعمل خارجَه وحدَه
+js/modules/data-boot.js	return () => recRestore(o, JSON.parse(snap));	(٧٦١) objUndo من recRestore — لا نسخةَ ثانية للاستعادة
+js/modules/users-reports.js	async function userDocAdd(u) {	(٧٦١) ملفُّ الحساب يُضاف ويُزال إن رُفض — للطالب والمعلّم
+js/modules/users-reports.js	(" + (u.loginEmail || "") + ")"	(٧٦١) رسالةُ رفض ملفّ الحساب ببريد الدخول — كانت تقرأ res غيرَ المعرَّف
+js/modules/data-boot.js	function persistGate(coll, obj) {	(٧٦٢) حرّاسُ الحفظ بترتيبها
+js/modules/data-boot.js	  const _gate = persistGate(coll, obj);	(٧٦٢) persistSet يبدأ بالحرّاس
+js/modules/data-boot.js	function loadScopeIdsOf(u, kind) {	(٧٦٢) لا userScopeIds ثانية في data-boot — كانت تغلب دالّةَ users-reports
+js/modules/plan-engine.js	  hwTypes().forEach(t => asgPillarOne(t, out, lock, day, plan, st, studentId, dateISO));	(٧٦٢) ركنُ اليوم في asgPillarOne
+js/modules/plan-engine.js	  if (fixNotYet(studentId, beforeDate)) return null;	(٧٦٢) أوّلُ يومٍ في البرنامج: لا تثبيت
+js/modules/audit-terms.js	  ({ dupN, reAct, kept, plansN, moved } = _n);	(٧٦٢) عدّاداتُ ترحيل الطلاب تعود إلى متغيّراتها
+js/modules/attendance-audio.js	  CLICK_ACTS.some(fn => fn(e, t, a));	(٧٦٢) محوِّلُ النقر مجموعاتٌ بترتيب حالاته
+js/modules/admin-students.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/exams.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/bulk-operations.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/duty.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/audit-terms.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/registration-reports.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/mushaf.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/student-record.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/attendance-audio.js	/* (٧٥٩) نطاقٌ خاصّ: ما لا يُستعمل خارجَ هذا الملف لا يصير عامّاً. والمُصدَّرُ في آخره */	(٧٦٢ب) نطاقٌ خاصّ
+js/modules/registration-reports.js	return sGroupRow(c.name || "—", statPlanCards(ps, ppOf, sum, tally));	(٧٦٢ج) بطاقاتُ الخطة دالّةٌ واحدة للمنشأة والحلقة
+js/modules/teacher-plans.js	const kinds = dutyKindsOn();	(٧٦٢ج) أنواعُ الواجب المتاحة دالّةٌ واحدة
+js/modules/bulk-operations.js	balancesCsv(list, "أرصدة-حلقات");	(٧٦٢ج) نسخةُ الأرصدة دالّةٌ واحدة
+js/modules/duty.js	function dcfgMosqueId() { return mosqueIdPicked(STATE.dcfgMosque); }	(٧٦٢ج) المسجدُ المختار دالّةٌ واحدة
+js/modules/registration-reports.js	function regMosqueId() { return mosqueIdPicked(STATE.regMosque); }	(٧٦٢ج) المسجدُ المختار دالّةٌ واحدة
+js/modules/users-reports.js	      auditLogPush(rec);	(٧٦٢ج) قيدُ سجلّ العمليات دالّةٌ واحدة
+js/modules/teacher-plans.js	      auditLogPush(rec);	(٧٦٢ج) قيدُ سجلّ العمليات دالّةٌ واحدة
+js/modules/student-record.js	${stuCirclesMultiOpts(s)}	(٧٦٢ج) خياراتُ الحلقات الإضافية دالّةٌ واحدة
+js/modules/points-payroll.js	procEditable(track).push({ h: "إجراء جديد" });	(٧٦٢ج) قائمةُ الإجراءات للتعديل دالّةٌ واحدة
+js/modules/teacher.js	const myCirc = workCircles();	(٧٦٢ج) حلقاتُ التحضير من workCircles
+js/modules/mushaf.js	const words = v.w.map((w, i) => wordHTML(v, i, esc(w))).join(" ");	(٧٦٢ج) كلمةُ المصحف قالبٌ واحد للمسارين
+js/modules/points-payroll.js	box.innerHTML = stuPickBoxHtml(RWDP, rwdPickList(), "rwdPickOne", () => "");	(٧٦٢ج) منتقي الطلاب المشترك
+js/modules/users-reports.js	box.innerHTML = stuPickBoxHtml(USK, usKidList(), "usKidPick", st => esc(st.circle || ""));	(٧٦٢ج) منتقي الطلاب المشترك

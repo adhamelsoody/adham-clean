@@ -208,6 +208,35 @@ function liveMe() {
   }, err => { console.warn("متابعة ملف الحساب توقّفت:", err && err.code); LIVE_ME = null; });
 }
 
+/* (٧٦٢) لقطةُ مجموعةٍ من مستنداتٍ جاءت من أكثر من استعلام (لكلّ ابنٍ أو مسجدٍ أو مجمّعٍ استعلامُه):
+   يبقى أوّلُ ما ورد من كلّ مستندٍ بمعرّفه، بترتيب ورودها، وتُرجع بشكل اللقطة { c, snap: { forEach } }.
+   lists: مصفوفاتُ مستندات أو لقطاتٌ — كلٌّ منها له forEach. كانت منسوخةً في سبعة قرّاءٍ في loadAllData */
+function snapOfDocs(c, lists) {
+  const seen = {}, docs = [];
+  lists.forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
+  return { c, snap: { forEach: fn => docs.forEach(fn) } };
+}
+
+/* (٧٦٢) مساجدُ المستخدم أو مجمّعاتُه (kind: "mosque" | "complex") بلا تكرار: الحقلُ المفرد ثمّ نطاقُه
+   (scopeIds «mosque:<id>») ثمّ الجمع — بهذا الترتيب. كانت منسوخةً للمساجد والمجمّعات في loadAllData */
+function loadScopeIdsOf(u, kind) {
+  return [...new Set([u[kind + "Id"]].concat((u.scopeIds || [])
+      .filter(k => String(k).indexOf(kind + ":") === 0).map(k => String(k).split(":")[1]))
+      .concat(u[kind + "Ids"] || []).filter(x => x != null && x !== "").map(String))];
+}
+
+/* (٧٦١) مستنداتُ مجموعةٍ من الخادم صفوفاً { id, ...data } بترتيبها المحفوظ (_o).
+   كانت منسوخةً في قراءة المجموعات الأولى والباقية في loadAllData */
+function snapRows(snap) {
+  const arr = [];
+  snap.forEach(d => {
+    const data = d.data() || {};
+    arr.push(Object.assign({ id: docIdOf(d.id) }, data));
+  });
+  arr.sort((a, b) => (a._o != null ? a._o : 0) - (b._o != null ? b._o : 0));
+  return arr;
+}
+
 async function loadAllData(source) {
   try { liveMe(); } catch (e) { console.warn("liveMe:", e); }   /* (٧٥٢) */
   const db = FDB();
@@ -219,57 +248,10 @@ async function loadAllData(source) {
      و undefined يترك القرار لـ Firestore (سلوكه الأصلي). */
   const opts = source ? { source: source } : undefined;
 
-  /* مجموعات إدارية بحتة: قواعد Firestore تمنع سردها لغير الإدارة، فمحاولة
-     تحميلها تفشل بالضرورة وتملأ الكونسول بأخطاء صلاحيات لا حيلة فيها.
-     تُستثنى لغير الإداريين بدل أن تُطلب ثم تُرفض. */
   const _r = meUser().role || "";
-  const _adminOnly = ["users", "userRequests", "dutyTypes", "certTemplates",
-                      "examSupervisors", "examCommittees", "examRouting", "rewardRules",
-                      /* (٧١١) لقطاتُ الفترات للإدارة ومديري المنشآت — تُقرأ عند مراجعة فترةٍ سابقة */
-                      "termEnroll"];
-  /* سجلُّ العمليات لا يُنزَّل مع الباقي (٤٢٥): يكبر مع كلّ حفظٍ ولا يقرؤه
-     إلّا صفحتُه، فكان يُنزَّل كاملاً مع كلّ فتحةٍ لأيّ صفحة. يُحمَّل عند
-     فتح صفحته وحدَها — انظر audLazyLoad. */
-  /* وما تحجبه القواعدُ عن الدور (٤٤٠ — hiddenFrom في firestore.rules):
-     لا تقرؤه شاشةٌ من شاشاته، فلا يُطلب ولا يُنزَّل إلى جهازه. */
-  const _hidden = ({
-    teacher: ["paySheets", "admissions"],
-    /* (S6) وبنكُ الأسئلة ومجموعاتُه: لا تقرؤهما شاشةٌ للطالب ولا لوليّه، والقواعدُ تحجبهما */
-    student: ["paySheets", "admissions", "msgOutbox", "moveLog", "procLog", "sysAlerts", "questions", "questionGroups"],
-    parent:  ["paySheets", "admissions", "msgOutbox", "moveLog", "procLog", "sysAlerts", "questions", "questionGroups"]
-  })[_r] || [];
-  const _cols = ((_r && _r !== "admin" && !isMgrRole(_r))
-    ? COLLECTIONS.filter(c => _adminOnly.indexOf(c) === -1 && _hidden.indexOf(c) === -1)
-    : COLLECTIONS).filter(c => c !== "auditLog");
+  const _cols = loadCollsOf(_r);
 
-  /* =====================================================================
-     مستندُ صاحب الجلسة
-     ---------------------------------------------------------------------
-     سردُ users ممنوعٌ على غير الإدارة، فتبقى DB.users فارغةً عند الطالب
-     والمعلّم ووليّ الأمر — ولا يجد أحدُهم ملفَّه فيُقال له «حسابك غير
-     مرتبط بسجل» وهو مرتبط.
-
-     والقواعدُ تُتيح له قراءةَ مستندِه وحدَه: يُجلب مباشرةً فيُعرف ملفُّه
-     ويُقرأ ما فيه من ربطٍ بطالبٍ أو معلّم. */
-  if (_r && _r !== "admin" && !isMgrRole(_r)) {
-    const _me = String(meUser().uid ||
-                       meUser().id || "");
-    /* قراءةٌ واحدةٌ بدل اثنتين (٤٢٥): بوّابةُ الدخول قرأت هذا المستندَ
-       نفسَه للتوّ، فكان يُقرأ مرّةً ثانيةً هنا (وثالثةً مع جولة الخادم).
-       يُؤخذ ما قرأته البوّابةُ إن لم يمضِ عليه دقيقة، وإلّا قُرئ كما كان. */
-    const _pf = (typeof window !== "undefined") ? window.__ZAT_PROFILE : null;
-    if (_me && _pf && String(_pf.uid) === _me && _pf.d && (Date.now() - Number(_pf.t || 0)) < 60000) {
-      DB.users = [Object.assign({ id: _me }, _pf.d)];
-    } else if (_me) {
-      try {
-        const snap = await db.collection("users").doc(_me).get(opts);
-        if (snap && snap.exists) {
-          const d = snap.data() || {};
-          DB.users = [Object.assign({ id: snap.id }, d)];
-        }
-      } catch (e) { /* مرفوضٌ أو غير موجود: تبقى فارغةً كما كانت */ }
-    }
-  }
+  if (_r && _r !== "admin" && !isMgrRole(_r)) await loadMyProfile(db, opts, _r);   /* ملفُّ صاحب الجلسة لغير الإدارة */
 
   /* =====================================================================
      التحميل على دفعتين
@@ -288,149 +270,7 @@ async function loadAllData(source) {
   const core = _cols.filter(c => CORE.indexOf(c) > -1);
   const rest = _cols.filter(c => CORE.indexOf(c) === -1);
 
-  /* =====================================================================
-     رسائلُ صاحب الجلسة وحدَها (٤٣٢)
-     ---------------------------------------------------------------------
-     القواعدُ لا تُجيز لغير الإدارة سردَ site_messages كلِّها — كان ذلك
-     ثغرةً يقرأ بها الطالبُ رسائلَ غيره. فيُقرأ ما أُرسل إليه وما أرسله هو،
-     باستعلامين تمرّهما القاعدة، ويُدمجان في شكل اللقطة نفسِه.
-     ===================================================================== */
-  /* (٧٥٣) مديرُ المنشأة يقرأ رسائلَه هو وحدَها (readMine) — السردُ الكامل لمدير النظام */
-  const _mgrRead = !_r || _r === "admin" || _r === "owner";
-  const _myMail = String(meUser().email || "").toLowerCase();
-  const readMine = c => {
-    if (!_myMail) return Promise.resolve({ c, snap: { forEach() {} } });
-    const qs = ["toEmail", "fromEmail"].map(f => db.collection(c).where(f, "==", _myMail).get(opts));
-    return Promise.all(qs).then(snaps => {
-      const seen = {}, docs = [];
-      snaps.forEach(sn => sn.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  };
-  /* =====================================================================
-     الطالبُ ووليُّ أمره: سجلّاتُ أبنائه وحدَها (٤٤٤)
-     ---------------------------------------------------------------------
-     القواعدُ تقصر قراءتَهما في هذه المجموعات على ما يحمل studentId من
-     أبنائهما (kidOwn في firestore.rules)، وفي students على سجلّاتهم بأعيانها.
-     وقواعدُ Firestore لا تُصفّي: استعلامُ المجموعة كلِّها يُردّ كلُّه. فيُقرأ
-     لكلّ ابنٍ استعلامُه (where studentId ==) ويُدمج في شكل اللقطة نفسِه.
-     ===================================================================== */
-  const _kid = _r === "student" || _r === "parent";
-  const _kidIds = _kid ? [...new Set([meUser().studentId]
-      .concat(meUser().studentIds || [])
-      .filter(x => x != null && x !== "").map(String))] : [];
-  const KID_COLLS = ["assignments", "attendance", "recitations", "mushafMarks", "plans",
-                     "pointsLog", "exams", "storeOrders", "delays"];
-  const readKid = c => {
-    const qs = c === "students"
-      ? _kidIds.map(id => db.collection(c).doc(id).get(opts).then(d => (d && d.exists ? [d] : []), () => []))
-      : _kidIds.map(id => liveQ(c, db.collection(c).where("studentId", "==", id), c + "|kid|" + id, opts).then(sn => sn.docs));
-    return Promise.all(qs).then(arrs => {
-      const seen = {}, docs = [];
-      arrs.forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  };
-  /* =====================================================================
-     المعلّمُ ومديرُ المسجد والمشرف: سجلّاتُ مسجدهم وحدَها (٤٤٧)
-     ---------------------------------------------------------------------
-     القواعدُ تقصر قراءتَهم في هذه المجموعات على ما يحمل mosqueId من
-     مساجدهم (mqOwn في firestore.rules)، فيُقرأ لكلّ مسجدٍ استعلامُه.
-     ومن لا مسجدَ في ملفّه يُقرأ له كما كان — والقاعدةُ تُبقيه كذلك.
-     ===================================================================== */
-  const _su = (STATE && STATE.user) || {};
-  /* (S7) والداعمُ كذلك: القواعدُ تقصر قراءتَه على منشأته (donorMay) */
-  const _mqIds = ["teacher", "mosqueManager", "supervisor", "donor"].indexOf(_r) > -1
-    ? [...new Set([_su.mosqueId].concat((_su.scopeIds || [])
-        .filter(k => String(k).indexOf("mosque:") === 0).map(k => String(k).split(":")[1]))
-        .concat(_su.mosqueIds || []).filter(x => x != null && x !== "").map(String))]
-    : [];
-  const MQ_COLLS = ["students", "teachers", "plans", "assignments", "attendance", "recitations",
-                    "mushafMarks", "exams", "delays", "pointsLog", "storeOrders", "termEnroll"];
-  const readMq = c => Promise.all(_mqIds.map(m =>
-      liveQ(c, db.collection(c).where("mosqueId", "==", m), c + "|mq|" + m, opts).then(sn => sn.docs, e => {
-        console.warn("تعذّرت قراءة المجموعة:", c, "مسجد", m, e && e.code); return []; })))
-    .then(arrs => {
-      const seen = {}, docs = [];
-      arrs.forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  /* =====================================================================
-     ومديرُ المجمّع: سجلّاتُ مجمّعه وحدَها (٤٥٢)
-     ---------------------------------------------------------------------
-     القواعدُ تقصر قراءتَه في هذه المجموعات على ما يحمل complexId من
-     مجمّعاته (cxOwn في firestore.rules)، فيُقرأ لكلّ مجمّعٍ استعلامُه.
-     ومن لا مجمّعَ في ملفّه يُقرأ له كما كان.
-     ===================================================================== */
-  const _cxIds = (_r === "complexManager" || _r === "donor")
-    ? [...new Set([_su.complexId].concat((_su.scopeIds || [])
-        .filter(k => String(k).indexOf("complex:") === 0).map(k => String(k).split(":")[1]))
-        .concat(_su.complexIds || []).filter(x => x != null && x !== "").map(String))]
-    : [];
-  const readCx = c => Promise.all(_cxIds.map(k =>
-      liveQ(c, db.collection(c).where("complexId", "==", k), c + "|cx|" + k, opts).then(sn => sn.docs, e => {
-        console.warn("تعذّرت قراءة المجموعة:", c, "مجمّع", k, e && e.code); return []; })))
-    .then(arrs => {
-      const seen = {}, docs = [];
-      arrs.forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  /* ومن وُجِّه إليه اختبارٌ من مسجدٍ آخر يقرؤه باستعلامه (٤٥٧) */
-  const _myUid = String(_su.uid || "");
-  const withExaminer = (c, pr) => (c !== "exams" || !_myUid) ? pr : Promise.all([pr,
-      db.collection("exams").where("examinerUids", "array-contains", _myUid).get(opts)
-        .then(sn => sn.docs, e => { console.warn("تعذّرت قراءة اختبارات المشرف:", e && e.code); return []; })])
-    .then(([r, extra]) => {
-      const seen = {}, docs = [];
-      r.snap.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } });
-      extra.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } });
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  /* =====================================================================
-     ومديرُ المنشأة: المسيّراتُ والقبولُ والصادرُ والتنبيهاتُ لمنشأته (٤٥٨)
-     ---------------------------------------------------------------------
-     القواعدُ تقصر قراءتَه فيها على ما يحمل منشأتَه (mgrOwn) — وهو ما تعرضه
-     الشاشةُ له أصلاً (facilityFilter) — وفي التنبيهات ما وُجِّه إليه بعينه.
-     فيُقرأ له بالاستعلامات نفسِها، ومن لا منشأةَ في ملفّه يُقرأ له كما كان.
-     ===================================================================== */
-  const MGR_COLLS = ["paySheets", "admissions", "msgOutbox", "notifications"];
-  const _mgrMq = (_r === "mosqueManager" || _r === "supervisor") && _mqIds.length > 0;
-  const _mgrCx = _r === "complexManager" && _cxIds.length > 0;
-  const withToMe = (c, pr) => c !== "notifications" ? pr : Promise.all([pr].concat(
-      [["toUid", _myUid], ["toId", _myUid], ["toEmail", _myMail]].filter(q => q[1]).map(q =>
-        db.collection(c).where(q[0], "==", q[1]).get(opts)
-          .then(sn => sn.docs, e => { console.warn("تعذّرت قراءة تنبيهاتي:", q[0], e && e.code); return []; }))))
-    .then(all => {
-      const seen = {}, docs = [];
-      all[0].snap.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } });
-      all.slice(1).forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  /* (S9) مديرُ المسجد والمشرف: حساباتُ مسجده وطلباتُ الانضمام إليه وحدَها — القواعدُ
-     لا تُجيز له سردَ users كلِّها. يُقرأ لكلّ مسجدٍ استعلاماه ويُدمجان في شكل اللقطة */
-  const readUsersMq = c => Promise.all([].concat(..._mqIds.map(m => ["mosqueId", "requestedMosqueId"].map(f =>
-      db.collection(c).where(f, "==", m).get(opts).then(sn => sn.docs, e => {
-        console.warn("تعذّرت قراءة الحسابات:", f, m, e && e.code); return []; }))),
-      /* وطلباتُ الانضمام المعلّقة بلا مسجدٍ مختار: يسندها مديرُ المسجد إلى مسجده (٤٣٥) */
-      [db.collection(c).where("selfSignup", "==", true).where("active", "==", false).get(opts).then(sn => sn.docs, e => {
-        console.warn("تعذّرت قراءة طلبات الانضمام:", e && e.code); return []; })]))
-    .then(arrs => {
-      const seen = {}, docs = [];
-      arrs.forEach(a => a.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; docs.push(d); } }));
-      return { c, snap: { forEach: fn => docs.forEach(fn) } };
-    });
-  const readOne = c => (c === "site_messages" && !_mgrRead ? readMine(c)
-    : (c === "users" && _mgrMq) ? readUsersMq(c)
-    : (_mgrMq && MGR_COLLS.indexOf(c) > -1) ? withToMe(c, readMq(c))
-    : (_mgrCx && MGR_COLLS.indexOf(c) > -1) ? withToMe(c, readCx(c))
-    : (_kid && (c === "students" || KID_COLLS.indexOf(c) > -1)) ? readKid(c)
-    : (_mqIds.length && MQ_COLLS.indexOf(c) > -1) ? withExaminer(c, readMq(c))
-    : (_cxIds.length && MQ_COLLS.indexOf(c) > -1) ? withExaminer(c, readCx(c))
-    : liveQ(c, db.collection(c), c + "|all", opts)
-    .then(snap => ({ c, snap }))).then(
-    r => r,
-    err => { console.warn("تعذّرت قراءة المجموعة:", c, err); return { c, snap: null }; }
-  );
+  const readOne = loadReaders(db, opts, _r);
 
   const results = await Promise.all(core.map(readOne));
 
@@ -439,13 +279,7 @@ async function loadAllData(source) {
     Promise.all(rest.map(readOne)).then(more => {
       more.forEach(({ c, snap }) => {
         if (!snap) { if (!Array.isArray(DB[c])) DB[c] = []; return; }
-        const arr = [];
-        snap.forEach(d => {
-          const data = d.data() || {};
-          arr.push(Object.assign({ id: docIdOf(d.id) }, data));
-        });
-        arr.sort((a, b) => (a._o != null ? a._o : 0) - (b._o != null ? b._o : 0));
-        DB[c] = arr;
+        DB[c] = snapRows(snap);
       });
       try { mount(); } catch (e) { softFail("loadAllData", e); }
     }).catch(() => {});
@@ -454,13 +288,7 @@ async function loadAllData(source) {
   const denied = [];
   results.forEach(({ c, snap }) => {
     if (!snap) { denied.push(c); if (!Array.isArray(DB[c])) DB[c] = []; return; }
-    const arr = [];
-    snap.forEach(d => {
-      const data = d.data() || {};
-      arr.push(Object.assign({ id: docIdOf(d.id) }, data));
-    });
-    arr.sort((a, b) => (a._o != null ? a._o : 0) - (b._o != null ? b._o : 0));
-    DB[c] = arr;
+    DB[c] = snapRows(snap);
   });
 
   /* وقتُ آخر تنزيلٍ ناجحٍ من الخادم لهذا الحساب — يقرؤه loadDataFast
@@ -499,6 +327,176 @@ async function loadAllData(source) {
   /* ما رُفضت قراءتُه تقرؤه الشاشاتُ لتقول السببَ بدل أصفارٍ مضلِّلة (٤٢٩) */
   window.__READ_DENIED = source === "cache" ? (window.__READ_DENIED || []) : denied.slice();
   return true;
+}
+
+/* (٧٦٢) المجموعاتُ التي تُطلب لهذا الدور — من loadAllData */
+function loadCollsOf(_r) {
+  /* مجموعات إدارية بحتة: قواعد Firestore تمنع سردها لغير الإدارة، فمحاولة
+     تحميلها تفشل بالضرورة وتملأ الكونسول بأخطاء صلاحيات لا حيلة فيها.
+     تُستثنى لغير الإداريين بدل أن تُطلب ثم تُرفض. */
+  const _adminOnly = ["users", "userRequests", "dutyTypes", "certTemplates",
+                      "examSupervisors", "examCommittees", "examRouting", "rewardRules",
+                      /* (٧١١) لقطاتُ الفترات للإدارة ومديري المنشآت — تُقرأ عند مراجعة فترةٍ سابقة */
+                      "termEnroll"];
+  /* سجلُّ العمليات لا يُنزَّل مع الباقي (٤٢٥): يكبر مع كلّ حفظٍ ولا يقرؤه
+     إلّا صفحتُه، فكان يُنزَّل كاملاً مع كلّ فتحةٍ لأيّ صفحة. يُحمَّل عند
+     فتح صفحته وحدَها — انظر audLazyLoad. */
+  /* وما تحجبه القواعدُ عن الدور (٤٤٠ — hiddenFrom في firestore.rules):
+     لا تقرؤه شاشةٌ من شاشاته، فلا يُطلب ولا يُنزَّل إلى جهازه. */
+  const _hidden = ({
+    teacher: ["paySheets", "admissions"],
+    /* (S6) وبنكُ الأسئلة ومجموعاتُه: لا تقرؤهما شاشةٌ للطالب ولا لوليّه، والقواعدُ تحجبهما */
+    student: ["paySheets", "admissions", "msgOutbox", "moveLog", "procLog", "sysAlerts", "questions", "questionGroups"],
+    parent:  ["paySheets", "admissions", "msgOutbox", "moveLog", "procLog", "sysAlerts", "questions", "questionGroups"]
+  })[_r] || [];
+  return ((_r && _r !== "admin" && !isMgrRole(_r))
+    ? COLLECTIONS.filter(c => _adminOnly.indexOf(c) === -1 && _hidden.indexOf(c) === -1)
+    : COLLECTIONS).filter(c => c !== "auditLog");
+}
+
+/* (٧٦٢) ملفُّ صاحب الجلسة (users/<uid>) لغير الإدارة — من loadAllData */
+async function loadMyProfile(db, opts, _r) {
+  /* =====================================================================
+     مستندُ صاحب الجلسة
+     ---------------------------------------------------------------------
+     سردُ users ممنوعٌ على غير الإدارة، فتبقى DB.users فارغةً عند الطالب
+     والمعلّم ووليّ الأمر — ولا يجد أحدُهم ملفَّه فيُقال له «حسابك غير
+     مرتبط بسجل» وهو مرتبط.
+
+     والقواعدُ تُتيح له قراءةَ مستندِه وحدَه: يُجلب مباشرةً فيُعرف ملفُّه
+     ويُقرأ ما فيه من ربطٍ بطالبٍ أو معلّم. */
+  if (_r && _r !== "admin" && !isMgrRole(_r)) {
+    const _me = String(meUser().uid ||
+                       meUser().id || "");
+    /* قراءةٌ واحدةٌ بدل اثنتين (٤٢٥): بوّابةُ الدخول قرأت هذا المستندَ
+       نفسَه للتوّ، فكان يُقرأ مرّةً ثانيةً هنا (وثالثةً مع جولة الخادم).
+       يُؤخذ ما قرأته البوّابةُ إن لم يمضِ عليه دقيقة، وإلّا قُرئ كما كان. */
+    const _pf = (typeof window !== "undefined") ? window.__ZAT_PROFILE : null;
+    if (_me && _pf && String(_pf.uid) === _me && _pf.d && (Date.now() - Number(_pf.t || 0)) < 60000) {
+      DB.users = [Object.assign({ id: _me }, _pf.d)];
+    } else if (_me) {
+      try {
+        const snap = await db.collection("users").doc(_me).get(opts);
+        if (snap && snap.exists) {
+          const d = snap.data() || {};
+          DB.users = [Object.assign({ id: snap.id }, d)];
+        }
+      } catch (e) { /* مرفوضٌ أو غير موجود: تبقى فارغةً كما كانت */ }
+    }
+  }
+}
+
+/* (٧٦٢) قارئُ المجموعة لهذا الدور: readOne(c) يُرجع وعدَ { c, snap } — كلُّ دورٍ باستعلاماتٍ تمرّها قواعدُه.
+   من loadAllData، بلا تغيير */
+function loadReaders(db, opts, _r) {
+  /* =====================================================================
+     رسائلُ صاحب الجلسة وحدَها (٤٣٢)
+     ---------------------------------------------------------------------
+     القواعدُ لا تُجيز لغير الإدارة سردَ site_messages كلِّها — كان ذلك
+     ثغرةً يقرأ بها الطالبُ رسائلَ غيره. فيُقرأ ما أُرسل إليه وما أرسله هو،
+     باستعلامين تمرّهما القاعدة، ويُدمجان في شكل اللقطة نفسِه.
+     ===================================================================== */
+  /* (٧٥٣) مديرُ المنشأة يقرأ رسائلَه هو وحدَها (readMine) — السردُ الكامل لمدير النظام */
+  const _mgrRead = !_r || _r === "admin" || _r === "owner";
+  const _myMail = String(meUser().email || "").toLowerCase();
+  const readMine = c => {
+    if (!_myMail) return Promise.resolve({ c, snap: { forEach() {} } });
+    const qs = ["toEmail", "fromEmail"].map(f => db.collection(c).where(f, "==", _myMail).get(opts));
+    return Promise.all(qs).then(snaps => snapOfDocs(c, snaps));
+  };
+  /* =====================================================================
+     الطالبُ ووليُّ أمره: سجلّاتُ أبنائه وحدَها (٤٤٤)
+     ---------------------------------------------------------------------
+     القواعدُ تقصر قراءتَهما في هذه المجموعات على ما يحمل studentId من
+     أبنائهما (kidOwn في firestore.rules)، وفي students على سجلّاتهم بأعيانها.
+     وقواعدُ Firestore لا تُصفّي: استعلامُ المجموعة كلِّها يُردّ كلُّه. فيُقرأ
+     لكلّ ابنٍ استعلامُه (where studentId ==) ويُدمج في شكل اللقطة نفسِه.
+     ===================================================================== */
+  const _kid = _r === "student" || _r === "parent";
+  const _kidIds = _kid ? [...new Set([meUser().studentId]
+      .concat(meUser().studentIds || [])
+      .filter(x => x != null && x !== "").map(String))] : [];
+  const KID_COLLS = ["assignments", "attendance", "recitations", "mushafMarks", "plans",
+                     "pointsLog", "exams", "storeOrders", "delays"];
+  const readKid = c => {
+    const qs = c === "students"
+      ? _kidIds.map(id => db.collection(c).doc(id).get(opts).then(d => (d && d.exists ? [d] : []), () => []))
+      : _kidIds.map(id => liveQ(c, db.collection(c).where("studentId", "==", id), c + "|kid|" + id, opts).then(sn => sn.docs));
+    return Promise.all(qs).then(arrs => snapOfDocs(c, arrs));
+  };
+  /* =====================================================================
+     المعلّمُ ومديرُ المسجد والمشرف: سجلّاتُ مسجدهم وحدَها (٤٤٧)
+     ---------------------------------------------------------------------
+     القواعدُ تقصر قراءتَهم في هذه المجموعات على ما يحمل mosqueId من
+     مساجدهم (mqOwn في firestore.rules)، فيُقرأ لكلّ مسجدٍ استعلامُه.
+     ومن لا مسجدَ في ملفّه يُقرأ له كما كان — والقاعدةُ تُبقيه كذلك.
+     ===================================================================== */
+  const _su = (STATE && STATE.user) || {};
+  /* (S7) والداعمُ كذلك: القواعدُ تقصر قراءتَه على منشأته (donorMay) */
+  const _mqIds = ["teacher", "mosqueManager", "supervisor", "donor"].indexOf(_r) > -1
+    ? loadScopeIdsOf(_su, "mosque") : [];
+  const MQ_COLLS = ["students", "teachers", "plans", "assignments", "attendance", "recitations",
+                    "mushafMarks", "exams", "delays", "pointsLog", "storeOrders", "termEnroll"];
+  const readMq = c => Promise.all(_mqIds.map(m =>
+      liveQ(c, db.collection(c).where("mosqueId", "==", m), c + "|mq|" + m, opts).then(sn => sn.docs, e => {
+        console.warn("تعذّرت قراءة المجموعة:", c, "مسجد", m, e && e.code); return []; })))
+    .then(arrs => snapOfDocs(c, arrs));
+  /* =====================================================================
+     ومديرُ المجمّع: سجلّاتُ مجمّعه وحدَها (٤٥٢)
+     ---------------------------------------------------------------------
+     القواعدُ تقصر قراءتَه في هذه المجموعات على ما يحمل complexId من
+     مجمّعاته (cxOwn في firestore.rules)، فيُقرأ لكلّ مجمّعٍ استعلامُه.
+     ومن لا مجمّعَ في ملفّه يُقرأ له كما كان.
+     ===================================================================== */
+  const _cxIds = (_r === "complexManager" || _r === "donor")
+    ? loadScopeIdsOf(_su, "complex") : [];
+  const readCx = c => Promise.all(_cxIds.map(k =>
+      liveQ(c, db.collection(c).where("complexId", "==", k), c + "|cx|" + k, opts).then(sn => sn.docs, e => {
+        console.warn("تعذّرت قراءة المجموعة:", c, "مجمّع", k, e && e.code); return []; })))
+    .then(arrs => snapOfDocs(c, arrs));
+  /* ومن وُجِّه إليه اختبارٌ من مسجدٍ آخر يقرؤه باستعلامه (٤٥٧) */
+  const _myUid = String(_su.uid || "");
+  const withExaminer = (c, pr) => (c !== "exams" || !_myUid) ? pr : Promise.all([pr,
+      db.collection("exams").where("examinerUids", "array-contains", _myUid).get(opts)
+        .then(sn => sn.docs, e => { console.warn("تعذّرت قراءة اختبارات المشرف:", e && e.code); return []; })])
+    .then(([r, extra]) => snapOfDocs(c, [r.snap, extra]));
+  /* =====================================================================
+     ومديرُ المنشأة: المسيّراتُ والقبولُ والصادرُ والتنبيهاتُ لمنشأته (٤٥٨)
+     ---------------------------------------------------------------------
+     القواعدُ تقصر قراءتَه فيها على ما يحمل منشأتَه (mgrOwn) — وهو ما تعرضه
+     الشاشةُ له أصلاً (facilityFilter) — وفي التنبيهات ما وُجِّه إليه بعينه.
+     فيُقرأ له بالاستعلامات نفسِها، ومن لا منشأةَ في ملفّه يُقرأ له كما كان.
+     ===================================================================== */
+  const MGR_COLLS = ["paySheets", "admissions", "msgOutbox", "notifications"];
+  const _mgrMq = (_r === "mosqueManager" || _r === "supervisor") && _mqIds.length > 0;
+  const _mgrCx = _r === "complexManager" && _cxIds.length > 0;
+  const withToMe = (c, pr) => c !== "notifications" ? pr : Promise.all([pr].concat(
+      [["toUid", _myUid], ["toId", _myUid], ["toEmail", _myMail]].filter(q => q[1]).map(q =>
+        db.collection(c).where(q[0], "==", q[1]).get(opts)
+          .then(sn => sn.docs, e => { console.warn("تعذّرت قراءة تنبيهاتي:", q[0], e && e.code); return []; }))))
+    .then(all => snapOfDocs(c, [all[0].snap].concat(all.slice(1))));
+  /* (S9) مديرُ المسجد والمشرف: حساباتُ مسجده وطلباتُ الانضمام إليه وحدَها — القواعدُ
+     لا تُجيز له سردَ users كلِّها. يُقرأ لكلّ مسجدٍ استعلاماه ويُدمجان في شكل اللقطة */
+  const readUsersMq = c => Promise.all([].concat(..._mqIds.map(m => ["mosqueId", "requestedMosqueId"].map(f =>
+      db.collection(c).where(f, "==", m).get(opts).then(sn => sn.docs, e => {
+        console.warn("تعذّرت قراءة الحسابات:", f, m, e && e.code); return []; }))),
+      /* وطلباتُ الانضمام المعلّقة بلا مسجدٍ مختار: يسندها مديرُ المسجد إلى مسجده (٤٣٥) */
+      [db.collection(c).where("selfSignup", "==", true).where("active", "==", false).get(opts).then(sn => sn.docs, e => {
+        console.warn("تعذّرت قراءة طلبات الانضمام:", e && e.code); return []; })]))
+    .then(arrs => snapOfDocs(c, arrs));
+  const readOne = c => (c === "site_messages" && !_mgrRead ? readMine(c)
+    : (c === "users" && _mgrMq) ? readUsersMq(c)
+    : (_mgrMq && MGR_COLLS.indexOf(c) > -1) ? withToMe(c, readMq(c))
+    : (_mgrCx && MGR_COLLS.indexOf(c) > -1) ? withToMe(c, readCx(c))
+    : (_kid && (c === "students" || KID_COLLS.indexOf(c) > -1)) ? readKid(c)
+    : (_mqIds.length && MQ_COLLS.indexOf(c) > -1) ? withExaminer(c, readMq(c))
+    : (_cxIds.length && MQ_COLLS.indexOf(c) > -1) ? withExaminer(c, readCx(c))
+    : liveQ(c, db.collection(c), c + "|all", opts)
+    .then(snap => ({ c, snap }))).then(
+    r => r,
+    err => { console.warn("تعذّرت قراءة المجموعة:", c, err); return { c, snap: null }; }
+  );
+  return readOne;
 }
 
 /* =========================================================================
@@ -1806,37 +1804,8 @@ function persistSet(coll, obj) {
   if (CUR_MEMO) CUR_MEMO = {};   /* الحفظُ يُبطل ما حُفظ من قراءات الرسم (٤٢٥) */
   const db = FDB(); if (!db || obj == null) return Promise.resolve(false);
 
-  /* حفظُ مدير المسجد للإعدادات يُكتب في طبقة مسجده لا في العامّ */
-  if (coll === "settings") {
-    const routed = cfgRouteSave(obj);
-    if (routed) return routed;
-  }
-
-  /* الدورة المؤرشفة لا تُكتب: المنع هنا لا في الأزرار — الأزرار تُخفى
-     والدوال تُنادى. */
-  if (guardArchived(coll, obj)) {
-    return Promise.resolve(false);
-  }
-
-  /* والجلسة المعتمدة كذلك: يُغلق يومها فلا يُبدَّل بعد توثيقه */
-  if (guardSession(coll, obj)) {
-    return Promise.resolve(false);
-  }
-
-  /* (٦٨١) «المعلّم لا يمكنه أن يعدّل على أيّ بياناتٍ خاصّةٍ بيوم أمس في أيّ شيء» */
-  if (teacherPastBlock(coll, obj)) {
-    return Promise.resolve(false);
-  }
-
-  /* (٦٩١) «إذا حُدّد للطالب بدايةٌ ونهاية لا يمكن المعلّمَ تجاوزُ النهاية — إلّا باختبارٍ أو
-     بنقل المشرف إلى المستوى بعده» */
-  if (teacherLevelBlock(coll, obj)) {
-    return Promise.resolve(false);
-  }
-
-  /* (٧١١) لا إضافةَ دراسيةً بلا فترةٍ نشطة */
-  try { if (trmBlockNoActive(coll, obj)) return Promise.resolve(false); }
-  catch (e) { console.warn("trmBlockNoActive:", e); }
+  const _gate = persistGate(coll, obj);   /* الحرّاس — إن قضى أحدُها انتهى الحفظ */
+  if (_gate) return _gate;
 
   /* الرصد: أكثر التعديلات تُغيّر السجل في مكانه ثم تُنادي persistSet،
      فالقديم قد ضاع من الذاكرة. لذلك يُحفظ «ظلّ» لآخر حالة كُتبت، وتُقارن
@@ -1847,13 +1816,7 @@ function persistSet(coll, obj) {
   try { _userAct = linkAllowed(); } catch (e) { softFail("persistSet", e); }
   try { linkGuard(coll, obj); } catch (e) { softFail("persistSet", e); }
 
-  try {
-    {
-      const before = auditShadow(coll, obj.id);
-      auditWrite(coll, obj, before ? "update" : "create", before);
-      auditKeep(coll, obj);
-    }
-  } catch (e) { softFail("persistSet", e); }
+  persistAudit(coll, obj);
 
   /* مشرفُ اختبارٍ من مسجدٍ آخر: المرحلةُ وحقلا التحويل وحدَها (٤٥٧) */
   if (coll === "exams" && examForeignToMe(obj)) {
@@ -1864,23 +1827,10 @@ function persistSet(coll, obj) {
      وإلّا كُتب بلا وسمٍ فلم يظهر فيها — وهي لا تعرض إلا الموسوم بها.
      والسجلُّ غيرُ الموسوم الواصلُ إلى هنا جديدٌ بالضرورة: القديمُ غيرُ
      الموسوم لا يُعرض في الفترة الخالية فلا سبيل إلى تعديله منها. */
-  try {
-    if (typeof TERM_FRESH_COLLS !== "undefined" &&
-        TERM_FRESH_COLLS.indexOf(coll) > -1 && !obj.termId) {
-      const _t = activeTerm();
-      if (termIsFresh(_t)) obj.termId = String(_t.id);
-    }
-  } catch (e) { softFail("persistSet", e); }
+  persistTermStamp(coll, obj);
 
   /* مشرفو الاختبار من التوجيه (٤٥٧): يُختمون عند إنشائه، ويحفظهم المشرفُ نفسُه كما هم */
-  if (coll === "exams") {
-    const _me = String(meUser().uid || "");
-    const _was = Array.isArray(obj.examinerUids) ? obj.examinerUids : null;
-    if (!(_was && _me && _was.indexOf(_me) > -1 && !isTopAdmin())) {
-      const _u = examinerUidsOf(obj);
-      if (_u.length || _was) obj.examinerUids = _u;
-    }
-  }
+  persistExaminers(coll, obj);
   const data = scopeStamp(coll, Object.assign({}, obj));
   /* (٦٧٠) «عند اعتماد تسميع بعض الطلاب يظهر التقييمُ ثوانيَ ثمّ يختفي»: القاعدةُ تمنع المعلّمَ أن
      يغيّر حقولَ الارتباط في الواجب والخطة (linkFields)، والكتابةُ set بالسجلّ كلِّه — فإن حمل
@@ -1908,10 +1858,7 @@ function persistSet(coll, obj) {
      السجلّ عند التحميل إلى PLAN_EXTRA، والكتابةُ هنا set بلا دمج — فكان
      كلُّ حفظٍ للخطة من غير persistPlan يمحوها من الخادم بصمت (٤٣٠).
      تُعاد إلى الكتابة ما دام السجلُّ لا يحمل ext بنفسه. */
-  if (coll === "plans" && !Object.prototype.hasOwnProperty.call(obj, "ext") &&
-      typeof PLAN_EXTRA !== "undefined" && PLAN_EXTRA && PLAN_EXTRA[obj.id] != null) {
-    data.ext = PLAN_EXTRA[obj.id];
-  }
+  persistPlanExt(coll, obj, data);
   /* تُرجِع وعداً ليتمكّن النداء من انتظار نتيجة الكتابة قبل إعلان النجاح.
      كانت الكتابة تُطلق ويُعلَن الحفظ فوراً، فيرى المعلّم «حُفظ» ولو فشلت. */
   /* بلا اتصال: يُحفظ محلياً ويُرفع حين يعود — لا يُترك المستخدم يكتب في
@@ -1976,6 +1923,85 @@ function persistSet(coll, obj) {
       return true;
     });
 }
+
+/* (٧٦٢) حرّاسُ الحفظ بترتيبها — طبقةُ المسجد للإعدادات، ثمّ المؤرشف والجلسةُ المعتمدة وأيامُ المعلّم الماضية
+   وشرطُ المستوى والفترةُ الفعّالة. يُرجع وعدَ ما قُضي به إن قضى حارسٌ في الحفظ، وإلّا null فيمضي الحفظ. من persistSet */
+function persistGate(coll, obj) {
+  /* حفظُ مدير المسجد للإعدادات يُكتب في طبقة مسجده لا في العامّ */
+  if (coll === "settings") {
+    const routed = cfgRouteSave(obj);
+    if (routed) return routed;
+  }
+
+  /* الدورة المؤرشفة لا تُكتب: المنع هنا لا في الأزرار — الأزرار تُخفى
+     والدوال تُنادى. */
+  if (guardArchived(coll, obj)) {
+    return Promise.resolve(false);
+  }
+
+  /* والجلسة المعتمدة كذلك: يُغلق يومها فلا يُبدَّل بعد توثيقه */
+  if (guardSession(coll, obj)) {
+    return Promise.resolve(false);
+  }
+
+  /* (٦٨١) «المعلّم لا يمكنه أن يعدّل على أيّ بياناتٍ خاصّةٍ بيوم أمس في أيّ شيء» */
+  if (teacherPastBlock(coll, obj)) {
+    return Promise.resolve(false);
+  }
+
+  /* (٦٩١) «إذا حُدّد للطالب بدايةٌ ونهاية لا يمكن المعلّمَ تجاوزُ النهاية — إلّا باختبارٍ أو
+     بنقل المشرف إلى المستوى بعده» */
+  if (teacherLevelBlock(coll, obj)) {
+    return Promise.resolve(false);
+  }
+
+  /* (٧١١) لا إضافةَ دراسيةً بلا فترةٍ نشطة */
+  try { if (trmBlockNoActive(coll, obj)) return Promise.resolve(false); }
+  catch (e) { console.warn("trmBlockNoActive:", e); }
+  return null;
+}
+
+/* جزءٌ من persistSet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function persistAudit(coll, obj) {
+  try {
+    {
+      const before = auditShadow(coll, obj.id);
+      auditWrite(coll, obj, before ? "update" : "create", before);
+      auditKeep(coll, obj);
+    }
+  } catch (e) { softFail("persistSet", e); }
+}
+
+/* جزءٌ من persistSet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function persistTermStamp(coll, obj) {
+  try {
+    if (typeof TERM_FRESH_COLLS !== "undefined" &&
+        TERM_FRESH_COLLS.indexOf(coll) > -1 && !obj.termId) {
+      const _t = activeTerm();
+      if (termIsFresh(_t)) obj.termId = String(_t.id);
+    }
+  } catch (e) { softFail("persistSet", e); }
+}
+
+/* جزءٌ من persistSet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function persistExaminers(coll, obj) {
+  if (coll === "exams") {
+    const _me = String(meUser().uid || "");
+    const _was = Array.isArray(obj.examinerUids) ? obj.examinerUids : null;
+    if (!(_was && _me && _was.indexOf(_me) > -1 && !isTopAdmin())) {
+      const _u = examinerUidsOf(obj);
+      if (_u.length || _was) obj.examinerUids = _u;
+    }
+  }
+}
+
+/* جزءٌ من persistSet — مستخرَجٌ بلا تغيير (٧٦٢) */
+function persistPlanExt(coll, obj, data) {
+  if (coll === "plans" && !Object.prototype.hasOwnProperty.call(obj, "ext") &&
+      typeof PLAN_EXTRA !== "undefined" && PLAN_EXTRA && PLAN_EXTRA[obj.id] != null) {
+    data.ext = PLAN_EXTRA[obj.id];
+  }
+}
 /* (٧٥١) تطابقُ قيمتين بلا اعتبارٍ لترتيب المفاتيح */
 function persistEq(a, b) {
   if (a === b) return true;
@@ -2015,11 +2041,7 @@ function cfgUndo(snap) {
 /* (٧٢٥) لقطةُ سجلٍّ يُعدَّل في مكانه، تُعيده كما كان إن رُفض حفظُه — مع saveOrUndo */
 function objUndo(o) {
   const snap = JSON.stringify(o || {});
-  return () => {
-    const b = JSON.parse(snap);
-    Object.keys(o).forEach(k => { if (!Object.prototype.hasOwnProperty.call(b, k)) delete o[k]; });
-    Object.assign(o, b);
-  };
+  return () => recRestore(o, JSON.parse(snap));   /* (٧٦١) لا نسخةَ ثانية من recRestore */
 }
 function saveOrUndo(coll, rec, undo) {
   return Promise.resolve(persistSet(coll, rec)).then(ok => {
@@ -2376,61 +2398,7 @@ function facilityFilter(coll, raw) {
      ولا يُرى منها ما لا نطاق له — تلك حساباتُ المالك والمدير، ولا شأن
      لمدير مجمّعٍ بها. وهي الوحيدة التي يُشدَّد فيها على غياب النطاق،
      لأن الحسابَ بلا نطاقٍ حسابٌ أعلى لا سجلٌّ قديم. */
-  if (coll === "users") {
-    const me = String(meUser().id ||
-                      meUser().uid || "");
-    return raw.filter(u => {
-      if (!u) return false;
-      if (me && (String(u.id) === me || String(u.uid || "") === me)) return true;
-
-      /* =====================================================================
-         طلبُ الانضمام المعلَّق يُرى وإن لم يكن له نطاق
-         ---------------------------------------------------------------------
-         من سجّل نفسَه في signup.html لا منشأةَ له: الشاشةُ لا تسأل عنها،
-         والإدارةُ هي من يُسندها عند الاعتماد. وقاعدةُ «ما لا نطاق له لا
-         يُرى» كانت تُسقطه، فتبقى شاشةُ «طلبات إضافة مستخدم» فارغةً عند
-         مدير المسجد ومدير المجمّع مهما سجّل أحد — ولا يُعتمد طلبٌ أبداً.
-
-         والاستثناءُ أضيقُ ما يكون: الحسابُ الموقوفُ المسجَّلُ ذاتياً وحدَه،
-         وهو لا يحمل بياناتِ منشأةٍ أخرى ولا صلاحيةً — فلا يُعيد التسرّبَ
-         الذي أُغلق. وبمجرّد اعتماده يُسنَد إلى منشأةٍ فيخضع للنطاق كغيره
-         (urqDecide يحذف selfSignup بعد البتّ). */
-      /* ومن اختار مسجداً بعينه لا يَعمّ: يُوجَّه إلى مديره وحدَه — انظر
-         الفقرة التالية. فالاستثناءُ لمن لم يختر، وهو الحالُ قبل هذه الرقعة. */
-      if (u.selfSignup === true && u.active === false && !userScopeIds(u).length
-          && !String(u.requestedMosqueId || "")) return true;
-
-      /* =====================================================================
-         طلبُ الانضمام يصل من اختاره المسجّل
-         ---------------------------------------------------------------------
-         «ولمّا يختار أيّ مسجد يتحوّل طلبُ انضمامه إلى مدير المسجد أو مدير
-         المجمّع».
-
-         والمسجدُ المختارُ يُكتب في requestedMosqueId لا في mosqueId: الأوّلُ
-         طلبٌ، والثاني انتماءٌ لا يُكتب إلّا بيد مخوَّلٍ عند الاعتماد — وهي
-         قاعدةُ المشروع في بيانات الارتباط.
-
-         فيُقرأ هنا للمعلَّقين وحدَهم (موقوفٌ بانتظار البتّ): يراه مديرُ
-         ذلك المسجد، ومديرُ المجمّع الذي يتبعه المسجد. ولا يمنحه الطلبُ
-         شيئاً: الحسابُ موقوفٌ حتى يُعتمد.
-         ===================================================================== */
-      if (u.active === false && (u.selfSignup === true || u.pending === true)) {
-        const rq = String(u.requestedMosqueId || "");
-        if (rq) {
-          if (mqAll.indexOf(rq) > -1) return true;
-          const mq0 = dbArr("mosques")
-            .find(x => x && String(x.id) === rq);
-          if (mq0 && cxWide.indexOf(String(mq0.complexId || "")) > -1) return true;
-        }
-      }
-
-      return userScopeIds(u).some(k => {
-        const p = String(k).split(":");
-        return p[0] === "mosque"  ? mqAll.indexOf(p[1]) > -1
-             : p[0] === "complex" ? cxWide.indexOf(p[1]) > -1 : false;
-      });
-    });
-  }
+  if (coll === "users") return facFilterUsers(raw, mqAll, cxWide);
 
   if (coll === "circles" || coll === "teachers") {
     return raw.filter(x => inScope(x) || cids.indexOf(String(x.id)) > -1);
@@ -2446,19 +2414,7 @@ function facilityFilter(coll, raw) {
      المتزامنةُ تخصّ منشأةَ الفترة التي تزامنت معها، فتأخذ نطاقَها. والفترةُ
      بلا نطاقٍ ولا شريكةٍ تبقى مشتركةً كما كانت.
      ======================================================================= */
-  if (coll === "terms") {
-    const all = dbArr("terms");
-    return raw.filter(t => {
-      if (!t) return false;
-      let x = t;
-      if (!x.mosqueId && !x.complexId && x.syncWith) {
-        const p = all.find(y => y && String(y.id) === String(t.syncWith));
-        if (p && (p.mosqueId || p.complexId)) x = p;
-      }
-      if (x.mosqueId || x.complexId) return inScope(x);
-      return true;
-    });
-  }
+  if (coll === "terms") return facFilterTerms(raw, inScope);
 
   /* =======================================================================
      ما لا نطاق له: لا يُرى
@@ -2497,6 +2453,78 @@ function facilityFilter(coll, raw) {
     if (coll === "rewards" && (_me.role === "student" || _me.role === "parent")) return true;
     /* المشتركُ بطبعه: مناهجُ ومستوياتٌ وقوالبُ يضعها النظام للجميع */
     return SCOPE_SHARED.indexOf(String(coll)) > -1;
+  });
+}
+
+/* جزءٌ من facilityFilter — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facFilterUsers(raw, mqAll, cxWide) {
+  const me = String(meUser().id ||
+                    meUser().uid || "");
+  return raw.filter(u => {
+    if (!u) return false;
+    if (me && (String(u.id) === me || String(u.uid || "") === me)) return true;
+
+    /* =====================================================================
+       طلبُ الانضمام المعلَّق يُرى وإن لم يكن له نطاق
+       ---------------------------------------------------------------------
+       من سجّل نفسَه في signup.html لا منشأةَ له: الشاشةُ لا تسأل عنها،
+       والإدارةُ هي من يُسندها عند الاعتماد. وقاعدةُ «ما لا نطاق له لا
+       يُرى» كانت تُسقطه، فتبقى شاشةُ «طلبات إضافة مستخدم» فارغةً عند
+       مدير المسجد ومدير المجمّع مهما سجّل أحد — ولا يُعتمد طلبٌ أبداً.
+
+       والاستثناءُ أضيقُ ما يكون: الحسابُ الموقوفُ المسجَّلُ ذاتياً وحدَه،
+       وهو لا يحمل بياناتِ منشأةٍ أخرى ولا صلاحيةً — فلا يُعيد التسرّبَ
+       الذي أُغلق. وبمجرّد اعتماده يُسنَد إلى منشأةٍ فيخضع للنطاق كغيره
+       (urqDecide يحذف selfSignup بعد البتّ). */
+    /* ومن اختار مسجداً بعينه لا يَعمّ: يُوجَّه إلى مديره وحدَه — انظر
+       الفقرة التالية. فالاستثناءُ لمن لم يختر، وهو الحالُ قبل هذه الرقعة. */
+    if (u.selfSignup === true && u.active === false && !userScopeIds(u).length
+        && !String(u.requestedMosqueId || "")) return true;
+
+    /* =====================================================================
+       طلبُ الانضمام يصل من اختاره المسجّل
+       ---------------------------------------------------------------------
+       «ولمّا يختار أيّ مسجد يتحوّل طلبُ انضمامه إلى مدير المسجد أو مدير
+       المجمّع».
+
+       والمسجدُ المختارُ يُكتب في requestedMosqueId لا في mosqueId: الأوّلُ
+       طلبٌ، والثاني انتماءٌ لا يُكتب إلّا بيد مخوَّلٍ عند الاعتماد — وهي
+       قاعدةُ المشروع في بيانات الارتباط.
+
+       فيُقرأ هنا للمعلَّقين وحدَهم (موقوفٌ بانتظار البتّ): يراه مديرُ
+       ذلك المسجد، ومديرُ المجمّع الذي يتبعه المسجد. ولا يمنحه الطلبُ
+       شيئاً: الحسابُ موقوفٌ حتى يُعتمد.
+       ===================================================================== */
+    if (u.active === false && (u.selfSignup === true || u.pending === true)) {
+      const rq = String(u.requestedMosqueId || "");
+      if (rq) {
+        if (mqAll.indexOf(rq) > -1) return true;
+        const mq0 = dbArr("mosques")
+          .find(x => x && String(x.id) === rq);
+        if (mq0 && cxWide.indexOf(String(mq0.complexId || "")) > -1) return true;
+      }
+    }
+
+    return userScopeIds(u).some(k => {
+      const p = String(k).split(":");
+      return p[0] === "mosque"  ? mqAll.indexOf(p[1]) > -1
+           : p[0] === "complex" ? cxWide.indexOf(p[1]) > -1 : false;
+    });
+  });
+}
+
+/* جزءٌ من facilityFilter — مستخرَجٌ بلا تغيير (٧٦٢) */
+function facFilterTerms(raw, inScope) {
+  const all = dbArr("terms");
+  return raw.filter(t => {
+    if (!t) return false;
+    let x = t;
+    if (!x.mosqueId && !x.complexId && x.syncWith) {
+      const p = all.find(y => y && String(y.id) === String(t.syncWith));
+      if (p && (p.mosqueId || p.complexId)) x = p;
+    }
+    if (x.mosqueId || x.complexId) return inScope(x);
+    return true;
   });
 }
 
@@ -3871,167 +3899,215 @@ function scanNotifications() {
     let made = 0;
 
     /* ---------- ١) حساب جديد ينتظر الاعتماد → الإدارة ---------- */
-    (DB.users || []).forEach(u => {
-      if (!u) return;
-      const pending = u.pending === true || (u.active === false && !u.approvedAt);
-      if (!pending) return;
-      made += pushNotif({
-        key: "pending|" + u.id,
-        toRole: "admin",
-        title: "حساب ينتظر الاعتماد",
-        text: (u.name || u.email || "حساب جديد") + " سجّل دخوله ولم يُعتمد بعد.",
-        type: "warn", label: "اعتماد"
-      }) ? 1 : 0;
-    });
+    made += notifScanPending();
 
     /* ---------- ٢) رسالة جديدة → المستقبِل ---------- */
-    (DB.site_messages || []).forEach(m => {
-      if (!m || m.read) return;
-      const to = String(m.toId || m.toUid || "");
-      if (!to) return;
-      made += pushNotif({
-        key: "msg|" + m.id,
-        toId: to,
-        title: "رسالة جديدة",
-        text: (m.fromName ? "من " + m.fromName + ": " : "") +
-              String(m.text || m.title || "").slice(0, 90),
-        type: "info", label: "رسالة"
-      }) ? 1 : 0;
-    });
+    made += notifScanMessages();
 
     /* ---------- ٣) طالب غاب اليوم → المعلم وولي الأمر ---------- */
-    (DB.attendance || []).forEach(a => {
-      if (!a || a.staffId) return;                 /* سجل دوام موظف لا طالب */
-      if (String(a.date) !== String(today)) return;
-      if (a.status !== "غائب") return;
-
-      const st = (DB.students || []).find(x => String(x.id) === String(a.studentId));
-      if (!st) return;
-
-      /* المعلم */
-      if (st.teacherId) {
-        made += pushNotif({
-          key: "absent|" + a.studentId + "|" + a.date,
-          toId: String(st.teacherId),
-          title: "غياب اليوم",
-          text: (st.name || "طالب") + " غائب اليوم في " + (st.circle || "حلقته") + ".",
-          type: "danger", label: "غياب"
-        }) ? 1 : 0;
-      }
-
-      /* ولي الأمر: حسابه مرتبط بالطالب عبر studentId */
-      const guardian = (DB.users || []).find(x =>
-        x && x.role === "parent" && String(x.studentId || "") === String(st.id));
-      if (guardian) {
-        made += pushNotif({
-          key: "absentP|" + a.studentId + "|" + a.date,
-          toId: String(guardian.uid || guardian.id),
-          title: "غياب ابنك اليوم",
-          text: (st.name || "الطالب") + " لم يحضر حلقة اليوم.",
-          type: "danger", label: "غياب"
-        }) ? 1 : 0;
-      }
-    });
+    made += notifScanAbsent(today);
 
     /* ---------- ٤) ثلاث مرات تأخير في أسبوع → المشرف ---------- */
-    const weekAgo = isoLocal(new Date(Date.now() - 7 * 86400000));
-    const lateBy = {};
-    (DB.attendance || []).forEach(a => {
-      if (!a || a.staffId || a.status !== "متأخر") return;
-      if (String(a.date || "") < weekAgo) return;
-      const k = String(a.studentId || "");
-      if (!k) return;
-      (lateBy[k] = lateBy[k] || []).push(a.date);
-    });
-
-    Object.keys(lateBy).forEach(sid => {
-      if (lateBy[sid].length < 3) return;
-      const st = (DB.students || []).find(x => String(x.id) === String(sid));
-      if (!st) return;
-
-      /* المفتاح بأحدث تاريخ: يتجدّد التنبيه إن تكرّر التأخّر لاحقاً */
-      const last = lateBy[sid].slice().sort().pop();
-      made += pushNotif({
-        key: "late3|" + sid + "|" + last,
-        toRole: "supervisor",
-        title: "تأخّر متكرّر",
-        text: (st.name || "طالب") + " تأخّر " + lateBy[sid].length +
-              " مرات خلال أسبوع في " + (st.circle || "حلقته") + ".",
-        type: "warn", label: "متابعة"
-      }) ? 1 : 0;
-    });
+    made += notifScanLate();
 
     /* ---------- ٥) خطة متأخرة عن جدولها → المعلم ---------- */
-    (DB.plans || []).forEach(p => {
-      if (!p) return;
-      const total = Number(p.hifzTotal) || 0;
-      const done = Number(p.hifzDone) || 0;
-      if (!total) return;
-
-      /* التأخّر: مضى من المدة أكثر ممّا أُنجز بفارق الربع فأكثر */
-      const start = Number(p.startTs) || Number(p.ts) || 0;
-      const weeks = Number(p.weeks) || 0;
-      if (!start || !weeks) return;
-
-      const elapsed = (Date.now() - start) / (7 * 86400000);
-      const expected = Math.min(1, elapsed / weeks);
-      const actual = done / total;
-      if (expected - actual < 0.25) return;
-
-      const st = (DB.students || []).find(x => String(x.id) === String(p.studentId));
-      const tid = (st && st.teacherId) || p.teacherId;
-      if (!tid) return;
-
-      /* أسبوعياً لا يومياً: مفتاح بأسبوع السنة */
-      const wk = Math.floor(Date.now() / (7 * 86400000));
-      made += pushNotif({
-        key: "planLate|" + p.id + "|" + wk,
-        toId: String(tid),
-        title: "خطة متأخرة",
-        text: (p.student || (st && st.name) || "طالب") + ": أُنجز " +
-              Math.round(actual * 100) + "٪ والمتوقّع " +
-              Math.round(expected * 100) + "٪.",
-        type: "warn", label: "خطة"
-      }) ? 1 : 0;
-    });
+    made += notifScanPlanLag();
 
     /* ---------- ٦) اختبار ينتظر الاعتماد → الإدارة ---------- */
-    (DB.exams || []).forEach(e => {
-      if (!e || (e.stage || "") !== "await-ok") return;
-      made += pushNotif({
-        key: "examOk|" + e.id,
-        toRole: "admin",
-        title: "اختبار ينتظر الاعتماد",
-        text: (e.student || "طالب") + " رُصدت درجاته وينتظر اعتماد الإدارة.",
-        type: "info", label: "اختبار"
-      }) ? 1 : 0;
-    });
+    made += notifScanExams();
 
     /* ---------- ٧) معلّم لم يسجّل حضوره → الإدارة ---------- */
-    const punched = {};
-    (DB.attendance || []).forEach(a => {
-      if (a && a.staffId && String(a.date) === String(today)) punched[String(a.staffId)] = 1;
-    });
-
-    (DB.teachers || []).forEach(t => {
-      if (!t || t.active === false) return;
-      if (!t.unitId) return;              /* بلا وحدة دوام: لا دوام يُنتظر */
-      if (punched[String(t.id)]) return;
-
-      made += pushNotif({
-        key: "noPunch|" + t.id + "|" + today,
-        toRole: "admin",
-        title: "لم يسجّل حضوره",
-        text: (t.name || "معلّم") + " لم يسجّل حضوره اليوم.",
-        type: "warn", label: "دوام"
-      }) ? 1 : 0;
-    });
-
+    made += notifScanNoPunch(today);
     return made;
   } catch (e) {
     console.warn("scanNotifications:", e);
     return 0;
   }
+}
+
+/* (٧٦٢) حساب جديد ينتظر الاعتماد → الإدارة — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanPending() {
+  let made = 0;
+  (DB.users || []).forEach(u => {
+    if (!u) return;
+    const pending = u.pending === true || (u.active === false && !u.approvedAt);
+    if (!pending) return;
+    made += pushNotif({
+      key: "pending|" + u.id,
+      toRole: "admin",
+      title: "حساب ينتظر الاعتماد",
+      text: (u.name || u.email || "حساب جديد") + " سجّل دخوله ولم يُعتمد بعد.",
+      type: "warn", label: "اعتماد"
+    }) ? 1 : 0;
+  });
+  return made;
+}
+
+/* (٧٦٢) رسالة جديدة → المستقبِل — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanMessages() {
+  let made = 0;
+  (DB.site_messages || []).forEach(m => {
+    if (!m || m.read) return;
+    const to = String(m.toId || m.toUid || "");
+    if (!to) return;
+    made += pushNotif({
+      key: "msg|" + m.id,
+      toId: to,
+      title: "رسالة جديدة",
+      text: (m.fromName ? "من " + m.fromName + ": " : "") +
+            String(m.text || m.title || "").slice(0, 90),
+      type: "info", label: "رسالة"
+    }) ? 1 : 0;
+  });
+  return made;
+}
+
+/* (٧٦٢) طالب غاب اليوم → المعلم وولي الأمر — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanAbsent(today) {
+  let made = 0;
+  (DB.attendance || []).forEach(a => {
+    if (!a || a.staffId) return;                 /* سجل دوام موظف لا طالب */
+    if (String(a.date) !== String(today)) return;
+    if (a.status !== "غائب") return;
+
+    const st = (DB.students || []).find(x => String(x.id) === String(a.studentId));
+    if (!st) return;
+
+    /* المعلم */
+    if (st.teacherId) {
+      made += pushNotif({
+        key: "absent|" + a.studentId + "|" + a.date,
+        toId: String(st.teacherId),
+        title: "غياب اليوم",
+        text: (st.name || "طالب") + " غائب اليوم في " + (st.circle || "حلقته") + ".",
+        type: "danger", label: "غياب"
+      }) ? 1 : 0;
+    }
+
+    /* ولي الأمر: حسابه مرتبط بالطالب عبر studentId */
+    const guardian = (DB.users || []).find(x =>
+      x && x.role === "parent" && String(x.studentId || "") === String(st.id));
+    if (guardian) {
+      made += pushNotif({
+        key: "absentP|" + a.studentId + "|" + a.date,
+        toId: String(guardian.uid || guardian.id),
+        title: "غياب ابنك اليوم",
+        text: (st.name || "الطالب") + " لم يحضر حلقة اليوم.",
+        type: "danger", label: "غياب"
+      }) ? 1 : 0;
+    }
+  });
+  return made;
+}
+
+/* (٧٦٢) ثلاث مرات تأخير في أسبوع → المشرف — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanLate() {
+  let made = 0;
+  const weekAgo = isoLocal(new Date(Date.now() - 7 * 86400000));
+  const lateBy = {};
+  (DB.attendance || []).forEach(a => {
+    if (!a || a.staffId || a.status !== "متأخر") return;
+    if (String(a.date || "") < weekAgo) return;
+    const k = String(a.studentId || "");
+    if (!k) return;
+    (lateBy[k] = lateBy[k] || []).push(a.date);
+  });
+
+  Object.keys(lateBy).forEach(sid => {
+    if (lateBy[sid].length < 3) return;
+    const st = (DB.students || []).find(x => String(x.id) === String(sid));
+    if (!st) return;
+
+    /* المفتاح بأحدث تاريخ: يتجدّد التنبيه إن تكرّر التأخّر لاحقاً */
+    const last = lateBy[sid].slice().sort().pop();
+    made += pushNotif({
+      key: "late3|" + sid + "|" + last,
+      toRole: "supervisor",
+      title: "تأخّر متكرّر",
+      text: (st.name || "طالب") + " تأخّر " + lateBy[sid].length +
+            " مرات خلال أسبوع في " + (st.circle || "حلقته") + ".",
+      type: "warn", label: "متابعة"
+    }) ? 1 : 0;
+  });
+  return made;
+}
+
+/* (٧٦٢) خطة متأخرة عن جدولها → المعلم — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanPlanLag() {
+  let made = 0;
+  (DB.plans || []).forEach(p => {
+    if (!p) return;
+    const total = Number(p.hifzTotal) || 0;
+    const done = Number(p.hifzDone) || 0;
+    if (!total) return;
+
+    /* التأخّر: مضى من المدة أكثر ممّا أُنجز بفارق الربع فأكثر */
+    const start = Number(p.startTs) || Number(p.ts) || 0;
+    const weeks = Number(p.weeks) || 0;
+    if (!start || !weeks) return;
+
+    const elapsed = (Date.now() - start) / (7 * 86400000);
+    const expected = Math.min(1, elapsed / weeks);
+    const actual = done / total;
+    if (expected - actual < 0.25) return;
+
+    const st = (DB.students || []).find(x => String(x.id) === String(p.studentId));
+    const tid = (st && st.teacherId) || p.teacherId;
+    if (!tid) return;
+
+    /* أسبوعياً لا يومياً: مفتاح بأسبوع السنة */
+    const wk = Math.floor(Date.now() / (7 * 86400000));
+    made += pushNotif({
+      key: "planLate|" + p.id + "|" + wk,
+      toId: String(tid),
+      title: "خطة متأخرة",
+      text: (p.student || (st && st.name) || "طالب") + ": أُنجز " +
+            Math.round(actual * 100) + "٪ والمتوقّع " +
+            Math.round(expected * 100) + "٪.",
+      type: "warn", label: "خطة"
+    }) ? 1 : 0;
+  });
+  return made;
+}
+
+/* (٧٦٢) اختبار ينتظر الاعتماد → الإدارة — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanExams() {
+  let made = 0;
+  (DB.exams || []).forEach(e => {
+    if (!e || (e.stage || "") !== "await-ok") return;
+    made += pushNotif({
+      key: "examOk|" + e.id,
+      toRole: "admin",
+      title: "اختبار ينتظر الاعتماد",
+      text: (e.student || "طالب") + " رُصدت درجاته وينتظر اعتماد الإدارة.",
+      type: "info", label: "اختبار"
+    }) ? 1 : 0;
+  });
+  return made;
+}
+
+/* (٧٦٢) معلّم لم يسجّل حضوره → الإدارة — من scanNotifications، يُرجع عددَ ما أُنشئ */
+function notifScanNoPunch(today) {
+  let made = 0;
+  const punched = {};
+  (DB.attendance || []).forEach(a => {
+    if (a && a.staffId && String(a.date) === String(today)) punched[String(a.staffId)] = 1;
+  });
+
+  (DB.teachers || []).forEach(t => {
+    if (!t || t.active === false) return;
+    if (!t.unitId) return;              /* بلا وحدة دوام: لا دوام يُنتظر */
+    if (punched[String(t.id)]) return;
+
+    made += pushNotif({
+      key: "noPunch|" + t.id + "|" + today,
+      toRole: "admin",
+      title: "لم يسجّل حضوره",
+      text: (t.name || "معلّم") + " لم يسجّل حضوره اليوم.",
+      type: "warn", label: "دوام"
+    }) ? 1 : 0;
+  });
+  return made;
 }
 
 /* =========================================================================
