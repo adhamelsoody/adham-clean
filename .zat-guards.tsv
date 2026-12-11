@@ -395,7 +395,6 @@ js/modules/mushaf.js	if (faces > 0) carryPartial(asg, already + faces);	(٧٥٥)
 js/modules/plan-engine.js	if (L && L.none && !a.manual && !a.edited) return Promise.resolve(null);	(٧٥٥) لا مدى لمراجعةٍ لا محفوظَ خارجَ التثبيت لها
 js/app.js	function softFail(where, e) {	(٧٥٦) الخطأُ المتوقَّع يُسجَّل باسم موضعه ولا يُبتلع بصمت
 js/modules/student-record.js	function spStartRow(pfx, sura, ayah, dirId, dirVal, sidx) {	(٧٥٧) عناصرُ نموذج الخطة مشتركةٌ بين البطاقة وصفحة المعلّم
-js/modules/teacher.js	spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR, "tstuDirSet")	(٧٥٧) أزرارُ الاتجاه عند المعلّم من الدالّة المشتركة
 js/modules/student-record.js	function spHifzCardHtml(	(٧٥٧) panelStudent مقسَّمةٌ إلى أقسامها
 js/modules/student-record.js	function spPlanFieldsHtml(k, pl, pos, sp, h) {	(٧٥٨) حقولُ ركن الخطة واحدةٌ للبطاقة وصفحة المعلّم
 js/modules/teacher.js	spPlanFieldsHtml("rev", pl, posR, sp, { qtyFn: "tstuQtyType", dirFn: "tstuDirSet" })	(٧٥٨) خطةُ المعلّم من الحقول المشتركة
