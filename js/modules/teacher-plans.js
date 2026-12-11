@@ -79,7 +79,7 @@ function planPosText(p, which) {
        هذه الدالّةُ تعود فارغةً فيُقال «لم يُحدَّد» والموضعُ محدَّدٌ في الخطة.
        فيُطلب الفهرسُ الآن (reciteLoadSurahs تُعيد الرسمَ حين يصل)، ويُعرض
        الموضعُ برقم سورته ريثما يصل — لا فراغاً. */
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("planPosText", e); }
     return "سورة " + s + " · آية " + a;
   }
   return "من " + nm + " " + a;
@@ -110,7 +110,7 @@ function planOfStudent(st) {
         if (un.length) mine = un;
       }
     }
-  } catch (e) {}
+  } catch (e) { softFail("planOfStudent", e); }
   let p = mine[0] || null;
   if (!p && sname) {
     const cand = plans.filter(x => x && x.superseded !== true &&
@@ -1560,7 +1560,7 @@ window.unapproveSessionDo = function () {
       DB.auditLog.push(rec);
       const db = FDB();
       if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
-    } catch (e) {}
+    } catch (e) { softFail("unapproveSessionDo", e); }
 
     closeModal();
     showToast("فُتح الاعتماد — التعديل متاح الآن", "info");

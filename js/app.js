@@ -254,7 +254,7 @@ function needDelOk(what, again) {
 
 window.delAskYes = function () {
   const f = DEL_ASK; DEL_ASK = null;
-  try { closeModal(); } catch (e) {}
+  try { closeModal(); } catch (e) { softFail("delAskYes", e); }
   if (typeof f === "function") f();
 };
 
@@ -404,12 +404,12 @@ window.pdfPrint = function (title) {
   try {
     const c = currentComplex();
     fac = c ? String(c.name || "") : "";
-  } catch (e) {}
+  } catch (e) { softFail("pdfPrint", e); }
 
   const old = document.getElementById("pdfHead");
-  if (old) { try { old.remove(); } catch (e) {} }
+  if (old) { try { old.remove(); } catch (e) { softFail("pdfPrint", e); } }
   const oldS = document.getElementById("pdfPage");
-  if (oldS) { try { oldS.remove(); } catch (e) {} }
+  if (oldS) { try { oldS.remove(); } catch (e) { softFail("pdfPrint", e); } }
 
   /* الجداولُ العريضةُ لا تسع الورقةَ قائمةً: تُقلب الورقةُ عرضياً ثمّ
      يُصغَّر المحتوى بقدر ما يُدخله في عرضها. وبلا هذا كان الجدولُ يُقصّ
@@ -420,7 +420,7 @@ window.pdfPrint = function (title) {
     root.querySelectorAll("table").forEach(function (tb) {
       wide = Math.max(wide, tb.scrollWidth || 0, tb.offsetWidth || 0);
     });
-  } catch (e) {}
+  } catch (e) { softFail("pdfPrint", e); }
   const land = wide > 718;
   const fitW = land ? 1047 : 718;
   const fit = wide > fitW ? Math.round(fitW / wide * 100) / 100 : 1;
@@ -428,7 +428,7 @@ window.pdfPrint = function (title) {
      ليُقلّل الأعمدةَ من «الأعمدة» — خيرٌ من ورقةٍ لا يُقرأ سطرُها. */
   const zoom = Math.max(0.4, fit);
   if (fit < 0.4) {
-    try { showToast("الجدولُ أعرضُ من الورقة — قلّل الأعمدة من «الأعمدة» ليظهر كاملاً", "warn"); } catch (e) {}
+    try { showToast("الجدولُ أعرضُ من الورقة — قلّل الأعمدة من «الأعمدة» ليظهر كاملاً", "warn"); } catch (e) { softFail("pdfPrint", e); }
   }
   const st = document.createElement("style");
   st.id = "pdfPage";
@@ -449,15 +449,15 @@ window.pdfPrint = function (title) {
   root.insertBefore(head, root.firstChild);
 
   const done = function () {
-    try { head.remove(); } catch (e) {}
-    try { st.remove(); } catch (e) {}
+    try { head.remove(); } catch (e) { softFail("done", e); }
+    try { st.remove(); } catch (e) { softFail("done", e); }
     window.removeEventListener("afterprint", done);
   };
   window.addEventListener("afterprint", done);
   /* مهلةٌ قصيرةٌ ليُرسم العنصرُ قبل فتح نافذة الطباعة، ونزعٌ احتياطيٌّ
      بعدها لمتصفّحٍ لا يُطلق afterprint. */
   setTimeout(function () {
-    try { window.print(); } catch (e) {}
+    try { window.print(); } catch (e) { softFail("pdfPrint", e); }
     setTimeout(done, 1200);
   }, 40);
 };
@@ -565,7 +565,7 @@ function circleTeacherFollow(c, oldId, newT) {
       if (oldId) syncTeacherScope(oldId);
       if (c.teacherId) syncTeacherScope(c.teacherId);
     }
-  } catch (e) {}
+  } catch (e) { softFail("circleTeacherFollow", e); }
 
   /* تنبيهُ المعلّمَين: «تم نقلك إلى حلقة أخرى» في وثيقة المتطلبات */
   try {
@@ -573,7 +573,7 @@ function circleTeacherFollow(c, oldId, newT) {
       "لم تعد حلقةُ «" + (c.name || "") + "» مسنَدةً إليك.");
     if (c.teacherId) notifyUser(c.teacherId, "circleMoved",
       "أُسنِدت إليك حلقةُ «" + (c.name || "") + "».");
-  } catch (e) {}
+  } catch (e) { softFail("circleTeacherFollow", e); }
   synced = circleStudentsFollow(c);
   return synced;
 }
@@ -753,4 +753,16 @@ function factCardHtml(f, title) {
       <div class="fc-num">${f.num}</div>
       <div class="fc-body"><span class="fc-ico">${ic(f.icon, 22)}</span><span class="fc-label">${f.label}</span></div>
     </button>`;
+}
+
+/* =========================================================================
+   (٧٥٦) الخطأُ المتوقَّع لا يُبتلع بصمت
+   -------------------------------------------------------------------------
+   كانت كتلُ catch فارغةً في ٣٨١ موضعاً: يقع العطلُ فلا يُرى ولا يُشخَّص. وما يُتوقَّع
+   فشلُه (تخزينٌ محجوب · عنصرٌ أُزيل من الشاشة · صوتٌ لا يُشغَّل) لا يوقف الشاشة ولا
+   يُزعج المستخدم — لكنّه يُسجَّل باسم موضعه في الكونسول بمستوى «التفاصيل» (debug)،
+   فيظهر لمن يشخّص وحدَه.
+   ========================================================================= */
+function softFail(where, e) {
+  try { console.debug("[" + where + "]", e && e.message ? e.message : e); } catch (_) { /* لا كونسول */ }
 }

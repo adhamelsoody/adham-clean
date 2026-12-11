@@ -289,7 +289,7 @@ window.recAdvance = function (id) {
               (e.score != null && e.score !== "" ? ": " + toArabicDigits(e.score) : "") +
               (e.result ? " — " + e.result : "") + ". تجدها في تقاريرك."
       });
-    } catch (er) {}
+    } catch (er) { softFail("recAdvance", er); }
   }
   showToast("نُقل إلى: " + next.h, "success");
   mount();

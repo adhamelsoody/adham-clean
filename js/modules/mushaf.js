@@ -165,7 +165,7 @@ window.reciteMeasure = function () {
     box.dataset.faces = m.faces;
     box.dataset.ayahs = m.ayahs;
     /* المدى تغيّر: تُعاد قراءة علامات المصحف داخله وتُحسب الدرجة */
-    try { if (window.reciteSync) window.reciteSync(); } catch (er) {}
+    try { if (window.reciteSync) window.reciteSync(); } catch (er) { softFail("reciteMeasure", er); }
   }).catch(e => { box.innerHTML = '<span class="chip t-red">تعذّر الحساب</span>'; console.warn(e); });
 };
 
@@ -390,7 +390,7 @@ function reciteSaveAfter(rec, st) {
         msgFire("excel", { student: stRec, date: rec.date, score: rec.score, task: rec.kind });
       }
     }
-  } catch (e) {}
+  } catch (e) { softFail("reciteSaveAfter", e); }
 
   /* نُبقي الطالب والنوع لتسلسل التسميع، ونصفّر المدى والملاحظة */
   STATE.recite = { grade: "ممتاز", kind: rec.kind, lastStudent: String(st.id) };
@@ -604,7 +604,7 @@ window.pickMusStudent = function (id) {
 const MUS_LIVE = { sid: "", off: null };
 
 function musLiveStop() {
-  try { if (MUS_LIVE.off) MUS_LIVE.off(); } catch (e) {}
+  try { if (MUS_LIVE.off) MUS_LIVE.off(); } catch (e) { softFail("musLiveStop", e); }
   MUS_LIVE.off = null; MUS_LIVE.sid = "";
 }
 
@@ -640,7 +640,7 @@ function musLiveSync(sid) {
       const y = root ? root.scrollTop : 0, wy = window.scrollY;
       mount();
       if (root) root.scrollTop = y;
-      try { window.scrollTo(0, wy); } catch (e) {}
+      try { window.scrollTo(0, wy); } catch (e) { softFail("musLiveSync", e); }
     }, err => { console.warn("musLive:", err); musLiveStop(); });
   } catch (e) { console.warn("musLive:", e); musLiveStop(); }
 }
@@ -811,7 +811,7 @@ window.musFlip = musFlip;
   try {
     document.addEventListener("touchstart", start, { passive: true });
     document.addEventListener("touchend", end, { passive: true });
-  } catch (e) {}
+  } catch (e) { softFail("mushaf:814", e); }
   /* النقرةُ الناتجةُ عن السحب تُبتلع قبل أن تبلغ الكلمة */
   try {
     document.addEventListener("click", function (e) {
@@ -819,7 +819,7 @@ window.musFlip = musFlip;
       if (!spreadOf(e)) return;
       e.stopPropagation(); e.preventDefault();
     }, true);
-  } catch (e) {}
+  } catch (e) { softFail("mushaf:822", e); }
   /* سهما لوحة المفاتيح — للحاسوب */
   try {
     document.addEventListener("keydown", function (e) {
@@ -829,7 +829,7 @@ window.musFlip = musFlip;
       if (e.key === "ArrowRight") { musFlip(1); e.preventDefault(); }
       else if (e.key === "ArrowLeft") { musFlip(-1); e.preventDefault(); }
     });
-  } catch (e) {}
+  } catch (e) { softFail("mushaf:832", e); }
 })();
 
 /* الانتقال إلى أول صفحة في سورة */
@@ -970,7 +970,7 @@ window.sidxOpen = function () {
     const e = document.getElementById("sidxQ"); if (e) e.focus();
     const on = document.querySelector("#sidxList .sidx-card.on");
     if (on && on.scrollIntoView) on.scrollIntoView({ block: "center" });
-  }, 60); } catch (e) {}
+  }, 60); } catch (e) { softFail("sidxOpen", e); }
 };
 
 window.mushafSurah = function (id) {
@@ -987,7 +987,7 @@ window.mushafMark = function (key) {
       const p = String(arguments[0] || "").split(":");
       if (p.length >= 2) { window.qaAyahPlay(Number(p[0]), Number(p[1])); return; }
     }
-  } catch (e) {}
+  } catch (e) { softFail("mushafMark", e); }
 
   const m = mushaf();
   const st = mushafStudent();
@@ -1270,7 +1270,7 @@ const MUSP_DEFAULTS = { orn: true, thick: false, size: 21, top: true, marks: tru
 
 function muspCfg() {
   let v = {};
-  try { v = JSON.parse(localStorage.getItem("mus_prefs") || "{}") || {}; } catch (e) {}
+  try { v = JSON.parse(localStorage.getItem("mus_prefs") || "{}") || {}; } catch (e) { softFail("muspCfg", e); }
   const out = Object.assign({}, MUSP_DEFAULTS, v);
   out.size = Math.max(16, Math.min(34, Number(out.size) || MUSP_DEFAULTS.size));
   return out;
@@ -1278,7 +1278,7 @@ function muspCfg() {
 window.muspSet = function (k, v) {
   const c = muspCfg();
   c[k] = v;
-  try { localStorage.setItem("mus_prefs", JSON.stringify(c)); } catch (e) {}
+  try { localStorage.setItem("mus_prefs", JSON.stringify(c)); } catch (e) { softFail("muspSet", e); }
   mount();
 };
 window.muspSize = function (d) {
@@ -1286,7 +1286,7 @@ window.muspSize = function (d) {
   window.muspSet("size", Math.max(16, Math.min(34, (Number(c.size) || 21) + Number(d))));
 };
 window.muspReset = function () {
-  try { localStorage.removeItem("mus_prefs"); } catch (e) {}
+  try { localStorage.removeItem("mus_prefs"); } catch (e) { softFail("muspReset", e); }
   showToast("أُعيدت التفضيلاتُ إلى أصلها", "success");
   mount();
 };
@@ -1336,7 +1336,7 @@ window.musNight = function (on) {
     const t = on ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
     localStorage.setItem("mirath_theme", t);
-  } catch (e) {}
+  } catch (e) { softFail("musNight", e); }
 };
 
 /* =========================================================================
@@ -1357,7 +1357,7 @@ function musFullSync() {
     b.innerHTML = ic(MUS_FS ? "shrink" : "expand", 20);
     b.setAttribute("title", MUS_FS ? "إنهاء التكبير" : "تكبير المصحف ملءَ الشاشة");
     b.classList.toggle("on", MUS_FS);
-  } catch (e) {}
+  } catch (e) { softFail("musFullSync", e); }
 }
 
 window.musFull = function (on) {
@@ -1366,7 +1366,7 @@ window.musFull = function (on) {
     const w = document.querySelector(".mus-page-wrap");
     if (w) w.classList.toggle("mus-fs", MUS_FS);
     document.documentElement.classList.toggle("mus-fs-on", MUS_FS);
-  } catch (e) {}
+  } catch (e) { softFail("musFull", e); }
   try {
     const el = document.documentElement;
     if (MUS_FS) {
@@ -1376,15 +1376,15 @@ window.musFull = function (on) {
       const ex = document.exitFullscreen || document.webkitExitFullscreen;
       if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(function () {}); }
     }
-  } catch (e) {}
+  } catch (e) { softFail("musFull", e); }
   musFullSync();
   /* مساري الرسم كلاهما: ورقةُ خطوط الصفحات (qv2Fit) والورقةُ القائمة (musFit) */
   try {
     requestAnimationFrame(function () {
-      try { qv2Fit(); } catch (e) {}
-      try { musFit(); } catch (e) {}
+      try { qv2Fit(); } catch (e) { softFail("musFull", e); }
+      try { musFit(); } catch (e) { softFail("musFull", e); }
     });
-  } catch (e) {}
+  } catch (e) { softFail("musFull", e); }
 };
 
 /* خروجُ المستخدم بمفتاح Escape: تُرفع آثارُ التكبير ولا يبقى الصنفُ معلّقاً */
@@ -1393,8 +1393,8 @@ window.musFull = function (on) {
     const real = !!(document.fullscreenElement || document.webkitFullscreenElement);
     if (!real && MUS_FS) window.musFull(false);
   };
-  try { document.addEventListener("fullscreenchange", sync); } catch (e) {}
-  try { document.addEventListener("webkitfullscreenchange", sync); } catch (e) {}
+  try { document.addEventListener("fullscreenchange", sync); } catch (e) { softFail("mushaf:1396", e); }
+  try { document.addEventListener("webkitfullscreenchange", sync); } catch (e) { softFail("mushaf:1397", e); }
 })();
 
 /* فتحُ لوحةِ الاستماع وإغلاقُها من زرّ التشغيل في الشريط السفليّ */
@@ -1618,7 +1618,7 @@ function musFit(root) {
       /* المباعدةُ تُضاف على أساس السطر في التنسيق (سالبٌ يضيّق فراغ الأميريّ)
          لا تحلّ محلّه — وإلّا عاد الفراغُ واسعاً في السطر الذي تُضاف إليه. */
       let ws0 = 0;
-      try { ws0 = parseFloat(getComputedStyle(ln).wordSpacing) || 0; } catch (e) {}
+      try { ws0 = parseFloat(getComputedStyle(ln).wordSpacing) || 0; } catch (e) { softFail("musFit", e); }
       let w1 = musLineW(ln);
       if (C - w1 > 0.5) {
         let ws = Math.min(cap, (C - w1) / (gaps * sc));
@@ -1647,9 +1647,9 @@ window.musFit = musFit;
 (function () {
   let t = 0;
   const again = () => { clearTimeout(t); t = setTimeout(() => musFit(), 80); };
-  try { window.addEventListener("resize", again); } catch (e) {}
-  try { window.addEventListener("orientationchange", again); } catch (e) {}
-  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); } catch (e) {}
+  try { window.addEventListener("resize", again); } catch (e) { softFail("mushaf:1650", e); }
+  try { window.addEventListener("orientationchange", again); } catch (e) { softFail("mushaf:1651", e); }
+  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); } catch (e) { softFail("mushaf:1652", e); }
 })();
 
 /* =========================================================================
@@ -1672,7 +1672,7 @@ const QV2_TTL = 7 * 24 * 3600 * 1000;
 const QV2_FONT = n => "https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p" + n + ".woff2";
 
 function qv2Remount() {
-  try { if (STATE && STATE.page === "mushaf") mount(); } catch (e) {}
+  try { if (STATE && STATE.page === "mushaf") mount(); } catch (e) { softFail("qv2Remount", e); }
 }
 
 function qv2Font(n) {
@@ -1699,7 +1699,7 @@ function qv2Load(n) {
       }
       localStorage.removeItem("qv2:" + n);
     }
-  } catch (e) {}
+  } catch (e) { softFail("qv2Load", e); }
   
   QV2.wait[n] = 1;
   spCallFn("quranPage", { page: n })
@@ -1707,7 +1707,7 @@ function qv2Load(n) {
       const w = r && Array.isArray(r.w) ? r.w : null;
       if (!w || !w.length) throw new Error("لا كلمات");
       QV2.data[n] = w;
-      try { localStorage.setItem("qv2:" + n, JSON.stringify({ t: Date.now(), w: w })); } catch (e) {}
+      try { localStorage.setItem("qv2:" + n, JSON.stringify({ t: Date.now(), w: w })); } catch (e) { softFail("qv2Load", e); }
       qv2Font(n);
     })
     .catch(e => {
@@ -1719,7 +1719,7 @@ function qv2Load(n) {
           sessionStorage.setItem("zat.qv2Note", "1");
           showToast("يُعرض المصحف بالخطّ الاحتياطيّ — تعذّر جلب خطّ الصفحات", "info");
         }
-      } catch (x) {}
+      } catch (x) { softFail("qv2Load", x); }
     })
     .then(() => { QV2.wait[n] = 0; });
 }
@@ -1809,8 +1809,8 @@ window.qv2Fit = qv2Fit;
 (function () {
   let t = 0;
   const again = () => { clearTimeout(t); t = setTimeout(() => qv2Fit(), 80); };
-  try { window.addEventListener("resize", again); } catch (e) {}
-  try { window.addEventListener("orientationchange", again); } catch (e) {}
+  try { window.addEventListener("resize", again); } catch (e) { softFail("mushaf:1812", e); }
+  try { window.addEventListener("orientationchange", again); } catch (e) { softFail("mushaf:1813", e); }
 })();
 
 /* =========================================================================
@@ -1836,7 +1836,7 @@ const Q4_TRIES = 3;                 /* انقطاعةٌ عابرةٌ لا تُس
 const Q4_KIND = { w: "w", e: "e", q: "q", j: "j" };
 
 function q4Remount() {
-  try { if (STATE && STATE.page === "mushaf") mount(); } catch (e) {}
+  try { if (STATE && STATE.page === "mushaf") mount(); } catch (e) { softFail("q4Remount", e); }
 }
 
 function q4Load() {
@@ -1915,7 +1915,7 @@ function q4FitBanner(root) {
     const C = box.clientWidth;
     if (!C) return;
     let row = 0;
-    try { row = parseFloat(getComputedStyle(box).getPropertyValue("--qv-row")) || 0; } catch (e) {}
+    try { row = parseFloat(getComputedStyle(box).getPropertyValue("--qv-row")) || 0; } catch (e) { softFail("q4FitBanner", e); }
     [[".qv-h .qv-ban", Q4_BAN, Q4_BAN_H]].forEach(function (p) {
       const e = box.querySelector(p[0]);
       if (!e) return;
@@ -1936,8 +1936,8 @@ function q4FitBanner(root) {
 }
 
 function q4Fit(root) {
-  try { qv2Fit(root); } catch (e) {}
-  try { q4FitBanner(root); } catch (e) {}
+  try { qv2Fit(root); } catch (e) { softFail("q4Fit", e); }
+  try { q4FitBanner(root); } catch (e) { softFail("q4Fit", e); }
 }
 window.q4Fit = q4Fit;
 
@@ -1945,9 +1945,9 @@ window.q4Fit = q4Fit;
 (function () {
   let t = 0;
   const again = () => { clearTimeout(t); t = setTimeout(function () { q4FitBanner(); }, 90); };
-  try { window.addEventListener("resize", again); } catch (e) {}
-  try { window.addEventListener("orientationchange", again); } catch (e) {}
-  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); } catch (e) {}
+  try { window.addEventListener("resize", again); } catch (e) { softFail("mushaf:1948", e); }
+  try { window.addEventListener("orientationchange", again); } catch (e) { softFail("mushaf:1949", e); }
+  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); } catch (e) { softFail("mushaf:1950", e); }
 })();
 
 /* الورقةُ بخطوط صفحتها — أو "" ليُرسم ما بعدَها */
@@ -2046,7 +2046,7 @@ function q4Sheet(n, L, idx, wordHTML, first, P, sName) {
     linesHTML.push(`<div class="qv-line qv-t">${html}</div>`);
   }
 
-  try { requestAnimationFrame(function () { q4Fit(); }); } catch (e) {}
+  try { requestAnimationFrame(function () { q4Fit(); }); } catch (e) { softFail("q4Sheet", e); }
 
   const pf = Q4.d.f[Number(String(Q4.d.p[String(n)]).split(";")[0])];
   return `<div class="mus-page">
@@ -2091,7 +2091,7 @@ function qv2Sheet(n, L, idx, wordHTML, first, P, sName) {
     return `<div class="qv-line qv-t">${h}</div>`;
   }).join("");
 
-  try { requestAnimationFrame(function () { qv2Fit(); }); } catch (e) {}
+  try { requestAnimationFrame(function () { qv2Fit(); }); } catch (e) { softFail("qv2Sheet", e); }
 
   return `<div class="mus-page">
     ${P.top ? `<div class="mus-ptop">
@@ -2209,7 +2209,7 @@ function mushafSheet(n) {
 
     /* الضبطُ بعد الرسم لا قبله: يُجدوَل هنا فيقع بعد وضع الورقة في
        الصفحة مهما كان مَن استدعى الرسم. */
-    try { requestAnimationFrame(function () { musFit(); }); } catch (e) {}
+    try { requestAnimationFrame(function () { musFit(); }); } catch (e) { softFail("mushafSheet", e); }
 
     /* الرأسُ فوق الإطار والرقمُ تحته — هكذا هما في المصحف المطبوع،
        وكانا داخل الإطار. */
@@ -2296,7 +2296,7 @@ function mushafPage() {
 
   /* المصحف المعروض هو مصحف الطالب المختار — تُقرأ علاماته المحفوظة */
   const musSt = mushafStudent();
-  try { musLiveSync(musSt ? musSt.id : ""); } catch (e) {}
+  try { musLiveSync(musSt ? musSt.id : ""); } catch (e) { softFail("mushafPage", e); }
   m.marks = musSt ? studentMarks(musSt) : (isReader ? {} : m.marks);
   /* نوعُ الواجب لكلّ علامة — ليُلوَّن الخطأُ بلون ركنه حين تحدّده الإدارة */
   m.dkind = musSt ? studentMarkDuty(musSt) : {};
@@ -2672,7 +2672,7 @@ function teacherRecite() {
           mark = `<span class="part-chip">${toArabicDigits(asgDoneQty(aa))} من ${
             toArabicDigits(aa.qty || 0)} · ${toArabicDigits(asgParts(aa).length)} جلسة</span>`;
         }
-      } catch (e) {}
+      } catch (e) { softFail("teacherRecite", e); }
       return `<button type="button" class="chip ${f.kind === k ? "active t-blue" : ""}"
       data-action="recite-kind" data-kind="${esc(k)}" style="border:none;cursor:pointer">${
         esc(pillarLabel(k))}${mark}</button>`;

@@ -61,17 +61,17 @@ function hideSideNavFor(iface) {
   try {
     const lo = document.getElementById("logoutBtn");
     if (lo) lo.style.display = items.some(x => x && x.act === "tchLogout") ? "none" : "";
-  } catch (e) {}
+  } catch (e) { softFail("hideSideNavFor", e); }
   if (bar) bar.classList.toggle("nav-off", off);
   if (btn) btn.style.display = off ? "none" : "";
-  try { document.body.classList.toggle("nav-off", off); } catch (e) {}
+  try { document.body.classList.toggle("nav-off", off); } catch (e) { softFail("hideSideNavFor", e); }
   /* وسمُ الواجهة على <body>: التنسيقُ يبني عليه ما يخصُّ واجهةً بعينها —
      كرفع الشريط العلويّ عن الطالب وحدَه دون أن يُمسّ شريطُ غيره. */
-  try { document.body.setAttribute("data-iface", String(iface || "")); } catch (e) {}
+  try { document.body.setAttribute("data-iface", String(iface || "")); } catch (e) { softFail("hideSideNavFor", e); }
 }
 
 function renderTabBar() {
-  try { hideSideNavFor(STATE.iface); } catch (e) {}
+  try { hideSideNavFor(STATE.iface); } catch (e) { softFail("renderTabBar", e); }
   /* الشريطُ يُنشأ إن لم يكن في الصفحة: نسخةُ index.html المخزَّنةُ في
      عامل الخدمة قد تكون قديمةً بلا <nav id="tabbar">، فيختفي الشريطُ
      السفليُّ في الجوّال ولا سبيلَ إلى شاشاته. */
@@ -101,7 +101,7 @@ function renderTabBar() {
 
   el.style.display = "";
   /* صنفُ المعلّم: شكلُ الشريط السفليّ المطلوب — المفعَّلُ وحدَه باسمه */
-  try { el.classList.toggle("tb-teacher", STATE.iface === "teacher"); } catch (e) {}
+  try { el.classList.toggle("tb-teacher", STATE.iface === "teacher"); } catch (e) { softFail("renderTabBar", e); }
 
   el.innerHTML = live.map(it =>
     `<button type="button" class="tb-item${it.id === STATE.page ? " on" : ""}"
@@ -125,7 +125,7 @@ function tchFacilityName() {
     }
     const cx = complexName((t && t.complexId) || (STATE && STATE.complexId));
     if (cx) return String(cx);
-  } catch (e) {}
+  } catch (e) { softFail("tchFacilityName", e); }
   return "ذات القرآنية";
 }
 window.tchFacilityName = tchFacilityName;
@@ -141,7 +141,7 @@ function tchTopbarTrim() {
     if (!bar) return;
     const on = !!(STATE && STATE.iface === "teacher");
     /* الصنفُ يدفع كتلةَ الأزرار إلى أقصى اليسار، فالتنبيهاتُ يساراً بطلبٍ صريح */
-    try { bar.classList.toggle("tch-top-min", on); } catch (e) {}
+    try { bar.classList.toggle("tch-top-min", on); } catch (e) { softFail("tchTopbarTrim", e); }
     /* =====================================================================
        الواجهةُ تُحفظ على الجهاز ليُطبَّق تقليمُها قبل أوّل رسم
        ---------------------------------------------------------------------
@@ -155,7 +155,7 @@ function tchTopbarTrim() {
       const de = document.documentElement;
       if (de) de.classList.toggle("tch-boot", on);
       localStorage.setItem("mirath_iface", on ? "teacher" : "");
-    } catch (e) {}
+    } catch (e) { softFail("tchTopbarTrim", e); }
 
     TCH_TOP_HIDE.forEach(sel => {
       const list = bar.querySelectorAll(sel);
@@ -175,7 +175,7 @@ function tchTopbarTrim() {
     }
     /* الاسمُ هو منشأةُ المعلّم لا اسمَ النظام: مسجدُه، وإلا مجمّعُه */
     b.textContent = tchFacilityName();
-  } catch (e) {}
+  } catch (e) { softFail("tchTopbarTrim", e); }
 }
 window.tchTopbarTrim = tchTopbarTrim;
 /* زرُّ التحضير في الشريط العلويّ بجوار جرس التنبيهات — بطلبٍ صريح.
@@ -207,7 +207,7 @@ function tchTopCheckBtn() {
     b.title = done ? "حضوري مسجَّل" : "التحضير";
     b.setAttribute("aria-label", b.title);
     b.innerHTML = ic("attend", 20);
-  } catch (e) {}
+  } catch (e) { softFail("tchTopCheckBtn", e); }
 }
 window.tchTopCheckBtn = tchTopCheckBtn;
 
@@ -251,7 +251,7 @@ function tchTopReloadBtn() {
       if (chk && chk.parentNode === bar) bar.insertBefore(b, chk);
       else bar.insertBefore(b, bar.firstChild);
     }
-  } catch (e) {}
+  } catch (e) { softFail("tchTopReloadBtn", e); }
 }
 window.tchTopReloadBtn = tchTopReloadBtn;
 
@@ -288,7 +288,7 @@ function renderNav() {
   if (!nav) return;
   /* البنود التي لا يُتيحها مستواه تُخفى: من رأى زرّاً ثمّ مُنع ظنّ العطل */
   const items = navFor(STATE.iface);
-  try { renderTabBar(); } catch (e) {}
+  try { renderTabBar(); } catch (e) { softFail("renderNav", e); }
 
   /* اسمُ المعلّم وصورتُه تحت شعار «ذات» في صدر القائمة — بطلبٍ صريح.
      والرسمُ الفعليُّ في index.html من auth.js، وفيه مثلُه. */
@@ -754,7 +754,7 @@ function go(page) {
   }
   /* القائمةُ الجانبية ظاهرةٌ بجوار بطاقة الطالب، فالانتقالُ منها يُغلقها —
      وإلا بقيت البطاقةُ فوق صفحةٍ أخرى. */
-  try { if (document.body.classList.contains("panel-open")) closePanel(); } catch (e) {}
+  try { if (document.body.classList.contains("panel-open")) closePanel(); } catch (e) { softFail("go", e); }
   STATE.page = page;
   STATE.planId = null;
   STATE.facilityView = null;   /* مغادرة الصفحة تُغلق عرض التفاصيل */
@@ -816,24 +816,24 @@ function runPeriodicScans(force) {
   return linkAuto(function () { runPeriodicScansBody(); });
 }
 function runPeriodicScansBody() {
-  try { scanAlerts(); } catch (e) {}
+  try { scanAlerts(); } catch (e) { softFail("runPeriodicScansBody", e); }
 
   try {
     if (typeof fetchPrayerTimes === "function" && prayerCfg().on && !prayerTimes()) {
       fetchPrayerTimes().then(t => { if (t) mount(); });
     }
     if (FB_LOADED && maySysWrite()) autoHolidayScan();
-  } catch (e) {}
+  } catch (e) { softFail("runPeriodicScansBody", e); }
 
   /* مزامنةُ النطاق تلقائيةٌ تجري كلّ دقيقتين: تُحاط بـ linkAuto فلا تمسّ
      ارتباطاً — وإنما تكتب circleIds التي تقوم عليها قواعدُ الخادم. */
-  try { if (typeof syncMyScope === "function" && FB_LOADED) linkAuto(syncMyScope); } catch (e) {}
-  try { if (typeof runDailyRoll === "function" && maySysWrite()) runDailyRoll(); } catch (e) {}
+  try { if (typeof syncMyScope === "function" && FB_LOADED) linkAuto(syncMyScope); } catch (e) { softFail("runPeriodicScansBody", e); }
+  try { if (typeof runDailyRoll === "function" && maySysWrite()) runDailyRoll(); } catch (e) { softFail("runPeriodicScansBody", e); }
 
   try {
     scanNotifications();
     if (FB_LOADED) scanDataGaps();
-  } catch (e) {}
+  } catch (e) { softFail("runPeriodicScansBody", e); }
 }
 
 /* =========================================================================
@@ -896,7 +896,7 @@ if (typeof window !== "undefined" && window.addEventListener) {
       if (typeof TSTU !== "undefined" && TSTU) TSTU.id = s.tstu;
       if (typeof TCRC !== "undefined" && TCRC) TCRC.id = s.tcrc;
       NAV_LAST = s;
-      try { renderNav(); } catch (x) {}
+      try { renderNav(); } catch (x) { softFail("router:899", x); }
       mount();
     } catch (x) { console.warn("popstate:", x); }
     finally { NAV_BACK = false; }
@@ -922,27 +922,27 @@ if (typeof window !== "undefined" && window.addEventListener) {
    ========================================================================= */
 function mountChrome() {
   /* شعارُ المنشأة في القائمة الجانبية — يتبع ما نحن داخله */
-  try { brandLogoSync(); } catch (e) {}
+  try { brandLogoSync(); } catch (e) { softFail("mountChrome", e); }
   /* الفحوص الثقيلة كلّ دقيقتين — والشارات مع كلّ رسم لأنها خفيفة */
-  try { runPeriodicScans(); } catch (e) {}
-  try { offqBadge(); } catch (e) {}
+  try { runPeriodicScans(); } catch (e) { softFail("mountChrome", e); }
+  try { offqBadge(); } catch (e) { softFail("mountChrome", e); }
   /* منتقيات ما بعد الرسم: عناصرُها تُبنى مع الصفحة فتُملأ بعدها */
   try {
     if (document.getElementById("tmsgBox")) tmsgRender();
     if (document.getElementById("usKidBox")) usKidRender();
-  } catch (e) {}
-  try { updateNotifBadge(); } catch (e) {}
+  } catch (e) { softFail("mountChrome", e); }
+  try { updateNotifBadge(); } catch (e) { softFail("mountChrome", e); }
   /* صورة الشريط تُحدَّث مع كل رسم، فتظهر فور الحفظ بلا إعادة تحميل */
-  try { if (window.refreshTopbarPhoto) window.refreshTopbarPhoto(); } catch (e) {}
-  try { renderTabBar(); } catch (e) {}
-  try { tchTopCheckBtn(); } catch (e) {}
-  try { tchTopReloadBtn(); } catch (e) {}
-  try { tchTopbarTrim(); } catch (e) {}
-  try { hideSideNavFor(STATE.iface); } catch (e) {}
+  try { if (window.refreshTopbarPhoto) window.refreshTopbarPhoto(); } catch (e) { softFail("mountChrome", e); }
+  try { renderTabBar(); } catch (e) { softFail("mountChrome", e); }
+  try { tchTopCheckBtn(); } catch (e) { softFail("mountChrome", e); }
+  try { tchTopReloadBtn(); } catch (e) { softFail("mountChrome", e); }
+  try { tchTopbarTrim(); } catch (e) { softFail("mountChrome", e); }
+  try { hideSideNavFor(STATE.iface); } catch (e) { softFail("mountChrome", e); }
   /* وأسطرُ المصحف تُضبط على عرض الورقة بعد الرسم — القياسُ لا يصحّ قبله */
-  try { musFit(); } catch (e) {}
+  try { musFit(); } catch (e) { softFail("mountChrome", e); }
   /* قوائمُ السور: الفهرسُ يُجلب من الشبكة فقد لا يكون حاضراً وقت الرسم */
-  try { if (window.plFillSurahs) window.plFillSurahs(); } catch (e) {}
+  try { if (window.plFillSurahs) window.plFillSurahs(); } catch (e) { softFail("mountChrome", e); }
 }
 window.mountChrome = mountChrome;
 
@@ -993,7 +993,7 @@ window.zatWaitStart = function () {
   window.__ZAT_WAIT = true;
   clearTimeout(window.__ZAT_WAIT_T);
   window.__ZAT_WAIT_T = setTimeout(function () {
-    if (window.__ZAT_WAIT) { window.__ZAT_WAIT = false; try { mount(); } catch (e) {} }
+    if (window.__ZAT_WAIT) { window.__ZAT_WAIT = false; try { mount(); } catch (e) { softFail("zatWaitStart", e); } }
   }, 20000);
 };
 window.zatWaitEnd = function () {
@@ -1002,11 +1002,11 @@ window.zatWaitEnd = function () {
 };
 function mount() {
   if (window.__ZAT_WAIT) { zatLoadingPaint(); return; }
-  try { sbTermCard(); } catch (e) {}
+  try { sbTermCard(); } catch (e) { softFail("mount", e); }
   /* (٦٧٧) مستوى الطالب في كلّ الشاشات من خطته — في الذاكرة وحدها */
-  try { stuLevelAlign(); } catch (e) {}
+  try { stuLevelAlign(); } catch (e) { softFail("mount", e); }
   /* مغادرةُ المصحف تُغلق مستمعَه اللحظيّ */
-  try { if (STATE.page !== "mushaf" && MUS_LIVE.off) musLiveStop(); } catch (e) {}
+  try { if (STATE.page !== "mushaf" && MUS_LIVE.off) musLiveStop(); } catch (e) { softFail("mount", e); }
   /* الواجهة تُصحَّح عند كل رسم، فلا يكفي تعديل STATE.iface يدوياً للتحايل */
   const allow = allowedIface();
   if (allow && STATE.iface !== allow) {
@@ -1016,12 +1016,12 @@ function mount() {
        الإدارة قبل وصول دور الحساب، ثمّ يُصحَّح الدورُ فتُرسم شاشةُ المعلّم
        وتبقى قائمةُ الإدارة كما هي — فيرى المعلّمُ المنشآتِ والمساجدَ
        والتقاريرَ وهي ليست من عمله، ولا يُخفى الشريطُ عنه. */
-    try { renderNav(); } catch (e) {}
+    try { renderNav(); } catch (e) { softFail("mount", e); }
   }
 
   /* الشاشةُ المعروضة تُسجَّل في تاريخ المتصفّح — بعد تصحيح الواجهة، فلا
      يُسجَّل ما سيُبدَّل. وشرحُ ذلك عند navPush أعلاه. */
-  try { navPush(); } catch (e) {}
+  try { navPush(); } catch (e) { softFail("mount", e); }
 
   if (scopeDenied()) {
     const root0 = $("#pageContent");
@@ -1124,22 +1124,22 @@ function mount() {
       }
     } catch (e) { console.warn("حفظ موضع التمرير:", e); }
   }
-  try { if (typeof window.tbPeriodSync === "function") window.tbPeriodSync(); } catch (e) {}
+  try { if (typeof window.tbPeriodSync === "function") window.tbPeriodSync(); } catch (e) { softFail("mount", e); }
   runAnimations(root);
   try { fabRender(); } catch (e) { console.warn("fab:", e); }
   try { updateMsgBadge(); } catch (e) { /* الشريط غير موجود بعد */ }
   /* صفحةُ المحادثة بعد رسم محتواها: التمريرُ إلى الأحدث، وتبديلُ زرّ
      الصوت بالإرسال — ولا بدّ أن يكون بعد innerHTML لا قبله. */
-  try { tchatAfterMount(); } catch (e) {}
+  try { tchatAfterMount(); } catch (e) { softFail("mount", e); }
   /* مشغّلُ القرآن المسموع: يُركَّب مرّةً ويبقى خارج #pageContent، فيستمرّ
      الصوتُ عند التنقّل بين الشاشات ولا يُعاد تحميله. */
-  try { if (QA.rid) qaBarMount(); } catch (e) {}
+  try { if (QA.rid) qaBarMount(); } catch (e) { softFail("mount", e); }
 
   /* وزينةُ ما حول الشاشة تلحق بعد أن ظهرت الشاشةُ للعين */
   if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(function () { try { mountChrome(); } catch (e) {} });
+    requestAnimationFrame(function () { try { mountChrome(); } catch (e) { softFail("mount", e); } });
   } else {
-    setTimeout(function () { try { mountChrome(); } catch (e) {} }, 0);
+    setTimeout(function () { try { mountChrome(); } catch (e) { softFail("mount", e); } }, 0);
   }
 }
 
@@ -1261,9 +1261,9 @@ function modalA11y(root) {
            فتغطّي النافذةَ قبل أن يقرأها صاحبُها */
         const touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
         (!touch && first ? first : m).focus({ preventScroll: true });
-      } catch (e) {}
+      } catch (e) { softFail("modalA11y", e); }
     }, 30);
-  } catch (e) {}
+  } catch (e) { softFail("modalA11y", e); }
 }
 /* Tab يدور داخل النافذة المفتوحة ولا يخرج إلى الصفحة خلفها */
 document.addEventListener("keydown", function (e) {
@@ -1281,7 +1281,7 @@ function closeModal() {
   const r = $("#modalRoot");
   if (r) { r.innerHTML = ""; r.removeAttribute("data-dirty"); }
   const back = MODAL_RETURN; MODAL_RETURN = null;
-  try { if (back && document.body.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true }); } catch (e) {}
+  try { if (back && document.body.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true }); } catch (e) { softFail("closeModal", e); }
 }
 
 /* تعديلاتٌ لم تُحفظ في النافذة المفتوحة (٤٢٩): تُوسَم النافذةُ عند أوّل
@@ -1312,7 +1312,7 @@ function openPanel(html) {
   try {
     if (hijGregHere()) r.setAttribute("data-greg", "1");
     else r.removeAttribute("data-greg");
-  } catch (e) {}
+  } catch (e) { softFail("openPanel", e); }
   r.innerHTML = html;
   /* الصفحةُ خلف البطاقة تُقفل: كانت تُمرَّر تحتها ويظهر طرفُها من حولها،
      فتبدو البطاقةُ نافذةً على صفحةٍ لا صفحةً قائمةً بنفسها. */
@@ -1331,7 +1331,7 @@ function closePanel() {
   if (r) r.innerHTML = "";
   document.body.classList.remove("panel-open");
   /* مسوّدةُ بطاقة الطالب تعيش ما دامت البطاقةُ مفتوحة */
-  try { stuDraftReset(""); } catch (e) {}
+  try { stuDraftReset(""); } catch (e) { softFail("closePanel", e); }
 }
 
 function showToast(msg, type) {
@@ -1740,7 +1740,7 @@ function prayerTimes(dateISO) {
   try {
     const raw = localStorage.getItem(k);
     if (raw) { PRAYER_MEM[k] = JSON.parse(raw); return PRAYER_MEM[k]; }
-  } catch (e) {}
+  } catch (e) { softFail("prayerTimes", e); }
   return null;
 }
 
@@ -1781,7 +1781,7 @@ window.fetchPrayerTimes = function (dateISO, force) {
       clean.city = c.city;
 
       PRAYER_MEM[k] = clean;
-      try { localStorage.setItem(k, JSON.stringify(clean)); } catch (e) {}
+      try { localStorage.setItem(k, JSON.stringify(clean)); } catch (e) { softFail("fetchPrayerTimes", e); }
       return clean;
     })
     .catch(() => { PRAYER_BUSY = false; return null; });
@@ -2042,7 +2042,7 @@ window.asstSave = function () {
       if (typeof syncTeacherScope === "function") {
         [...new Set(wasList.concat(picked))].forEach(id => syncTeacherScope(id));
       }
-    } catch (e) {}
+    } catch (e) { softFail("asstSave", e); }
 
     closeModal();
     showToast(picked.length
@@ -2242,7 +2242,7 @@ window.admInterviewDo = function (state) {
       msgFire("accepted", { student: { id: a.id, name: a.name, parent: a.phone },
                             name: a.name, date: todayISO() });
     }
-  } catch (e) {}
+  } catch (e) { softFail("admInterviewDo", e); }
 
   closeModal();
   showToast(state === "accepted" ? "قُبل — بانتظار توزيعه على حلقة" : "اعتُذر عنه", "success");

@@ -506,7 +506,7 @@ function qaAyahHi(s, a) {
     if (els[0] && els[0].scrollIntoView) {
       els[0].scrollIntoView({ block: "center", behavior: "smooth" });
     }
-  } catch (e) {}
+  } catch (e) { softFail("qaAyahHi", e); }
 }
 
 /* تشغيلُ آيةٍ بعينها ثمّ ما بعدها — أو تكرارُها إن طُلب */
@@ -556,7 +556,7 @@ function qaAyahEnded() {
   const lim = MUSA.lim;
   if (lim && lim.a && Number(MUSA.s) === Number(lim.s) && Number(MUSA.a) >= Number(lim.a)) {
     MUSA.i = -1; MUSA.lim = null; qaAyahHi(0, 0); musaBarSync();
-    try { showToast("انتهى واجبك — أحسنت", "success"); } catch (e) {}
+    try { showToast("انتهى واجبك — أحسنت", "success"); } catch (e) { softFail("qaAyahEnded", e); }
     return true;
   }
 
@@ -583,13 +583,13 @@ window.musaPick = function (rid) {
 };
 window.musaToggleOn = function () {
   MUSA.on = !MUSA.on;
-  if (!MUSA.on) { try { qaAudio().pause(); } catch (e) {} qaAyahHi(0, 0); }
+  if (!MUSA.on) { try { qaAudio().pause(); } catch (e) { softFail("musaToggleOn", e); } qaAyahHi(0, 0); }
   showToast(MUSA.on ? "اضغط على أيّ آيةٍ لتبدأ التلاوةُ منها" : "أُغلق وضعُ الاستماع", "info");
   mount();
 };
 window.musaRepeat = function (on) { MUSA.repeat = !!on; musaBarSync(); };
 window.musaStop = function () {
-  try { qaAudio().pause(); } catch (e) {}
+  try { qaAudio().pause(); } catch (e) { softFail("musaStop", e); }
   MUSA.i = -1; MUSA.lim = null; qaAyahHi(0, 0); musaBarSync();
 };
 /* من أوّل آيةٍ في الصفحة المعروضة */
@@ -606,7 +606,7 @@ function musaBarSync() {
     const b = document.querySelector(".musa-state");
     if (b) b.textContent = MUSA.a
       ? "الآية " + toArabicDigits(MUSA.a) : (MUSA.on ? "اختر آية" : "");
-  } catch (e) {}
+  } catch (e) { softFail("musaBarSync", e); }
 }
 
 /* شريطُ الاستماع في المصحف — يُدرج داخلَ شريطِ القارئ السفليّ فوقَ أزراره،
@@ -646,14 +646,14 @@ let QA_PREFS = null;
 function qaPrefs() {
   if (QA_PREFS) return QA_PREFS;
   let o = {};
-  try { o = JSON.parse(localStorage.getItem(QA_PREFS_KEY) || "{}") || {}; } catch (e) {}
+  try { o = JSON.parse(localStorage.getItem(QA_PREFS_KEY) || "{}") || {}; } catch (e) { softFail("qaPrefs", e); }
   QA_PREFS = { last: o.last || null, fav: Array.isArray(o.fav) ? o.fav : [],
                rate: Number(o.rate) || 1, vol: o.vol == null ? 1 : Number(o.vol),
                auto: o.auto !== false };
   return QA_PREFS;
 }
 function qaPrefsSave() {
-  try { localStorage.setItem(QA_PREFS_KEY, JSON.stringify(qaPrefs())); } catch (e) {}
+  try { localStorage.setItem(QA_PREFS_KEY, JSON.stringify(qaPrefs())); } catch (e) { softFail("qaPrefsSave", e); }
 }
 function qaFavKey(rid, n) { return rid + ":" + n; }
 function qaIsFav(rid, n) { return qaPrefs().fav.indexOf(qaFavKey(rid, n)) > -1; }
@@ -686,7 +686,7 @@ function qaAudio() {
     QA.dur = a.duration || 0; QA.ready = true; qaBarSync();
   });
   a.addEventListener("ended", function () {
-    try { if (qaAyahEnded()) return; } catch (e) {}
+    try { if (qaAyahEnded()) return; } catch (e) { softFail("qaAudio", e); }
     qaEnded();
   });
   a.addEventListener("error", function () {
@@ -700,7 +700,7 @@ function qaAudio() {
       ? "تعذّر تشغيل الآية" + (who ? " بصوت " + who : "") + " — تحقّقْ من اتصالك"
       : "تعذّر تشغيل السورة" + (who ? " بصوت " + who : "") + " — تحقّقْ من اتصالك",
       "warn");
-    try { console.warn("تعذّر الصوت:", a.src); } catch (e) {}
+    try { console.warn("تعذّر الصوت:", a.src); } catch (e) { softFail("qaAudio", e); }
     qaBarSync();
   });
   a.addEventListener("play",  function () { QA.playing = true;  qaBarSync(); });
@@ -728,7 +728,7 @@ window.qaPlay = function (rid, n, seek) {
   }
   const p = qaPrefs();
   a.playbackRate = p.rate; a.volume = p.vol;
-  if (seek != null) { try { a.currentTime = Number(seek) || 0; } catch (e) {} }
+  if (seek != null) { try { a.currentTime = Number(seek) || 0; } catch (e) { softFail("qaPlay", e); } }
   qaBarMount();
   const pr = a.play();
   if (pr && pr.catch) pr.catch(function () {
@@ -745,7 +745,7 @@ window.qaToggle = function () {
 window.qaStop = function () {
   if (!QA.el) return;
   QA.el.pause();
-  try { QA.el.currentTime = 0; } catch (e) {}
+  try { QA.el.currentTime = 0; } catch (e) { softFail("qaStop", e); }
   QA.pos = 0; qaBarSync();
 };
 /* التالي والسابق — داخل القارئ نفسِه لا غير */
@@ -758,7 +758,7 @@ window.qaStep = function (d) {
 };
 window.qaSeek = function (v) {
   if (!QA.el || !QA.dur) return;
-  try { QA.el.currentTime = (Number(v) / 100) * QA.dur; } catch (e) {}
+  try { QA.el.currentTime = (Number(v) / 100) * QA.dur; } catch (e) { softFail("qaSeek", e); }
 };
 window.qaRate = function (v) {
   const p = qaPrefs(); p.rate = Number(v) || 1; qaPrefsSave();
@@ -837,7 +837,7 @@ function qaBarSync() {
     if (tm) tm.textContent = qaClock(QA.pos) + " / " + qaClock(QA.dur);
     const pl = bar.querySelector(".qab-play");
     if (pl) pl.innerHTML = ic(QA.playing ? "pause" : "play", 20);
-  } catch (e) {}
+  } catch (e) { softFail("qaBarSync", e); }
 }
 window.qaBarSync = qaBarSync;
 
@@ -1114,7 +1114,7 @@ function qaBarMount() {
       window.addEventListener("resize", function () { qaBarSync(); });
     }
     qaBarSync();
-  } catch (e) {}
+  } catch (e) { softFail("qaBarMount", e); }
 }
 window.qaBarMount = qaBarMount;
 
@@ -1252,7 +1252,7 @@ function hijriParts(y, m, d) {
     if (hy > 1200 && hy < 1700 && hm >= 1 && hm <= 12 && hd >= 1 && hd <= 30) {
       return { y: hy, m: hm, d: hd };
     }
-  } catch (e) {}
+  } catch (e) { softFail("hijriParts", e); }
   return hijriCivil(y, m, d);
 }
 
@@ -1424,7 +1424,7 @@ function hijriSweep(root) {
       const o = hijriText(t.nodeValue);
       if (o !== t.nodeValue) t.nodeValue = o;
     });
-  } catch (e) {}
+  } catch (e) { softFail("hijriSweep", e); }
 }
 window.hijriSweep = hijriSweep;
 
@@ -1444,7 +1444,7 @@ function hijriWatch() {
     });
     mo.observe(document.body, { childList: true, subtree: true });
     window.__hijMo = mo;
-  } catch (e) {}
+  } catch (e) { softFail("hijriWatch", e); }
   hijriSweep(document.body);
 }
 window.hijriWatch = hijriWatch;
@@ -1588,7 +1588,7 @@ window.attCircleSet = function (cid) {
   }
   STATE.attCircle = String(cid || "");
   const u = (STATE && STATE.user) || {};
-  try { localStorage.setItem(ATT_CIRCLE_KEY + ":" + (u.uid || u.email || ""), STATE.attCircle || "*"); } catch (e) {}
+  try { localStorage.setItem(ATT_CIRCLE_KEY + ":" + (u.uid || u.email || ""), STATE.attCircle || "*"); } catch (e) { softFail("attCircleSet", e); }
   mount();
 };
 /* =========================================================================
@@ -1633,7 +1633,7 @@ function workCircleInit() {
   const u = (STATE && STATE.user) || {};
   const list = workCircles();
   let saved = "";
-  try { saved = localStorage.getItem(ATT_CIRCLE_KEY + ":" + (u.uid || u.email || "")) || ""; } catch (e) {}
+  try { saved = localStorage.getItem(ATT_CIRCLE_KEY + ":" + (u.uid || u.email || "")) || ""; } catch (e) { softFail("workCircleInit", e); }
   if (saved === "*" ) { STATE.attCircle = ""; return; }
   if (saved && list.some(([cid]) => cid === saved)) { STATE.attCircle = saved; return; }
   STATE.attCircle = (u.role === "teacher" && list.length > 1) ? workCircleByTime(list) : "";
@@ -1733,26 +1733,26 @@ function viewDateKeep(iso) {
   try {
     if (iso && iso < todayISO()) sessionStorage.setItem(VIEW_DATE_KEY, iso);
     else sessionStorage.removeItem(VIEW_DATE_KEY);
-  } catch (e) {}
-  try { if (typeof window.tbDateSync === "function") window.tbDateSync(iso || todayISO()); } catch (e) {}
+  } catch (e) { softFail("viewDateKeep", e); }
+  try { if (typeof window.tbDateSync === "function") window.tbDateSync(iso || todayISO()); } catch (e) { softFail("viewDateKeep", e); }
 }
 window.viewDateSet = function (iso) {
   const v = String(iso || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
   /* اختيارُ يومٍ بعينه يُنهي اختيارَ الشهر والأسبوع (٤٧٥) */
   if (viewRangeSaved()) {
-    try { sessionStorage.removeItem(VIEW_RANGE_KEY); } catch (e) {}
-    try { if (typeof window.tbRangeSync === "function") window.tbRangeSync(null); } catch (e) {}
+    try { sessionStorage.removeItem(VIEW_RANGE_KEY); } catch (e) { softFail("viewDateSet", e); }
+    try { if (typeof window.tbRangeSync === "function") window.tbRangeSync(null); } catch (e) { softFail("viewDateSet", e); }
     const d0 = v > todayISO() ? todayISO() : v;
     STATE.attDate = d0;
-    try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) {}
+    try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) { softFail("viewDateSet", e); }
     viewDateKeep(d0); mount(); return;
   }
   const d = v > todayISO() ? todayISO() : v;
   if (d === attDate()) { viewDateKeep(d); return; }
   STATE.attDate = d;
   /* بطاقةُ الطالب تتبع اليومَ المعروض لا يوماً اختاره سابقاً */
-  try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) {}
+  try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) { softFail("viewDateSet", e); }
   viewDateKeep(d);
   mount();
 };
@@ -1814,10 +1814,10 @@ window.viewRangeSet = function (sel) {
   const label = (w ? "الأسبوع " + toArabicDigits(w) + " من " : "") + "شهر " + HIJRI_MONTHS[Number(sel.m) - 1] +
     " " + toArabicDigits(sel.y) + "هـ";
   const r = { kind: w ? "week" : "month", y: Number(sel.y), m: Number(sel.m), w: w, from: from, to: to, label: label };
-  try { sessionStorage.setItem(VIEW_RANGE_KEY, JSON.stringify(r)); } catch (e) {}
+  try { sessionStorage.setItem(VIEW_RANGE_KEY, JSON.stringify(r)); } catch (e) { softFail("viewRangeSet", e); }
   const end = to > todayISO() ? todayISO() : to;
   STATE.attDate = end;
-  try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) {}
+  try { if (typeof TSTU !== "undefined" && TSTU) TSTU.day = ""; } catch (e) { softFail("viewRangeSet", e); }
   viewDateKeep(end);
   mount();
 };
@@ -1989,7 +1989,7 @@ function attSaveAll() {
         } else if (d.status === "متأخر") {
           msgFire("late", { student: st, date: dateISO, minutes: rec.lateMin || 0 });
         }
-      } catch (e) {}
+      } catch (e) { softFail("attSaveAll", e); }
       if (rec.circleId) touched.push(String(rec.circleId));
       n++;
     }));
@@ -2000,12 +2000,12 @@ function attSaveAll() {
     STATE.attSel = {};
 
     /* حضورُ المعلّم في كلّ حلقةٍ حُضّر طلابُها */
-    try { [...new Set(touched)].forEach(cid => staffAutoIn(cid, dateISO)); } catch (e) {}
+    try { [...new Set(touched)].forEach(cid => staffAutoIn(cid, dateISO)); } catch (e) { softFail("attSaveAll", e); }
 
     /* حلقاتُ ما حُضّر: تُفحص كلُّها فقد يشمل الحفظُ أكثرَ من حلقة */
     try {
       [...new Set(touched)].forEach(cid => autoApproveCheck(cid));
-    } catch (e) {}
+    } catch (e) { softFail("attSaveAll", e); }
 
     mount();
     if (refused) return false;
@@ -2240,8 +2240,8 @@ function attSet(studentId, status, circleId, kind) {
 
   /* اكتمالُ التحضير يعتمد الجلسةَ من تلقائه للمشرف — بلا زرٍّ يُضغط */
   /* أوّلُ طالبٍ يُحضَّر يُثبت حضورَ معلّمه في الحلقة */
-  try { if (rec.circleId) staffAutoIn(rec.circleId, dateISO); } catch (e) {}
-  try { autoApproveCheck(rec.circleId); } catch (e) {}
+  try { if (rec.circleId) staffAutoIn(rec.circleId, dateISO); } catch (e) { softFail("attSet", e); }
+  try { autoApproveCheck(rec.circleId); } catch (e) { softFail("attSet", e); }
 
   mount();
 }
@@ -2471,7 +2471,7 @@ document.addEventListener("click", (e) => {
     case "nav": /* فرزُ المساجد يُمرَّر مع الانتقال: بطاقةُ «مساجد تابعة» كانت تفتح
        الصفحة بكلّ المساجد، فيبدو الرقمُ غيرَ مطابقٍ لما فُتح. الفرزُ
        يُحفظ في الجلسة لأن STATE يبدأ من جديد مع كلّ صفحة. */
-    if (t.dataset.mq) { try { sessionStorage.setItem("__mqFilter", t.dataset.mq); } catch (e) {} }
+    if (t.dataset.mq) { try { sessionStorage.setItem("__mqFilter", t.dataset.mq); } catch (e) { softFail("attendance-audio:2474", e); } }
     go(t.dataset.page);
     break;
     case "fac-open": var _fcoll = t.dataset.coll || "complexes";
@@ -2484,9 +2484,9 @@ document.addEventListener("click", (e) => {
     /* سياقُ المنشأة يُحفظ في الجلسة لا في STATE وحده: القائمةُ الجانبية
        تُبنى في كلّ صفحة، و STATE يبدأ من جديد مع كلّ انتقال — فلولا
        الجلسةُ لعادت قائمةُ النظام أوّلَ ما ينتقل داخل المنشأة. */
-    try { sessionStorage.setItem("__facCtx", JSON.stringify({ coll: _fcoll, id: _fid })); } catch (e) {}
+    try { sessionStorage.setItem("__facCtx", JSON.stringify({ coll: _fcoll, id: _fid })); } catch (e) { softFail("attendance-audio:2487", e); }
     if (STATE.page !== "complexes" && STATE.page !== "mosques") {
-      try { sessionStorage.setItem("__facView", JSON.stringify({ coll: _fcoll, id: _fid })); } catch (e) {}
+      try { sessionStorage.setItem("__facView", JSON.stringify({ coll: _fcoll, id: _fid })); } catch (e) { softFail("attendance-audio:2489", e); }
       closePanel(); go(_fcoll === "mosques" ? "mosques" : "complexes");
       break;
     }
@@ -2497,7 +2497,7 @@ document.addEventListener("click", (e) => {
     if (typeof window.__adminBuildNav === "function") window.__adminBuildNav();
     break;
     case "fac-back": STATE.facilityView = null; STATE.facTab = "dashboard";
-    try { sessionStorage.removeItem("__facCtx"); } catch (e) {}
+    try { sessionStorage.removeItem("__facCtx"); } catch (e) { softFail("attendance-audio:2500", e); }
     /* الرجوع من صفحةٍ أخرى داخل المنشأة يعود إلى صفحة المنشآت نفسها */
     if (STATE.page !== "complexes" && STATE.page !== "mosques") { go("complexes"); break; }
     mount();
@@ -2515,7 +2515,7 @@ document.addEventListener("click", (e) => {
       const url = t.dataset.url;
       if (!url) { showToast("لا يوجد رقم واتساب لهذه الجهة", "warn"); break; }
       let w = null;
-      try { w = window.open(url, "_blank", "noopener"); } catch (e) {}
+      try { w = window.open(url, "_blank", "noopener"); } catch (e) { softFail("attendance-audio:2518", e); }
       if (!w) {
         showToast("سُمح بفتح واتساب — إن لم يفتح فالمتصفح يحجب النوافذ", "info");
         location.href = url;
@@ -2819,7 +2819,7 @@ document.addEventListener("click", (e) => {
         });
       }
       /* وفهرسُ صفحة التسجيل يتبع الاسمَ والحالة */
-      try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
+      try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) { softFail("attendance-audio:2822", e); }
       closeModal(); mount();
       showToast("تم حفظ تعديلات المسجد");
       });
@@ -2958,7 +2958,7 @@ document.addEventListener("click", (e) => {
       try {
         if (c.teacherId) notifyUser(c.teacherId, "circleEdited",
           "حُدِّثت بياناتُ حلقة «" + (c.name || "") + "».");
-      } catch (e) {}
+      } catch (e) { softFail("attendance-audio:2961", e); }
       if (synced) showToast("نُقل " + toArabicDigits(synced) + " طالباً إلى المعلّم الجديد", "info");
       closeModal(); mount();
       showToast("تم حفظ تعديلات الحلقة");
@@ -3047,7 +3047,7 @@ document.addEventListener("click", (e) => {
       try {
         const selEl = document.querySelector("#es_circles");
         if (selEl) s.circleIds = [].slice.call(selEl.selectedOptions).map(o => String(o.value));
-      } catch (e) {}
+      } catch (e) { softFail("attendance-audio:3050", e); }
       s.days = val("#es_days", "") || circleDaysOf(s.circle) || s.days;
       const esPrg0 = String(s.program || ""), esLv0 = String(s.levelId || "");
       { const _pv = val("#es_program", s.program);
@@ -3199,13 +3199,13 @@ document.addEventListener("click", (e) => {
           });
         } else Promise.resolve(tCircleClaim(_etNew, tc)).then(() => {
           /* نطاقُه بعد أن صارت الحلقةُ له (كان يُحسب بعد الإسناد في الترتيب القديم) */
-          try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) {}
+          try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) { softFail("attendance-audio:3202", e); }
           mount();
         });
       });
 
       /* نطاق المعلّم قد يتغيّر بتغيّر حلقته أو مسجده */
-      try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) {}
+      try { if (typeof syncTeacherScope === "function") syncTeacherScope(tc.id); } catch (e) { softFail("attendance-audio:3208", e); }
 
       closeModal(); mount();
       showToast("تم حفظ تعديلات المعلم");
@@ -3414,7 +3414,7 @@ document.addEventListener("click", (e) => {
       /* (٧٢٩) «أُضيف» والفهرسُ بعد قبول الخادم — وإن رُفض لا يبقى في القائمة وتبقى النافذة */
       saveOrUndo("mosques", o, () => { const k = DB.mosques.indexOf(o); if (k > -1) DB.mosques.splice(k, 1); }).then(ok => {
         if (!ok) return;
-        try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
+        try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) { softFail("attendance-audio:3417", e); }
         closeModal(); renderNav(); mount();
         showToast(mCx ? "أُضيف المسجد إلى " + complexName(mCx) : "أُضيف المسجد كمسجد مستقل");
       });
@@ -3549,7 +3549,7 @@ document.addEventListener("click", (e) => {
         const _c = (DB.circles || []).find(x => String(x.id) === String(o.circleId || ""));
         if (_c && _c.teacherId) notifyUser(_c.teacherId, "studentAdded",
           "أُضيف الطالبُ «" + (o.name || "") + "» إلى حلقة «" + (_c.name || "") + "».");
-      } catch (e) {}
+      } catch (e) { softFail("attendance-audio:3552", e); }
       closeModal(); renderNav(); mount(); showToast("تمت إضافة الطالب"); break;
     }
     case "save-teacher": {
@@ -3753,7 +3753,7 @@ document.addEventListener("click", (e) => {
         prgSeedPlanRules(id, B.program);
         /* توجيلاتُ الباني تعلو افتراضيَّ البرنامج: كانت تُحفظ في الذاكرة
            (PLAN_EXTRA) ولا تبلغ planRules، فيُطفئ المشرف قاعدةً وتبقى. */
-        try { planRulesSeedFrom(id, B.rules); } catch (e) {}
+        try { planRulesSeedFrom(id, B.rules); } catch (e) { softFail("attendance-audio:3756", e); }
         made++;
       });
 

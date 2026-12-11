@@ -714,7 +714,7 @@ window.ptsGrantDo = function () {
         text: (n > 0 ? "+" : "") + n + " نقطة — " + why,
         type: n > 0 ? "success" : "warn", label: "نقاط"
       });
-    } catch (e) {}
+    } catch (e) { softFail("ptsGrantDo", e); }
 
     closeModal();
     showToast((n > 0 ? "مُنح " : "خُصم ") + toArabicDigits(Math.abs(n)) +
@@ -1189,7 +1189,7 @@ window.storeBuyDo = function (rewardId) {
               " نقطة بـ«" + (r.name || "") + "» — بانتظار التسليم.",
         type: "info", label: "متجر"
       });
-    } catch (e) {}
+    } catch (e) { softFail("_finish", e); }
 
     closeModal();
     showToast("تم الاستبدال — راجع المشرف لاستلام جائزتك", "success");
@@ -1356,7 +1356,7 @@ window.orderApprove = function (orderId) {
         text: "طلبُك «" + (o.reward || "") + "» اعتُمد — راجع مشرفك لاستلامه.",
         type: "success", label: "المتجر"
       });
-    } catch (e) {}
+    } catch (e) { softFail("orderApprove", e); }
     showToast("اعتُمد طلب " + (o.student || ""), "success");
     mount();
     return true;
@@ -1407,7 +1407,7 @@ window.orderRejectDo = function (orderId) {
             (o.rejectWhy ? " — " + o.rejectWhy : "") + "، ورُدّت نقاطُك.",
       type: "warn", label: "المتجر"
     });
-  } catch (e) {}
+  } catch (e) { softFail("orderRejectDo", e); }
 
   closeModal();
   showToast("رُفض الطلب ورُدّت النقاط", "success");
@@ -1999,7 +1999,7 @@ window.paySet = function (k, v) {
      فلا يرى شيئاً حتى يضغط «حساب المسيّر» — وهو زرٌّ لا يُفهم لزومه، إذ
      البيانات كلّها حاضرة. والحساب من الذاكرة لا يكلّف شيئاً. */
   if (PAY.from && PAY.to && !PAY.rows && !PAY.sheetId) {
-    try { PAY.rows = payStaff().map(x => payRowOf(x, PAY.from, PAY.to)); } catch (e) {}
+    try { PAY.rows = payStaff().map(x => payRowOf(x, PAY.from, PAY.to)); } catch (e) { softFail("paySet", e); }
   }
 
   mount();
@@ -2462,7 +2462,7 @@ function adminPayroll() {
 
   /* أوّل فتحةٍ: تُحسب الفترة الجارية فيرى الموظّفين فوراً */
   if (PAY.from && PAY.to && !PAY.rows && !PAY.sheetId) {
-    try { PAY.rows = payStaff().map(x => payRowOf(x, PAY.from, PAY.to)); } catch (e) {}
+    try { PAY.rows = payStaff().map(x => payRowOf(x, PAY.from, PAY.to)); } catch (e) { softFail("adminPayroll", e); }
   }
 
   const curSheet = paySheetOf(PAY.sheetId);

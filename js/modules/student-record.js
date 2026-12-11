@@ -541,7 +541,7 @@ function facLockedMosqueId() {
   try {
     var c = facCtx();
     if (c && c.coll === "mosques" && c.id) return String(c.id);
-  } catch (e) {}
+  } catch (e) { softFail("facLockedMosqueId", e); }
   var u = (typeof STATE !== "undefined" && STATE.user) || {};
   /* المشرفُ كمدير المسجد: مسجدُه واحدٌ لا يختار غيره، فلا يُسأل عنه */
   var r = String(u.role || "");
@@ -766,7 +766,7 @@ function stuActivePlanOf(st) {
   /* (٧١٥) planOfStudent يعرف الفترة: «لا خطة» في فترته جوابٌ لا فراغٌ يُملأ بخطة فترةٍ أخرى.
      كان الرجوعُ إلى أوّل خطةٍ له في أيّ فترة يجعل مستواه وبرنامجه يتبعان خطةَ الفترة السابقة
      حين يُرحَّل «بدون خطة» — فتتغيّر بياناتُه بالنقل */
-  try { return planOfStudent(st) || null; } catch (e) {}
+  try { return planOfStudent(st) || null; } catch (e) { softFail("stuActivePlanOf", e); }
   return dbArr("plans")
     .find(p => p && p.superseded !== true && String(p.studentId) === String(st.id)) || null;
 }
@@ -904,7 +904,7 @@ window.lvAlignDo = function (ids) {
       return _lk(() => saveOrUndo("students", x.st, () => recRestore(x.st, snapS))).then(() => n + 1);
     });
   }), Promise.resolve(0)).then(n => {
-    try { closeModal(); } catch (e) {}
+    try { closeModal(); } catch (e) { softFail("lvAlignDo", e); }
     showToast("حُدِّد مستوى " + toArabicDigits(n) + " طالباً من موضع حفظه" +
       (n < rows.length ? " — ورفض الخادمُ " + toArabicDigits(rows.length - n) : ""), n ? "success" : "warn");
     mount();
@@ -1640,7 +1640,7 @@ function stuDraftReset(id) {
   STU_DRAFT.id = String(id || "");
   STU_DRAFT.stu = {}; STU_DRAFT.plan = {};
   /* صورةٌ اختِيرت لطالبٍ ثمّ فُتح غيرُه لا تنتقل إليه */
-  try { photoReset("sp_photo"); } catch (e) {}
+  try { photoReset("sp_photo"); } catch (e) { softFail("stuDraftReset", e); }
 }
 
 /* يُلتقط ما هو معروضٌ الآن — الحقلُ الغائب لا يُكتب فلا يُمحى بفراغ */
@@ -1766,12 +1766,12 @@ window.stuTabSet = function (k, id) {
     }
     /* الجسمُ يعود إلى أعلاه كما لو فُتح التبويبُ من جديد */
     const body = document.querySelector("#panelRoot .sp-body");
-    if (body) { try { body.scrollTop = 0; } catch (e2) {} }
+    if (body) { try { body.scrollTop = 0; } catch (e2) { softFail("stuTabSet", e2); } }
   } catch (e) {
     STATE.stuTab = prev;
-    try { showToast("تعذّر فتح التبويب: " + ((e && e.message) || e), "warn"); } catch (e2) {}
-    try { console.error("stuTabSet:", e); } catch (e2) {}
-    try { panelStudent(id, true); } catch (e2) {}
+    try { showToast("تعذّر فتح التبويب: " + ((e && e.message) || e), "warn"); } catch (e2) { softFail("stuTabSet", e2); }
+    try { console.error("stuTabSet:", e); } catch (e2) { softFail("stuTabSet", e2); }
+    try { panelStudent(id, true); } catch (e2) { softFail("stuTabSet", e2); }
   }
 };
 
@@ -1945,12 +1945,12 @@ window.spPhoneIn = function (el, ccId) {
   v = v.slice(0, phoneMax(cc));
   /* الحدُّ في السمة يتبع المفتاح كذلك، وإلا منع المتصفّحُ ما تسمح به
      القاعدةُ حين يتحوّل المفتاح بعد الكتابة. */
-  try { el.setAttribute("maxlength", String(phoneMax(cc))); } catch (e) {}
+  try { el.setAttribute("maxlength", String(phoneMax(cc))); } catch (e) { softFail("spPhoneIn", e); }
 
   if (v !== el.value) {
     /* المؤشّرُ إلى آخر الحقل متى تغيّر أوّلُه، وإلا قفز موضعُ الكتابة */
     el.value = v;
-    try { el.setSelectionRange(v.length, v.length); } catch (e) {}
+    try { el.setSelectionRange(v.length, v.length); } catch (e) { softFail("spPhoneIn", e); }
   }
 };
 
@@ -2050,7 +2050,7 @@ window.spQr = function (link) {
   spQrLib().then(function (qr) {
     const box = document.getElementById("spQrBox");
     if (!box) return;
-    try { qr.stringToBytes = qr.stringToBytesFuncs["UTF-8"]; } catch (e) {}
+    try { qr.stringToBytes = qr.stringToBytesFuncs["UTF-8"]; } catch (e) { softFail("spQr", e); }
     const q = qr(0, "M");
     q.addData(String(link || ""));
     q.make();
@@ -2069,7 +2069,7 @@ window.spQr = function (link) {
 
 window.spMove = function (id) {
 
-  try { sessionStorage.setItem("__moveIds", JSON.stringify([String(id)])); } catch (e) {}
+  try { sessionStorage.setItem("__moveIds", JSON.stringify([String(id)])); } catch (e) { softFail("spMove", e); }
 
   closePanel();
 
@@ -2153,7 +2153,7 @@ window.spFileClear = function () {
   if (hint) hint.textContent = "اضغط لإرفاق ملف";
 
   const inp = document.getElementById("sp_fileIn");
-  if (inp) { try { inp.value = ""; } catch (e) {} }
+  if (inp) { try { inp.value = ""; } catch (e) { softFail("spFileClear", e); } }
 
 };
 
@@ -2440,7 +2440,7 @@ function panelStudent(id, keepDraft) {
          المحرّك (sidx) فتختارها spFillSurahs حين يصل الفهرس. وكان يردّ null
          فتُعرض سورةُ ملفّ الطالب القديمة — فيرى من فُتحت له البطاقةُ قبل
          وصول الفهرس سورةً وآيةً غيرَ التي يراها من فُتحت له بعده. */
-      if (!nm) { try { reciteLoadSurahs(); } catch (e) {} }
+      if (!nm) { try { reciteLoadSurahs(); } catch (e) { softFail("spLivePos", e); } }
       return { sura: nm, sidx: n,
                ayah: Math.max(1, Number(which === "rev" ? rec.revFromA : rec.hifzFromA) || 1) };
     } catch (e) { return null; }
@@ -3127,7 +3127,7 @@ window.tsdQtyRange = function (force) {
     window.ayahCap("tsd_tA");
     if (tAEl.dataset) tAEl.dataset.manual = "";
     /* ومهما حسب المقدارُ: المنتهى لا يقف عند الابتداء — يعبر السورة */
-    try { window.tsdEndMin(); } catch (e) {}
+    try { window.tsdEndMin(); } catch (e) { softFail("tsdQtyRange", e); }
   }).catch(function () {});
 };
 
@@ -3266,7 +3266,7 @@ function spFillSurahs(root) {
         '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join("");
     });
     /* الفهرسُ وصل: كلُّ خانةِ آيةٍ تأخذ حدَّ سورتها الآن */
-    try { window.ayahCapAll(root || document); } catch (e) {}
+    try { window.ayahCapAll(root || document); } catch (e) { softFail("spFillSurahs", e); }
   }).catch(function () {});
 }
 
@@ -3482,8 +3482,8 @@ function spSyncEnginePlan(st, opts) {
 function spSafe(fn, name) {
   try { return fn(); }
   catch (e) {
-    try { showToast("تعذّر فتح التبويب: " + ((e && e.message) || e), "warn"); } catch (e2) {}
-    try { console.error("panelStudent/" + name + ":", e); } catch (e2) {}
+    try { showToast("تعذّر فتح التبويب: " + ((e && e.message) || e), "warn"); } catch (e2) { softFail("spSafe", e2); }
+    try { console.error("panelStudent/" + name + ":", e); } catch (e2) { softFail("spSafe", e2); }
     return `<section class="sp-card sp-wide2">
       <div class="sp-cardhead">${ic("alert", 17)}
         <div><h3>${esc(name)}</h3><p>تعذّر عرضُ هذا القسم</p></div></div>
@@ -3735,7 +3735,7 @@ window.sardBackSave = function (sid, sS, aA) {
     if (r[0] === false) { showToast("لم يُحفظ الإرجاع — راجع الصلاحيات", "warn"); return; }
     closeModal();
     showToast("سيبدأ " + (st.name || "الطالب") + " جلستَه القادمة من " + (name || ("سورة " + toArabicDigits(S))) + " " + toArabicDigits(A), "success");
-    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) {}
+    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) { softFail("sardBackSave", e); }
   });
 };
 
@@ -3753,7 +3753,7 @@ function planBackStart(pl) {
     const lv = pl && pl.levelId ? (cur("levels") || []).find(x => String(x.id) === String(pl.levelId)) : null;
     const rg = lv ? lvRangeOf(lv) : null;
     if (rg && rg.start && Number(rg.start.s) > 0) return { s: Number(rg.start.s), a: Number(rg.start.a) || 1, lv: lv.name };
-  } catch (e) {}
+  } catch (e) { softFail("planBackStart", e); }
   return dirOf(pl && pl.direction) === "backward" ? { s: 114, a: 1 } : { s: 1, a: 1 };
 }
 window.planBackOpen = function (sid) {
@@ -3809,10 +3809,10 @@ window.planBackSave = function (sid, sS, aA) {
       showToast("لم يُحفظ الإرجاع — راجع الصلاحيات", "warn"); return;
     }
     if (name) persistSet("students", st);
-    try { if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) Object.keys(CUR_MEMO).forEach(k => delete CUR_MEMO[k]); } catch (e) {}
+    try { if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) Object.keys(CUR_MEMO).forEach(k => delete CUR_MEMO[k]); } catch (e) { softFail("planBackSave", e); }
     closeModal();
     showToast("سيبدأ " + (st.name || "الطالب") + " حفظَه القادم من " + (name || ("سورة " + toArabicDigits(S))) + " " + toArabicDigits(A), "success");
-    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) {}
+    try { if (document.querySelector(".sp-page")) panelStudent(st.id); else mount(); } catch (e) { softFail("planBackSave", e); }
   });
 };
 function planBackBtn(sid) {
@@ -4099,7 +4099,7 @@ window.spProgLevelSave = function () {
   showToast(_applied ? "حُفظ البرنامج والمستوى — وطُبِّقت إعداداتُه على خطة الطالب"
                      : "حُفظ البرنامج والمستوى", "success");
   /* مسوّدةُ البطاقة القديمة لا تغطّي ما طُبِّق من المستوى */
-  try { stuDraftReset(String(s.id)); } catch (e) {}
+  try { stuDraftReset(String(s.id)); } catch (e) { softFail("spProgLevelSave", e); }
   spProgLevelAfter(s);
   return true;
   });
@@ -4220,7 +4220,7 @@ function stuCardFollowPlan(st, rec, _waited) {
     hifzOn: true, hifzSura: nmS, hifzAyah: Math.max(1, Number(rec.hifzFromA) || 1),
     hifzDir: rec.direction === "backward" ? PLAN_DIR[1] : PLAN_DIR[0] });
   persistSet("students", st);
-  try { stuDraftReset(String(st.id)); } catch (e) {}
+  try { stuDraftReset(String(st.id)); } catch (e) { softFail("stuCardFollowPlan", e); }
 }
 function stuAdoptLevel(s, _waited) {
   if (!s || s.attOnly || !s.levelId) return;
@@ -4259,7 +4259,7 @@ function stuAdoptLevel(s, _waited) {
       stuCurriculumWins(rec, lv);
       persistSet("plans", rec);
     }
-    try { stuDraftReset(String(s.id)); } catch (e) {}
+    try { stuDraftReset(String(s.id)); } catch (e) { softFail("stuAdoptLevel", e); }
   } catch (e) { console.warn("stuAdoptLevel:", e); }
 }
 
@@ -4399,7 +4399,7 @@ window.stuSave = function (id) {
         Object.keys(s).forEach(function (k) { delete s[k]; });
         Object.assign(s, before);
       }
-      try { mount(); } catch (e) {}
+      try { mount(); } catch (e) { softFail("stuSave", e); }
       return false;                       /* الرسالةُ قيلت في الحارس */
     }
     s.circleId = _newCid || s.circleId || "";
@@ -4433,12 +4433,12 @@ window.stuSave = function (id) {
         const hadOwn = Array.isArray((s.plan || {}).days) && (s.plan.days || []).length > 0;
         if (same && !hadOwn) pin = null;      /* تابعٌ لحلقته لا نسخةٌ منها */
       }
-    } catch (e) {}
+    } catch (e) { softFail("stuSave", e); }
     s.plan = Object.assign({}, s.plan || {}, plan);
     if (pin) { s.plan.days = pin; if (pin.length) s.days = pin.join(" · "); }
     else if (Array.isArray(dys)) { delete s.plan.days; }
     /* الاتجاهُ وسورةُ الابتداء يُكتبان في خطة الطالب الفعلية أيضاً */
-    try { spSyncEnginePlan(s); } catch (e) {}
+    try { spSyncEnginePlan(s); } catch (e) { softFail("stuSave", e); }
   }
 
   if (s.birth) {
@@ -4460,7 +4460,7 @@ window.stuSave = function (id) {
   Promise.resolve(persistSet("students", s)).then(function (saved) {
     if (saved) {
       /* رقمُ الهوية هو هويةُ الدخول: إن تغيّر تبعه حسابُ الطالب */
-      try { spSyncLoginId(s, before); } catch (e) {}
+      try { spSyncLoginId(s, before); } catch (e) { softFail("stuSave", e); }
       /* «تغيير بيانات الطالب» — إشعارٌ تلقائيٌّ لمعلّم حلقته، كما نصّت
          الوثيقةُ على أنّ كلَّ إجراءٍ إداريٍّ مهمٍّ يولّد إشعاراً. */
       try {
@@ -4470,9 +4470,9 @@ window.stuSave = function (id) {
           notifyUser(_c.teacherId, "studentEdited",
             "حُدِّثت بياناتُ الطالب «" + (s.name || "") + "» في حلقة «" + (_c.name || "") + "».");
         }
-      } catch (e) {}
+      } catch (e) { softFail("stuSave", e); }
       stuDraftReset("");
-      try { photoReset("sp_photo"); } catch (e) {}
+      try { photoReset("sp_photo"); } catch (e) { softFail("stuSave", e); }
       showToast("حُفظت بيانات " + (s.name || "الطالب"), "success");
       closePanel();
       mount();
@@ -4484,9 +4484,9 @@ window.stuSave = function (id) {
       STU_DRAFT.id = String(s.id);
       STU_DRAFT.stu = Object.assign({}, STU_DRAFT.stu, keepStu);
       if (Object.keys(keepPlan).length) STU_DRAFT.plan = Object.assign({}, STU_DRAFT.plan, keepPlan);
-    } catch (e) {}
+    } catch (e) { softFail("stuSave", e); }
     showToast("لم تُحفظ التعديلات — راجع التنبيه أعلاه، وما كتبتَه ما زال في البطاقة", "warn");
-    try { panelStudent(s.id, true); } catch (e) {}
+    try { panelStudent(s.id, true); } catch (e) { softFail("stuSave", e); }
   });
 };
 

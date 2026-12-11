@@ -25,7 +25,7 @@ async function loadSettings(db, source) {
   }
   DB.settings = merged;
   /* طبقةُ المسجد: المساجدُ حُمّلت قبلها في المجموعات الأساسية */
-  try { cfgApplyOverlay(true); } catch (e) {}
+  try { cfgApplyOverlay(true); } catch (e) { softFail("loadSettings", e); }
   /* (٦٥٠) والإعداداتُ حيّةٌ كذلك: صلاحياتُ المعلّم وأيامُ الدوام وما يضبطه المديرُ تصل بلا تحديث.
      مستمعٌ واحدٌ للجلسة؛ يُعيد بناءَ DB.settings من مستنداتها حين يكتب غيرُ صاحب الجلسة */
   try {
@@ -40,7 +40,7 @@ async function loadSettings(db, source) {
         sn.forEach(d => Object.assign(m, d.data() || {}));
         delete m.id; delete m._o;
         DB.settings = m;
-        try { cfgApplyOverlay(true); } catch (e) {}
+        try { cfgApplyOverlay(true); } catch (e) { softFail("loadSettings", e); }
         if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) CUR_MEMO = {};
         liveRender();
       }, err => { console.warn("مزامنة الإعدادات توقّفت:", err && err.code); LIVE_SETTINGS = null; });
@@ -130,9 +130,9 @@ function liveApply(c, changes, key) {
       let _pv = null;
       try { _pv = x.prev && typeof x.prev.data === "function" ? (x.prev.data() || null) : null; } catch (e) { _pv = null; }
       if (c === "plans" && _pv && _pv.ext != null && !Object.prototype.hasOwnProperty.call(data, "ext")) {
-        try { delete PLAN_EXTRA[data.id]; } catch (e) {}
+        try { delete PLAN_EXTRA[data.id]; } catch (e) { softFail("liveApply", e); }
       }
-      if (c === "plans" && data.ext) { try { PLAN_EXTRA[data.id] = data.ext; } catch (e) {} delete data.ext; }
+      if (c === "plans" && data.ext) { try { PLAN_EXTRA[data.id] = data.ext; } catch (e) { softFail("liveApply", e); } delete data.ext; }
       let obj;
       if (i > -1) {
         obj = arr[i];
@@ -142,7 +142,7 @@ function liveApply(c, changes, key) {
         });
         Object.assign(obj, data);
       } else { obj = data; arr.push(obj); }
-      try { if (LOG_COLLS[c]) auditKeep(c, obj); } catch (e) {}
+      try { if (LOG_COLLS[c]) auditKeep(c, obj); } catch (e) { softFail("liveApply", e); }
     });
     if (typeof CUR_MEMO !== "undefined" && CUR_MEMO) CUR_MEMO = {};
     liveRender();
@@ -181,7 +181,7 @@ function liveMe() {
   const db = FDB();
   const uid = String(meUser().uid || "");
   if (!db || !uid || (LIVE_ME && LIVE_ME.uid === uid)) return;
-  if (LIVE_ME && LIVE_ME.off) { try { LIVE_ME.off(); } catch (e) {} }
+  if (LIVE_ME && LIVE_ME.off) { try { LIVE_ME.off(); } catch (e) { softFail("liveMe", e); } }
   const ref = db.collection("users").doc(uid);
   if (typeof ref.onSnapshot !== "function") return;
   LIVE_ME = { uid, first: true };
@@ -190,7 +190,7 @@ function liveMe() {
     if (!sn || !sn.exists || (sn.metadata && sn.metadata.hasPendingWrites)) return;
     const d = sn.data() || {}, u = STATE.user || {};
     if (d.active === false || String(d.role || "") !== String(u.role || "")) {
-      try { location.reload(); } catch (e) {}
+      try { location.reload(); } catch (e) { softFail("liveMe", e); }
       return;
     }
     Object.assign(u, {
@@ -447,7 +447,7 @@ async function loadAllData(source) {
         arr.sort((a, b) => (a._o != null ? a._o : 0) - (b._o != null ? b._o : 0));
         DB[c] = arr;
       });
-      try { mount(); } catch (e) {}
+      try { mount(); } catch (e) { softFail("loadAllData", e); }
     }).catch(() => {});
   }
 
@@ -474,7 +474,7 @@ async function loadAllData(source) {
          المحلّيّ، فلا يُكتفى بمخزنٍ ناقص (فيه ما كُتب محلّياً وحده) */
       if (_u) localStorage.setItem("zat.srvN." + _u,
         String(COLLECTIONS.filter(c => Array.isArray(DB[c]) && DB[c].length).length));
-    } catch (e) {}
+    } catch (e) { softFail("loadAllData", e); }
   }
 
   await loadSettings(db, source);
@@ -491,10 +491,10 @@ async function loadAllData(source) {
     Object.keys(LOG_COLLS).forEach(c => {
       if (Array.isArray(DB[c])) DB[c].forEach(x => { if (x && x.id != null) auditKeep(c, x); });
     });
-  } catch (e) {}
+  } catch (e) { softFail("loadAllData", e); }
 
   /* فحصةٌ أولى فور وصول البيانات: بدونها تتأخّر التنبيهات دقيقتين */
-  try { runPeriodicScans(true); } catch (e) {}
+  try { runPeriodicScans(true); } catch (e) { softFail("loadAllData", e); }
   if (denied.length) console.warn("مجموعات لم تُقرأ:", denied.join("، "));
   /* ما رُفضت قراءتُه تقرؤه الشاشاتُ لتقول السببَ بدل أصفارٍ مضلِّلة (٤٢٩) */
   window.__READ_DENIED = source === "cache" ? (window.__READ_DENIED || []) : denied.slice();
@@ -688,7 +688,7 @@ async function wipeAllExceptAdmin(onStep) {
   if (!db) throw new Error("لا اتصال بقاعدة البيانات");
   const me = String(meUser().uid || "");
   if (!me) throw new Error("تعذّر تحديد حساب المدير الداخل");
-  const step = s => { try { if (onStep) onStep(s); } catch (e) {} };
+  const step = s => { try { if (onStep) onStep(s); } catch (e) { softFail("step", e); } };
   const res = { deleted: {}, fromMemory: [], failed: [], usersDeleted: 0, usersKept: [], authDeleted: 0, authSkipped: 0, authNote: "" };
 
   /* معرّفاتُ المجموعة: الخادمُ أوّلاً، وإن رُفضت القراءةُ فما في الذاكرة */
@@ -754,7 +754,7 @@ async function wipeAllExceptAdmin(onStep) {
   colls.forEach(c => { DB[c] = []; });
   DB.users = dbArr("users").filter(keep);
   PLAN_EXTRA = {};
-  try { localStorage.removeItem("zat.srvN." + me); localStorage.removeItem("zat.srvAt." + me); } catch (e) {}
+  try { localStorage.removeItem("zat.srvN." + me); localStorage.removeItem("zat.srvAt." + me); } catch (e) { softFail("wipeAllExceptAdmin", e); }
   res.total = Object.values(res.deleted).filter(v => typeof v === "number").reduce((a, b) => a + b, 0) + res.usersDeleted;
   return res;
 }
@@ -893,7 +893,7 @@ function sideFail(kind, err) {
   try {
     showToast((SIDE_FAIL_MSG[kind] || "تعذّرت كتابةٌ جانبية") +
               (off ? " (لا اتصال)" : code ? " [" + code + "]" : ""), "warn");
-  } catch (e) {}
+  } catch (e) { softFail("sideFail", e); }
   return false;
 }
 window.sideFail = sideFail;
@@ -1021,7 +1021,7 @@ function persistFail(where, coll, err, rec) {
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       try {
         swUpdateBar();
-      } catch (e) {}
+      } catch (e) { softFail("data-boot:1024", e); }
     });
   });
 })();
@@ -1069,7 +1069,7 @@ function offqUid() {
   try {
     const a = typeof firebase !== "undefined" && firebase.auth ? firebase.auth().currentUser : null;
     if (a && a.uid) return String(a.uid);
-  } catch (e) {}
+  } catch (e) { softFail("offqUid", e); }
   const u = (typeof STATE !== "undefined" && STATE && STATE.user) || {};
   return String(u.uid || "");
 }
@@ -1094,13 +1094,13 @@ function offqWrite(list) {
     l = l.slice(-OFFQ_MAX);
     if (!OFFQ_FULL_WARNED) {
       OFFQ_FULL_WARNED = true;
-      try { showToast("الطابورُ المحليّ بلغ حدَّه — صِل بالإنترنت ليُرفع ما حُفظ قبل أن يضيع الأقدم", "warn"); } catch (e) {}
+      try { showToast("الطابورُ المحليّ بلغ حدَّه — صِل بالإنترنت ليُرفع ما حُفظ قبل أن يضيع الأقدم", "warn"); } catch (e) { softFail("offqWrite", e); }
     }
   }
   try { localStorage.setItem(OFFQ_KEY, JSON.stringify(l)); return true; }
   catch (e) {
     /* امتلأ التخزين: لا يُخفى — فالمستخدمُ يظنّ عمله محفوظاً */
-    try { showToast("تعذّر حفظ التغيير على الجهاز — المساحةُ ممتلئة. صِل بالإنترنت ثمّ أعد الحفظ", "warn"); } catch (e2) {}
+    try { showToast("تعذّر حفظ التغيير على الجهاز — المساحةُ ممتلئة. صِل بالإنترنت ثمّ أعد الحفظ", "warn"); } catch (e2) { softFail("offqWrite", e2); }
     return false;
   }
 }
@@ -1119,7 +1119,7 @@ function offqReject(items) {
       coll: x.coll, id: x.id, op: x.op, uid: x.uid || "", ts: x.ts, at: Date.now(), code: x._code || ""
     })));
     localStorage.setItem(OFFQ_REJ_KEY, JSON.stringify(l.slice(-100)));
-  } catch (e) {}
+  } catch (e) { softFail("offqReject", e); }
 }
 window.offqRejected = function () {
   try { return JSON.parse(localStorage.getItem(OFFQ_REJ_KEY) || "[]"); } catch (e) { return []; }
@@ -1160,7 +1160,7 @@ function offqPush(op, coll, obj) {
   if (i > -1) list[i] = rec; else list.push(rec);
   offqWrite(list);
 
-  try { offqBadge(); } catch (e) {}
+  try { offqBadge(); } catch (e) { softFail("offqPush", e); }
   return true;
 }
 
@@ -1204,7 +1204,7 @@ window.offqFlush = function () {
                   " سجلّاً في الحقول نفسِها — أُبقيت قيمتُه الأحدث، وما سواها رُفع", "warn");
       }
       OFFQ_BUSY = false;
-      try { offqBadge(); } catch (e) {}
+      try { offqBadge(); } catch (e) { softFail("step", e); }
       if (done) {
         showToast("رُفع " + toArabicDigits(done) + " تغييراً كان معلَّقاً", "success");
         mount();
@@ -1286,7 +1286,7 @@ function offqBadge() {
           DB.notifications.splice(i, 1);
         }
       }
-    } catch (e) {}
+    } catch (e) { softFail("offqBadge", e); }
     return;
   }
 
@@ -1316,7 +1316,7 @@ function offqBadge() {
     }
 
     updateNotifBadge();
-  } catch (e) {}
+  } catch (e) { softFail("offqBadge", e); }
 }
 
 /* المراقبة: عودة الاتصال ترفع الطابور، وكل رسمٍ يحدّث الشارة */
@@ -1330,7 +1330,7 @@ function offqBadge() {
 
   window.addEventListener("offline", function () {
     showToast("انقطع الاتصال — يُحفظ عملك محلياً ويُرفع عند عودته", "warn");
-    try { offqBadge(); } catch (e) {}
+    try { offqBadge(); } catch (e) { softFail("data-boot:1333", e); }
   });
 
   /* محاولةٌ دوريةٌ: قد يعود الاتصال دون أن يُطلق الحدث */
@@ -1660,7 +1660,7 @@ function linkGuard(coll, obj) {
        «حُفظ»، ثمّ يختفي التغييرُ بعد إعادة التحميل. فإن جرى عقب عملٍ قريبٍ منه (دقيقتين)
        يُنبَّه صراحةً. والمزامناتُ التلقائيةُ المعلنة (linkAuto) تبقى صامتةً كما كانت */
     if (LINK_AUTO === 0 && Date.now() - LINK_ACT < 120000) {
-      try { showToast("لم يُحفظ تغييرُ الارتباط (الحلقة أو المعلّم أو البرنامج) — أعد المحاولة", "warn"); } catch (e) {}
+      try { showToast("لم يُحفظ تغييرُ الارتباط (الحلقة أو المعلّم أو البرنامج) — أعد المحاولة", "warn"); } catch (e) { softFail("linkGuard", e); }
     }
   }
   return n;
@@ -1849,8 +1849,8 @@ function persistSet(coll, obj) {
   /* الحارسُ قبل الرصد: يُسجَّل ما استقرّ عليه السجلّ لا ما طُلب له */
   /* (٧٣٤) هل هذه الكتابةُ من عمل المستخدم؟ يُحفظ قبل الحارس ليمتدّ إلى ما يتبعها */
   let _userAct = false;
-  try { _userAct = linkAllowed(); } catch (e) {}
-  try { linkGuard(coll, obj); } catch (e) {}
+  try { _userAct = linkAllowed(); } catch (e) { softFail("persistSet", e); }
+  try { linkGuard(coll, obj); } catch (e) { softFail("persistSet", e); }
 
   try {
     {
@@ -1858,7 +1858,7 @@ function persistSet(coll, obj) {
       auditWrite(coll, obj, before ? "update" : "create", before);
       auditKeep(coll, obj);
     }
-  } catch (e) {}
+  } catch (e) { softFail("persistSet", e); }
 
   /* مشرفُ اختبارٍ من مسجدٍ آخر: المرحلةُ وحقلا التحويل وحدَها (٤٥٧) */
   if (coll === "exams" && examForeignToMe(obj)) {
@@ -1875,7 +1875,7 @@ function persistSet(coll, obj) {
       const _t = activeTerm();
       if (termIsFresh(_t)) obj.termId = String(_t.id);
     }
-  } catch (e) {}
+  } catch (e) { softFail("persistSet", e); }
 
   /* مشرفو الاختبار من التوجيه (٤٥٧): يُختمون عند إنشائه، ويحفظهم المشرفُ نفسُه كما هم */
   if (coll === "exams") {
@@ -1893,7 +1893,7 @@ function persistSet(coll, obj) {
      الخادم، أو حلقةٌ/مستوى تغيّر بعده) رُدّت الكتابةُ كلُّها، فأعادت المزامنةُ الحيّةُ السجلَّ كما
      على الخادم فاختفى التقييم. فتُردّ حقولُ الارتباط وحدَها إلى ما على الخادم قبل الكتابة —
      وما سواها (الحالةُ والتقييم) يُكتب. والإدارةُ لا تمرّ بهذا. */
-  try { teacherLinkKeep(coll, data); } catch (e) {}
+  try { teacherLinkKeep(coll, data); } catch (e) { softFail("persistSet", e); }
   /* ما ختمه scopeStamp على المكتوب يُختم على السجلّ في الذاكرة كذلك (٤٣٢):
      كان الخادمُ يحمل المسجدَ والمجمّعَ والذاكرةُ فارغةً منهما، فيحجب حصرُ
      النطاق السجلَّ عن منشئه حتى يُعاد التحميل (طلبُ القبول والجائزة «للجميع») */
@@ -1902,7 +1902,7 @@ function persistSet(coll, obj) {
     if ((obj[k] == null || obj[k] === "") && data[k] != null && data[k] !== "") { obj[k] = data[k]; _stamped++; }
   });
   /* والظلُّ يتبعه، فلا يحسب حارسُ الارتباط الختمَ تغييراً في الحفظ التالي */
-  if (_stamped) { try { auditKeep(coll, obj); } catch (e) {} }
+  if (_stamped) { try { auditKeep(coll, obj); } catch (e) { softFail("persistSet", e); } }
   /* (٧٥١) ترتيبُ الإنشاء (_o) يُؤخذ من الخادم إن كان له — كان يُختم من جديد في كلّ حفظٍ
      لسجلٍّ لا يحمله في الذاكرة، فيتغيّر ترتيبُه ويُكتب حقلاً متغيّراً في كلّ مرّة */
   if (data._o == null) {
@@ -2028,14 +2028,14 @@ function objUndo(o) {
 }
 function saveOrUndo(coll, rec, undo) {
   return Promise.resolve(persistSet(coll, rec)).then(ok => {
-    if (ok === false) { try { if (undo) undo(); } catch (e) {} mount(); return false; }
+    if (ok === false) { try { if (undo) undo(); } catch (e) { softFail("saveOrUndo", e); } mount(); return false; }
     return true;
   });
 }
 /* (٥٥١) حفظُ مجموعة سجلّاتٍ عُدّلت معاً: ما رُفض منها يعود كما كان. يُرجع عددَ المقبول وعددَ المرفوض */
 function saveManyOrUndo(coll, items) {
   return Promise.all(items.map(([rec, undo]) => Promise.resolve(persistSet(coll, rec)).then(ok => {
-    if (ok === false) { try { if (undo) undo(); } catch (e) {} return false; }
+    if (ok === false) { try { if (undo) undo(); } catch (e) { softFail("saveManyOrUndo", e); } return false; }
     return true;
   }))).then(r => ({ ok: r.filter(x => x === true).length, bad: r.filter(x => x === false).length }));
 }
@@ -2099,7 +2099,7 @@ function persistPatch(coll, obj, keys) {
   /* حارسُ الارتباط هنا كما في persistSet (٤٤٠): كانت الكتابةُ بحقولٍ بعينها
      تتجاوزه، فحقلُ ارتباطٍ يُمرَّر هنا يُكتب بلا لمسة. ما يردّه الحارس يُعاد
      إلى قيمته في obj قبل بناء الرقعة. */
-  try { linkGuard(coll, obj); } catch (e) {}
+  try { linkGuard(coll, obj); } catch (e) { softFail("persistPatch", e); }
 
   const patch = {};
   (keys || []).forEach(k => { patch[k] = obj[k] === undefined ? null : obj[k]; });
@@ -2110,7 +2110,7 @@ function persistPatch(coll, obj, keys) {
       auditWrite(coll, obj, "update", before);
       auditKeep(coll, obj);
     }
-  } catch (e) {}
+  } catch (e) { softFail("persistPatch", e); }
 
   /* __patch: حقولٌ بعينها — يُرفع دمجاً بلا id، فقواعدُ الحقول المحصورة
      (البريد والصورة · النقاط) لا تراه حقلاً زائداً فتردّه (٤٣٥) */
@@ -2141,7 +2141,7 @@ function persistDelete(coll, id) {
       auditWrite(coll, gone || { id }, "delete", null);
       auditDrop(coll, id);
     }
-  } catch (e) {}
+  } catch (e) { softFail("persistDelete", e); }
 
   /* الحذف من دورةٍ مؤرشفة أو جلسةٍ معتمدة ممنوعٌ كالتعديل — بل هو أشدّ */
   try {
@@ -2151,7 +2151,7 @@ function persistDelete(coll, id) {
       if (guardArchived(coll, gone)) return Promise.resolve(false);
       if (guardSession(coll, gone)) return Promise.resolve(false);
     }
-  } catch (e) {}
+  } catch (e) { softFail("persistDelete", e); }
 
   if (!isOnline()) { offqPush("delete", coll, { id }); return Promise.resolve(true); }
 
@@ -2334,7 +2334,7 @@ const SCOPE_SHARED = [
    يراه وهو قائم.
    ========================================================================= */
 window.SCOPED = function (coll, fallback) {
-  try { return cur(coll) || []; } catch (e) {}
+  try { return cur(coll) || []; } catch (e) { softFail("SCOPED", e); }
   return Array.isArray(fallback) ? fallback : [];
 };
 
@@ -2790,8 +2790,8 @@ window.scopeReport = function () {
       complexId: m.complexId || "(بلا مجمّع)", المجمّع: m.complexId ? nameOf(m.complexId) : "—"
     });
   });
-  try { console.table(out["المساجد ومجمّعاتها"]); } catch (e) {}
-  try { console.log(JSON.stringify(out, null, 2)); } catch (e) {}
+  try { console.table(out["المساجد ومجمّعاتها"]); } catch (e) { softFail("scopeReport", e); }
+  try { console.log(JSON.stringify(out, null, 2)); } catch (e) { softFail("scopeReport", e); }
   return out;
 };
 
@@ -3288,7 +3288,7 @@ function myAddresses() {
       if (st.uid) ids.add(String(st.uid));
       if (st.email) mails.add(String(st.email).toLowerCase());
     });
-  } catch (e) {}
+  } catch (e) { softFail("myAddresses", e); }
 
   /* سجل المعلم المرتبط بالحساب */
   try {
@@ -3298,7 +3298,7 @@ function myAddresses() {
       if (t.uid) ids.add(String(t.uid));
       if (t.username) mails.add(String(t.username).toLowerCase());
     }
-  } catch (e) {}
+  } catch (e) { softFail("myAddresses", e); }
 
   return { ids, mails };
 }
@@ -3315,7 +3315,7 @@ function myMessages() {
   try {
     const t = myTeacherRecord();
     if (t) tid = String(t.id);
-  } catch (e) {}
+  } catch (e) { softFail("myMessages", e); }
 
   return dbArr("site_messages")
     .filter(m => {
@@ -4195,7 +4195,7 @@ window.notifOpen = function (notifId) {
      فهو حالةٌ قائمةٌ لا خبرٌ مضى. */
   if (n.action === "offq") {
     closePanel();
-    try { window.offqFlush(); } catch (e) {}
+    try { window.offqFlush(); } catch (e) { softFail("notifOpen", e); }
     return;
   }
 
@@ -4206,7 +4206,7 @@ window.notifOpen = function (notifId) {
   if (!t) { closePanel(); return; }
 
   closePanel();
-  try { updateNotifBadge(); } catch (e) {}
+  try { updateNotifBadge(); } catch (e) { softFail("notifOpen", e); }
 
   /* الرسالة تُفتح في صندوقها لا في صفحة */
   if (t.kind === "msg") {
@@ -4217,7 +4217,7 @@ window.notifOpen = function (notifId) {
   /* الحساب المعلّق: تُفتح بطاقته مباشرةً بدل البحث عنه في القائمة */
   if (t.kind === "pending" && t.id && typeof window.userView === "function") {
     go(t.page);
-    setTimeout(() => { try { window.userView(t.id); } catch (e) {} }, 260);
+    setTimeout(() => { try { window.userView(t.id); } catch (e) { softFail("notifOpen", e); } }, 260);
     return;
   }
 
@@ -4460,7 +4460,7 @@ if (typeof window !== "undefined") {
   "use strict";
   if (typeof window === "undefined" || !window.addEventListener) return;
   window.addEventListener("pageshow", function (e) {
-    if (e && e.persisted) { try { location.reload(); } catch (x) {} }
+    if (e && e.persisted) { try { location.reload(); } catch (x) { softFail("data-boot:4463", x); } }
   });
 })();
 
@@ -4503,7 +4503,7 @@ if (typeof window !== "undefined") {
         var src = all[i].src || "";
         if (/\/js\/app\.js(\?|$)/.test(src) && (m = re.exec(src))) return m[1];
       }
-    } catch (e) {}
+    } catch (e) { softFail("data-boot:4506", e); }
     return "20261024-0200";
   })();
 
@@ -4548,7 +4548,7 @@ if (typeof window !== "undefined") {
           if (r && r.waiting) r.waiting.postMessage("skipWaiting");
         }));
       }
-    } catch (e) {}
+    } catch (e) { softFail("hardUpdate", e); }
     Promise.all(jobs).catch(function () {}).then(done, done);
   }
   window.mirathHardUpdate = hardUpdate;
@@ -4605,7 +4605,7 @@ if (typeof window !== "undefined") {
           .then(function (r) { if (r) r.update(); })
           .catch(function () {});
       }
-    } catch (e) {}
+    } catch (e) { softFail("check", e); }
 
     /* يُرسم ولو تعذّر الاتصال: الرقمُ العاملُ معروفٌ بلا خادم */
     buildChip(SRV);
@@ -4626,7 +4626,7 @@ if (typeof window !== "undefined") {
   /* القائمةُ الجانبيةُ يبنيها auth.js بعد وصول الحساب، فلا موضعَ للرقم
      لحظةَ أوّل فحص. يُعاد رسمُه في أوّل ثوانٍ حتى يجد ذيلَها. */
   [600, 1500, 3000, 6000].forEach(function (ms) {
-    setTimeout(function () { try { buildChip(SRV); } catch (e) {} }, ms);
+    setTimeout(function () { try { buildChip(SRV); } catch (e) { softFail("data-boot:4629", e); } }, ms);
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();
@@ -4765,7 +4765,7 @@ window.spLocate = function (id) {
   if (r === "student" || r === "parent") {
     /* الطالبُ ووليُّ أمره يريان لوحتَهما — ولوليّ الأمر يُختار الابن المقصود */
     if (r === "parent" && typeof window.pickKid === "function") {
-      try { window.pickKid(st.id); return; } catch (e) {}
+      try { window.pickKid(st.id); return; } catch (e) { softFail("spLocate", e); }
     }
     STATE.page = "dashboard";
     mount();
@@ -4787,8 +4787,8 @@ function spOpenFromUrl() {
   if (r === "student" || r === "parent") { window.spLocate(st.id); return true; }
   /* الرابطُ يفتح بطاقةَ الطالب ثمّ لوحةَ موقعه وحسابه فوقها: إغلاقُ
      اللوحة يترك فاتحَ الرابط على الطالب المقصود لا على صفحةٍ أخرى. */
-  try { window.spPlaceGo(st.id); } catch (e) {}
-  try { window.spPlacePanel(st.id); } catch (e) {}
+  try { window.spPlaceGo(st.id); } catch (e) { softFail("spOpenFromUrl", e); }
+  try { window.spPlacePanel(st.id); } catch (e) { softFail("spOpenFromUrl", e); }
   return true;
 }
 
@@ -4831,7 +4831,7 @@ async function init() {
     try {
       const r = String((((STATE || {}).user) || {}).role || "");
       if (r === "teacher" && PAGES["teacher/messages"]) { go("messages"); return; }
-    } catch (e) {}
+    } catch (e) { softFail("init", e); }
     if (typeof openMsgPanel === "function") openMsgPanel(); else if (typeof window.openMsgPanel === "function") window.openMsgPanel(); else showToast("صندوق الرسائل", "info"); });
   on("#btnRefresh", "click", async () => { showToast("جارٍ تحديث البيانات…", "info"); await reloadAndRender(); showToast("تم تحديث البيانات"); });
 

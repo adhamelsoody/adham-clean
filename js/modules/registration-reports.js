@@ -292,7 +292,7 @@ function regWrite(rows, mqId) {
     try {
       if (c.teacherId) notifyUser(c.teacherId, "studentAdded",
         "أُضيف الطالبُ «" + o.name + "» إلى حلقة «" + (c.name || "") + "».");
-    } catch (e) {}
+    } catch (e) { softFail("regWrite", e); }
     out.ok++;
   });
   return Promise.all(jobs).then(res => { out.failed = res.filter(x => x === false).length; return out; });
@@ -341,10 +341,10 @@ window.regPhoneIn = function (el) {
   let v = String(el.value || "").replace(/\D+/g, "").replace(/^0+/, "");
   const cc = SP_CC_BY1[v.charAt(0)] || "";
   v = v.slice(0, phoneMax(cc));
-  try { el.setAttribute("maxlength", String(phoneMax(cc))); } catch (e) {}
+  try { el.setAttribute("maxlength", String(phoneMax(cc))); } catch (e) { softFail("regPhoneIn", e); }
   if (v !== el.value) {
     el.value = v;
-    try { el.setSelectionRange(v.length, v.length); } catch (e) {}
+    try { el.setSelectionRange(v.length, v.length); } catch (e) { softFail("regPhoneIn", e); }
   }
 };
 
@@ -1083,7 +1083,7 @@ window.reglAsk = function () {
       try {
         if (acc)
           notifyUser(acc.id, "regTransfer", "طلبُ تسجيلٍ في «" + (m.name || "مسجد") + "» برقم هويتك — راجع إدارتك للموافقة.", "طلب موافقة");
-      } catch (e) {}
+      } catch (e) { softFail("reglAsk", e); }
       return true;
     }));
   });
@@ -1261,7 +1261,7 @@ window.rlbDelQ = function (i) { rlbRead(); RLB.cfg.questions.splice(i, 1); mount
 
 /* السحبُ والإفلات داخل الجزء الواحد */
 let RLB_DRAG = null;
-window.rlbDragStart = function (e, sec, i) { RLB_DRAG = { sec, i }; try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", sec + "." + i); } catch (x) {} };
+window.rlbDragStart = function (e, sec, i) { RLB_DRAG = { sec, i }; try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", sec + "." + i); } catch (x) { softFail("rlbDragStart", x); } };
 window.rlbDragOver = function (e, sec) { if (RLB_DRAG && RLB_DRAG.sec === sec) { e.preventDefault(); } };
 window.rlbDrop = function (e, sec, to) {
   e.preventDefault();
@@ -2349,7 +2349,7 @@ function repHidden() {
 function repSaveHidden() {
   try {
     localStorage.setItem("rep_hidden_" + repKey(), JSON.stringify(repHidden()));
-  } catch (e) {}
+  } catch (e) { softFail("repSaveHidden", e); }
 }
 
 /* (٦٤١) اللوحةُ تبقى مفتوحةً بعد كلّ اختيار: كانت إعادةُ الرسم تُغلقها مع كلّ عمود، فيُفتح لكلّ عمودٍ
@@ -2406,9 +2406,9 @@ function repRemount() {
      فتُنهى تلك الحركاتُ فوراً على حالها الأخير — إعادةُ رسمٍ لا دخولُ صفحة. */
   try {
     document.querySelectorAll(".page, .page *").forEach(el => {
-      if (el.getAnimations) el.getAnimations().forEach(an => { try { an.finish(); } catch (e) {} });
+      if (el.getAnimations) el.getAnimations().forEach(an => { try { an.finish(); } catch (e) { softFail("repRemount", e); } });
     });
-  } catch (e) {}
+  } catch (e) { softFail("repRemount", e); }
   repColsRestore();
   repScrollRestore(keep);
   /* وما يُرسَم بعد إطارٍ (الرسومُ والعدّاداتُ المتحرّكة) لا يُزيح الموضع */
@@ -2870,7 +2870,7 @@ window.repPickApply = function (kind) {
   const hid = {};
   boxes.forEach(b => { if (!b.checked) hid[b.dataset.rpItem] = true; });
   REP_PICK[kind === "fac" ? "fac" : "cir"] = hid;
-  try { closeModal(); } catch (e) {}
+  try { closeModal(); } catch (e) { softFail("repPickApply", e); }
   mount();
 };
 

@@ -484,7 +484,7 @@ function facFillForm(idCx, idMq, cxId, mqId) {
   if (cx && cxId) {
     cx.value = String(cxId);
     if (typeof window.facCxChange === "function") {
-      try { window.facCxChange(idCx, idMq); } catch (e) {}
+      try { window.facCxChange(idCx, idMq); } catch (e) { softFail("facFillForm", e); }
     }
   }
   if (mq && mqId) mq.value = String(mqId);
@@ -507,7 +507,7 @@ window.facAddStudent = function (facId, kind) {
 
   /* الحقولُ تُملأ بعد فتح النافذة: عناصرُها غير موجودةٍ قبلها */
   setTimeout(function () {
-    try { facFillForm("s_cx", "s_mosque", c ? c.id : "", m ? m.id : ""); } catch (e) {}
+    try { facFillForm("s_cx", "s_mosque", c ? c.id : "", m ? m.id : ""); } catch (e) { softFail("facAddStudent", e); }
   }, 0);
 };
 
@@ -540,7 +540,7 @@ window.facAddTeacher = function (facId, kind) {
   window.__facTeacherNeedsMosque = !isMq;
 
   setTimeout(function () {
-    try { facFillForm("t_cx", "t_mosque", c ? c.id : "", m ? m.id : ""); } catch (e) {}
+    try { facFillForm("t_cx", "t_mosque", c ? c.id : "", m ? m.id : ""); } catch (e) { softFail("facAddTeacher", e); }
   }, 0);
 };
 
@@ -575,10 +575,10 @@ window.facBuildPlan = function (facId, kind) {
     builderState.scopeId = String(facId);
     builderState.scopeKind = "";
     builderState.student = "";
-  } catch (e) {}
+  } catch (e) { softFail("facBuildPlan", e); }
 
   STATE.planId = null;
-  try { builderState.step = 0; } catch (e) {}
+  try { builderState.step = 0; } catch (e) { softFail("facBuildPlan", e); }
   if (!STATE.tab) STATE.tab = {};
   STATE.tab.plans = "new";
   go("plans");
@@ -596,7 +596,7 @@ function takePendingFacility() {
       var v = JSON.parse(raw);
       if (v && v.id) { STATE.facilityView = v; return v; }
     }
-  } catch (e) {}
+  } catch (e) { softFail("takePendingFacility", e); }
   return null;
 }
 
@@ -2158,7 +2158,7 @@ function mqFilter() {
     try {
       var q = sessionStorage.getItem("__mqFilter");
       if (q) { STATE.mqFilter.kind = q; sessionStorage.removeItem("__mqFilter"); }
-    } catch (e) {}
+    } catch (e) { softFail("mqFilter", e); }
   }
   return STATE.mqFilter;
 }

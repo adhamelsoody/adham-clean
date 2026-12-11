@@ -393,3 +393,4 @@ js/modules/facilities.js	const to = isoLocal(new Date(d.getFullYear(), d.getMont
 js/modules/mushaf.js	asgId: _asg ? String(_asg.id) : "",	(٧٥٥) التسميعُ يُربط بواجبه من أوّل حفظه فلا يُكتب فوقه درسُ الغد
 js/modules/mushaf.js	if (faces > 0) carryPartial(asg, already + faces);	(٧٥٥) المقدارُ غيرُ المقيس لا يُكتب عجزاً
 js/modules/plan-engine.js	if (L && L.none && !a.manual && !a.edited) return Promise.resolve(null);	(٧٥٥) لا مدى لمراجعةٍ لا محفوظَ خارجَ التثبيت لها
+js/app.js	function softFail(where, e) {	(٧٥٦) الخطأُ المتوقَّع يُسجَّل باسم موضعه ولا يُبتلع بصمت

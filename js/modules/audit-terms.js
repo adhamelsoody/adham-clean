@@ -198,7 +198,7 @@ function auditWrite(coll, obj, act, before) {
     const db = FDB();
     if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
     notifyAdminsOfChange(rec, u);
-  } catch (e) {}
+  } catch (e) { softFail("auditWrite", e); }
   LOG_ON = true;
 }
 
@@ -318,7 +318,7 @@ function audLazyLoad() {
       ? "لا صلاحية لقراءة سجل العمليات." : "تعذّر تحميل سجل العمليات.";
   }).then(() => {
     AUD_LZ.busy = false; AUD_LZ.done = true;
-    try { mount(); } catch (e) {}
+    try { mount(); } catch (e) { softFail("audLazyLoad", e); }
   });
 }
 
@@ -2830,13 +2830,13 @@ window.trmViewSet = function (id, silent) {
   try {
     if (STATE.viewTerm) localStorage.setItem(TERM_VIEW_KEY, STATE.viewTerm);
     else localStorage.removeItem(TERM_VIEW_KEY);
-  } catch (e) {}
+  } catch (e) { softFail("trmViewSet", e); }
   /* (٧١٠) أرقامُ القائمة الجانبية (الطلاب · الحلقات · المعلّمون) تُحسب عند رسمها،
      وmount() لا يعيد رسمَها — فكانت تبقى على أرقام الفترة السابقة حتى يُضغط زرٌّ
      فيها. فتُعاد مع كلّ تبديلٍ للفترة، ومعها بطاقةُ الفترة */
-  try { if (CUR_MEMO) CUR_MEMO = {}; } catch (e) {}
-  try { renderNav(); } catch (e) {}
-  try { sbTermCard(); } catch (e) {}
+  try { if (CUR_MEMO) CUR_MEMO = {}; } catch (e) { softFail("trmViewSet", e); }
+  try { renderNav(); } catch (e) { softFail("trmViewSet", e); }
+  try { sbTermCard(); } catch (e) { softFail("trmViewSet", e); }
   if (silent) return;
   const t = (DB.terms || []).find(x => String(x.id) === STATE.viewTerm);
   showToast(!t ? "تعرض الآن الفترة النشطة"
@@ -3171,7 +3171,7 @@ window.trmPinOldDo = function () {
   return Promise.all(ps).then(rs => {
     const bad = rs.filter(x => x === false).length;
     closeModal();
-    try { list.forEach(t => trmAuditOp("تثبيت سجلّ الفترة", t, "حُفظ حالُها كما هو اليوم")); } catch (e) {}
+    try { list.forEach(t => trmAuditOp("تثبيت سجلّ الفترة", t, "حُفظ حالُها كما هو اليوم")); } catch (e) { softFail("trmPinOldDo", e); }
     showToast(bad ? "رفض الخادمُ " + toArabicDigits(bad) + " من " + toArabicDigits(rs.length) + " سجلّاً"
                   : "ثُبّت سجلُّ " + toArabicDigits(list.length) + " فترة", bad ? "warn" : "success");
     mount();
@@ -3399,7 +3399,7 @@ window.trmActivateDo = function (id, fate, opts) {
         closeModal();
         showToast("فُعّلت «" + (target.name || "") + "»" +
           (nA ? " وأُرشفت السابقة" : nP ? " وأُوقفت السابقة مؤقتاً" : ""), "success");
-        try { renderNav(); } catch (e) {}
+        try { renderNav(); } catch (e) { softFail("trmActivateDo", e); }
         if (opts && opts.migFrom) { trmActOpenMig(target.id, opts); return true; }
         mount();
         return true;
@@ -4101,7 +4101,7 @@ function trmMigrateDoIn() {
         if (pg && pg.done > 0) {
           myPlan.levelDoneCarry = { levelId: String(myPlan.levelId || ""), qty: pg.done };
         }
-      } catch (e) {}
+      } catch (e) { softFail("trmMigrateDoIn", e); }
 
       const carry = {};
       [...new Set(mine.map(x => String(x.kind).replace("_makeup", "")))]
@@ -4148,7 +4148,7 @@ function trmMigrateDoIn() {
       DB.moveLog.push(log);
       _new("moveLog", log);
       _migSet("moveLog", log);
-    } catch (e) {}
+    } catch (e) { softFail("trmMigrateDoIn", e); }
   });
 
   /* المعلّمون: «الموظفون غالباً مستمرون» — يُنقلون بحلقاتهم وصلاحياتهم،
@@ -4167,7 +4167,7 @@ function trmMigrateDoIn() {
     _migSet("teachers", t);
     staffN++;
     /* نطاقه يُزامَن ليبقى حصره صحيحاً في الدورة الجديدة */
-    try { if (typeof syncTeacherScope === "function") syncTeacherScope(t.id); } catch (e) {}
+    try { if (typeof syncTeacherScope === "function") syncTeacherScope(t.id); } catch (e) { softFail("trmMigrateDoIn", e); }
   });
 
   /* =======================================================================
@@ -4228,7 +4228,7 @@ function trmMigrateDoIn() {
     _made.forEach(x => {
       const arr = DB[x.coll] || [];
       const i = arr.indexOf(x.obj); if (i > -1) arr.splice(i, 1);
-      try { persistDelete(x.coll, x.obj.id); } catch (e) {}
+      try { persistDelete(x.coll, x.obj.id); } catch (e) { softFail("trmMigrateDoIn", e); }
     });
     if (CUR_MEMO) CUR_MEMO = {};
     const _ar = { students: "الطلاب", teachers: "المعلّمين", circles: "الحلقات", plans: "الخطط", terms: "الفترة", moveLog: "سجلّ النقل" };

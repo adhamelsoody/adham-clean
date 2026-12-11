@@ -141,7 +141,7 @@ function studentDuties(st, forTomorrow) {
      فصارت تمرُّ بالحاسب نفسِه (tstuPreEnds): حسابٌ للعرض في ذاكرةٍ مؤقّتة،
      لا كتابةَ فيه ولا تبديلَ لسجلّ — فيرى الثلاثةُ ما يراه الآخر.
      ======================================================================= */
-  try { tstuPreEnds(list); } catch (e) {}
+  try { tstuPreEnds(list); } catch (e) { softFail("studentDuties", e); }
 
   const TINT = { hifz: "t-green", fix: "t-amber", rev: "t-blue", tilawah: "t-purple" };
   const ICON = { hifz: "book", fix: "refresh", rev: "list", tilawah: "book" };
@@ -205,7 +205,7 @@ function studentDuties(st, forTomorrow) {
 
   /* المتأخّرات من المحرّك: ما لم يُسمَّع ولم يُسوَّ */
   let debts = [];
-  try { debts = asgDebts(st.id).filter(a => String(a.date) !== String(day)); } catch (e) {}
+  try { debts = asgDebts(st.id).filter(a => String(a.date) !== String(day)); } catch (e) { softFail("studentDuties", e); }
 
   const lateBox = debts.length
     ? `<div class="duty late">
@@ -352,7 +352,7 @@ function parentDashboard() {
 
     const pl = (cur("plans") || []).find(p => String(p.studentId) === String(k.id));
     let prog = null;
-    try { prog = pl ? levelProgress(pl) : null; } catch (e) {}
+    try { prog = pl ? levelProgress(pl) : null; } catch (e) { softFail("parentDashboard", e); }
 
     const debts = (asgDebts(k.id)).length;
 
@@ -519,7 +519,7 @@ window.parentSend = function () {
         type: "info", label: "رسالة"
       });
       }
-    } catch (e) {}
+    } catch (e) { softFail("parentSend", e); }
 
     const t = document.getElementById("pmText");
     if (t) t.value = "";
@@ -741,7 +741,7 @@ function quranMapCard(st) {
       t.scrollTop = Math.max(0, t.scrollTop + (er.top - tr.top)
                                 - (tr.height / 2 - er.height / 2));
     }, 60);
-  } catch (e) {}
+  } catch (e) { softFail("quranMapCard", e); }
 
   return `<div class="card trp-card qmp">
     <div class="qmp-head">
@@ -1571,7 +1571,7 @@ function stuLessonRows(st) {
      ولا يُكتب في السجلّ قبل تثبيته، وسائرُ الشاشات تمرّ بالحاسب
      (tstuPreEnds) وهذه لا تمرّ. فصارت تمرّ به كأخواتها: حسابٌ للعرض في
      ذاكرةٍ مؤقّتة، لا كتابةَ فيه ولا تبديلَ لسجلّ. */
-  try { tstuPreEnds(list); } catch (e) {}
+  try { tstuPreEnds(list); } catch (e) { softFail("stuLessonRows", e); }
 
   if (!list.length) {
     return `<div class="ntf-empty">${SLSN.tab === "next"
@@ -1651,7 +1651,7 @@ function stuRangeText(a) {
   const nm = s => {
     const n = (surahName(s)) || "";
     if (n) return n;
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("nm", e); }
     return "سورة " + toArabicDigits(s);
   };
   /* بالعدّ المعروضِ نفسِه الذي يحدّده المعلّمُ في صحيفة الواجب */
@@ -2130,7 +2130,7 @@ function myNotifs() {
     } else {
       mine = (myStudents() || {}).ids || new Set();
     }
-  } catch (e) {}
+  } catch (e) { softFail("myNotifs", e); }
 
   /* الإداريّ يقرأ ما وُجّه إلى «admin»: المشرفُ إداريٌّ في نطاقه */
   const isAdminSide = role === "admin" || role === "owner" || isMgrRole(role);

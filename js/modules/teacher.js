@@ -180,7 +180,7 @@ function pfSave(coll, id, data) {
       });
       if (u) { u.photo = rec.photo; persistPatch("users", u, ["photo"]); }
       if (window.refreshTopbarPhoto) window.refreshTopbarPhoto();
-    } catch (e) {}
+    } catch (e) { softFail("pfSave", e); }
 
     mount();
   });
@@ -287,14 +287,14 @@ const TCHAT_FILTERS = [
 
 window.tchatFilter = function (k) {
   TCHAT.filter = String(k || "all");
-  try { tchatSave(); } catch (e) {}
+  try { tchatSave(); } catch (e) { softFail("tchatFilter", e); }
   mount();
 };
 
 /* الرجوعُ إلى قائمة المحادثات: تُنسى المحادثةُ المفتوحة فلا تُستعاد */
 window.tchatBack = function () {
   TCHAT.kind = ""; TCHAT.id = ""; TCHAT.name = "";
-  try { sessionStorage.removeItem("__tchat"); } catch (e) {}
+  try { sessionStorage.removeItem("__tchat"); } catch (e) { softFail("tchatBack", e); }
   go("messages");
 };
 
@@ -449,14 +449,14 @@ function tchatSave() {
   try {
     sessionStorage.setItem("__tchat", JSON.stringify({
       kind: TCHAT.kind, id: TCHAT.id, name: TCHAT.name, filter: TCHAT.filter }));
-  } catch (e) {}
+  } catch (e) { softFail("tchatSave", e); }
 }
 function tchatRestore() {
   try {
     const v = JSON.parse(sessionStorage.getItem("__tchat") || "null");
     if (v && v.kind) { TCHAT.kind = v.kind; TCHAT.id = v.id || ""; TCHAT.name = v.name || ""; }
     if (v && v.filter) TCHAT.filter = v.filter;
-  } catch (e) {}
+  } catch (e) { softFail("tchatRestore", e); }
 }
 window.tchatRestore = tchatRestore;
 
@@ -603,7 +603,7 @@ function tchatAvatar(kind, id, name, size) {
   try {
     const st = (cur("students") || []).find(x => String(x.id) === String(id));
     if (st && st.photo) return `<img src="${esc(st.photo)}" alt="">`;
-  } catch (e) {}
+  } catch (e) { softFail("tchatAvatar", e); }
   return esc(initials(name || ""));
 }
 
@@ -880,7 +880,7 @@ function tchatRecStart() {
       const blob = new Blob(TCHREC.chunks, { type: mr.mimeType || "audio/webm" });
 
       ((TCHREC.stream && TCHREC.stream.getTracks && TCHREC.stream.getTracks()) || [])
-        .forEach(function (tr) { try { tr.stop(); } catch (e) {} });
+        .forEach(function (tr) { try { tr.stop(); } catch (e) { softFail("onstop", e); } });
 
       if (TCHREC.timer) { clearInterval(TCHREC.timer); TCHREC.timer = 0; }
       TCHREC.on = false; TCHREC.mr = null; TCHREC.stream = null; TCHREC.chunks = [];
@@ -921,10 +921,10 @@ function tchatRecStop(cancel) {
   TCHREC.cancel = !!cancel;
   if (TCHREC.timer) { clearInterval(TCHREC.timer); TCHREC.timer = 0; }
   if (TCHREC.mr && TCHREC.mr.state !== "inactive") {
-    try { TCHREC.mr.stop(); } catch (e) {}
+    try { TCHREC.mr.stop(); } catch (e) { softFail("tchatRecStop", e); }
   } else {
     ((TCHREC.stream && TCHREC.stream.getTracks && TCHREC.stream.getTracks()) || [])
-      .forEach(function (tr) { try { tr.stop(); } catch (e) {} });
+      .forEach(function (tr) { try { tr.stop(); } catch (e) { softFail("tchatRecStop", e); } });
     TCHREC.on = false; TCHREC.mr = null; TCHREC.stream = null;
     tchatRecPaint();
   }
@@ -1211,7 +1211,7 @@ window.tmsgSend = function () {
           text: (t.name || "معلّم") + ": " + txt.slice(0, 60) + (txt.length > 60 ? "…" : ""),
           type: "info", label: "رسالة"
         });
-      } catch (e) {}
+      } catch (e) { softFail("tmsgSend", e); }
     }));
 
   } else {
@@ -1264,7 +1264,7 @@ window.tmsgSend = function () {
             title, text: txt.slice(0, 70) + (txt.length > 70 ? "…" : ""),
             type: "info", label: "رسالة"
           }, toId ? { toId } : { studentId: String(st.id) }));
-        } catch (e) {}
+        } catch (e) { softFail("tmsgSend", e); }
       }));
     });
   }
@@ -1762,7 +1762,7 @@ window.tchOpenCircle = function (id) {
 };
 
 window.tchEnterCircle = function () {
-  try { closeModal(); } catch (e) {}
+  try { closeModal(); } catch (e) { softFail("tchEnterCircle", e); }
   go("circle");
 };
 
@@ -1931,14 +1931,14 @@ function dutiesOfDay(sid, d) {
   try {
     const _st = (cur("students") || []).find(x => String(x.id) === String(sid));
     if (_st && stuLvDone(_st)) return saved.filter(a => a.status === "done");
-  } catch (e) {}
+  } catch (e) { softFail("dutiesOfDay", e); }
   let gen = [];
   try { gen = generateAssignments(sid, day) || []; } catch (e) { gen = []; }
   const out = asgMergeByKind(asgDropOldPlan(sid, saved, gen), gen);
   /* ورصفُ الأيّام القادمة: ما لم يُخزَّن يُقاس من مرجعه مضافاً إليه ما
      بينهما من أيّام ركنه — للعرض وحدَه، بلا كتابةٍ في السجلّ. */
   try { asgProjectStarts(out, sid, day, saved); } catch (e) { console.warn("asgProjectStarts:", e); }
-  try { asgTilFollow(out); } catch (e) {}
+  try { asgTilFollow(out); } catch (e) { softFail("dutiesOfDay", e); }
   const res = asgFixBeforeRev(asgDayFrozen(asgBasicOne(out, sid), saved));
   try { asgDaySnapView(sid, day, saved); } catch (e) { console.warn("asgDaySnapView:", e); }
   return res;
@@ -1969,7 +1969,7 @@ function asgDaySnap(a) {
   
   const _L = dutiesOfDay(a.studentId, a.date) || [];
   /* (٧٤٦) ومنتهى المدى المحسوبُ للعرض يُكتب معه — فيُعرض بعد التحديث كما رُئي */
-  try { tstuPreEnds(_L); } catch (e) {}
+  try { tstuPreEnds(_L); } catch (e) { softFail("asgDaySnap", e); }
   _L.forEach(x => {
     if (!x || x.id == null || x === a || x.status !== "pending") return;
     if (ASG_BASIC.indexOf(String(x.kind || "").replace("_makeup", "")) < 0) return;
@@ -2051,7 +2051,7 @@ function asgDaySnapView(sid, day, saved) {
   const basic = a => a && ASG_BASIC.indexOf(String(a.kind || "").replace("_makeup", "")) > -1;
   const now = () => {
     const L = (dutiesOfDay(sid, day) || []).filter(basic);
-    try { tstuPreEnds(L); } catch (e) {}
+    try { tstuPreEnds(L); } catch (e) { softFail("now", e); }
     return L;
   };
   const sigOf = L => L.map(a => [a.id, a.kind, a.status, a.fromS, a.fromA, a.toS || 0, a.toA || 0, a.qty].join(",")).join("|");
@@ -2801,7 +2801,7 @@ window.tcrcAttSave = async function () {
     /* واليومُ من أيام دوامه؟ يُحفظ ليُقرأ في التقارير بلا إعادة حساب */
     try {
       rec.onDuty = isDutyDay(st, d);
-    } catch (e) {}
+    } catch (e) { softFail("tcrcAttSave", e); }
     rec.by = meUser().email || "";
     rec.ts = Date.now();
     if (!old) DB.attendance.push(rec);
@@ -3138,7 +3138,7 @@ function tstuPlanBox(st) {
          المحرّك (sidx) فتختارها spFillSurahs حين يصل الفهرس. وكان يردّ null
          فتُعرض سورةُ ملفّ الطالب القديمة — فيرى من فُتحت له البطاقةُ قبل
          وصول الفهرس سورةً وآيةً غيرَ التي يراها من فُتحت له بعده. */
-      if (!nm) { try { reciteLoadSurahs(); } catch (e) {} }
+      if (!nm) { try { reciteLoadSurahs(); } catch (e) { softFail("livePos", e); } }
       return { sura: nm, sidx: n,
                ayah: Math.max(1, Number(which === "rev" ? rec.revFromA : rec.hifzFromA) || 1) };
     } catch (e) { return null; }
@@ -3447,12 +3447,12 @@ window.tstuPlanOpen = function () {
   /* قوائمُ السور تُملأ بعد الرسم — كما في بطاقة الإدارة */
   setTimeout(function () {
     try { spFillSurahs(document.getElementById("modalRoot")); }
-    catch (e) {}
-    try { window.selPro(document.getElementById("modalRoot")); } catch (e) {}
+    catch (e) { softFail("tstuPlanOpen", e); }
+    try { window.selPro(document.getElementById("modalRoot")); } catch (e) { softFail("tstuPlanOpen", e); }
   }, 40);
   /* وإن تأخّر فهرسُ السور، يُعاد الغلافُ حين يصل */
   setTimeout(function () {
-    try { window.selProSync(document.getElementById("modalRoot")); } catch (e) {}
+    try { window.selProSync(document.getElementById("modalRoot")); } catch (e) { softFail("tstuPlanOpen", e); }
   }, 900);
 };
 
@@ -3752,8 +3752,8 @@ function tstuAsgOf(st, d) {
      فكان الرصفُ لا يُنادى فيها ألبتّة — وهي الشاشةُ التي يُنظر فيها إلى
      التقويم. والمخزونُ لا يُمَسّ، ولا كتابةَ في السجلّ. */
   try { asgProjectStarts(out, st.id, d, stored); } catch (e) { console.warn("asgProjectStarts:", e); }
-  try { asgTilFollow(out); } catch (e) {}
-  try { tstuPreEnds(out); } catch (e) {}
+  try { asgTilFollow(out); } catch (e) { softFail("tstuAsgOf", e); }
+  try { tstuPreEnds(out); } catch (e) { softFail("tstuAsgOf", e); }
   return out;
 }
 
@@ -3870,7 +3870,7 @@ window.tstuAddDuty = function (sid) {
   try {
     const sel = dutySel();
     if (sel) { Object.keys(sel).forEach(k => { delete sel[k]; }); sel[String(sid)] = true; }
-  } catch (e) {}
+  } catch (e) { softFail("tstuAddDuty", e); }
   STATE.dutyDay = tstuDay() === tstuToday() ? "today" : STATE.dutyDay;
   /* =======================================================================
      الواجبُ يُضاف في اليوم المعروض لا في يومٍ آخر
@@ -4104,7 +4104,7 @@ function tstuAsgShown(id) {
      كائناً جديداً في كلّ نداء، فكانت القائمةُ تحمل منتهاها والتفاصيلُ
      تُفتح على كائنٍ آخرَ بلا منتهى فتعرض «إلى» غيرَ ما في البطاقة.
      و tstuPreEnds تقرأ من ذاكرتها المؤقّتة فلا حسابَ مكرَّر ولا كتابة. */
-  try { tstuPreEnds(list); } catch (e) {}
+  try { tstuPreEnds(list); } catch (e) { softFail("tstuAsgShown", e); }
   return list.find(a => String(a.id) === String(id)) || tstuAsgById(id);
 }
 
@@ -4424,7 +4424,7 @@ window.tstuDutySave = function (id, opts) {
           ? " — ومداه تنازليٌّ وخطتُه تصاعديّة"
           : " — ومداه تصاعديٌّ وخطتُه تنازليّة";
       }
-    } catch (e) {}
+    } catch (e) { softFail("tstuDutySave", e); }
     showToast("حُفظ تعديلُ الواجب" + tail, "success");
     mount();
   }
@@ -4862,29 +4862,29 @@ function tsdReactSheet(cfg) {
       };
       try {
         if (typeof QSURAHS_WAIT !== "undefined" && QSURAHS_WAIT) QSURAHS_WAIT.push(take);
-      } catch (e) {}
+      } catch (e) { softFail("tsdReactSheet", e); }
       const ids = [300, 900, 1800].map(function (ms) { return setTimeout(take, ms); });
       return function () { alive = false; ids.forEach(clearTimeout); };
     }, [surahs.length]);
 
     /* بعد كلّ رسمٍ: حدودُ خانات الآيات من الكود القائم — هو صاحبُها */
     R.useEffect(function () {
-      try { window.ayahCapAll(document.getElementById("modalRoot") || document); } catch (e) {}
+      try { window.ayahCapAll(document.getElementById("modalRoot") || document); } catch (e) { softFail("tsdReactSheet", e); }
       try {
         const tAm = document.getElementById("tsd_tA");
         if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
             tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
-      } catch (e) {}
-      try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) {}
+      } catch (e) { softFail("tsdReactSheet", e); }
+      try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdReactSheet", e); }
       /* وبعد كلّ رسمٍ: المنتهى لا يقف عند الابتداء */
-      try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) {}
+      try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdReactSheet", e); }
     });
 
     /* وسمُ يدِ المعلّم: لا يُوسَم ما أطلقه النظامُ نفسُه — tsdQtyRange
        تكتب في سورة المنتهى وتُطلق change وهي تعلِّم __tsdSys، فيُحترم. */
     const touch = function () {
       if (window.__tsdSys) return;
-      try { if (typeof window.tsdTouch === "function") window.tsdTouch(); } catch (e) {}
+      try { if (typeof window.tsdTouch === "function") window.tsdTouch(); } catch (e) { softFail("touch", e); }
     };
 
     /* =====================================================================
@@ -5047,7 +5047,7 @@ function tsdReactSheet(cfg) {
                 window.ayahCap("tsd_tA");
                 window.tsdQtyRange(1);
                 /* وإن سكت الحاسبُ (مدًى يدويّ) يبقى الحدُّ مضموناً */
-                try { window.tsdEndMin(); } catch (e2) {}
+                try { window.tsdEndMin(); } catch (e2) { softFail("onChange", e2); }
               }
             }),
             stepBox({ id: "tsd_fA", label: "من آية", value: ayahShow(a.fromS, cfg.fA0),
@@ -5150,7 +5150,7 @@ function tsdReactTake(a, cfg) {
       const s = document.querySelector(".tsd-sheet");
       if (s && s.dataset) s.dataset.touched = "1";
     }, 0);
-    try { host.dataset.rx = "1"; } catch (e) {}
+    try { host.dataset.rx = "1"; } catch (e) { softFail("tsdReactTake", e); }
   }).catch(function () { /* الصحيفةُ الأولى قائمةٌ وعاملة — لا شيء يُفعل */ });
 }
 
@@ -5434,7 +5434,7 @@ window.tstuDuty = function (id) {
           toArabicDigits(Number(h.dataset.a) || 1);
       }
     }
-    try { window.ayahCapAll(box); } catch (e) {}
+    try { window.ayahCapAll(box); } catch (e) { softFail("tsdFill", e); }
     /* «لمّا أضيف وجهاً بدايةً من الآية واحد تلقائياً النظامُ يعمل إلى
        الآية ١١ — يعدّ الوجهَ ده إلى الآية كام ويحدّد هو»: فالمدى يُحسب
        عند الفتح أيضاً، لا عند تبديل المقدار وحدَه. والمقدارُ هو الأصلُ
@@ -5455,10 +5455,10 @@ window.tstuDuty = function (id) {
       const tAm = document.getElementById("tsd_tA");
       if ((a.edited || tsdCappedShown(a)) && Number(a.toS) > 0 && tAm && tAm.dataset &&
           tAm.dataset.manual !== "1") tAm.dataset.manual = "1";
-    } catch (e) {}
-    try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) {}
+    } catch (e) { softFail("tsdFill", e); }
+    try { if (typeof window.tsdQtyRange === "function") window.tsdQtyRange(); } catch (e) { softFail("tsdFill", e); }
     /* وعند الفتح كذلك: مدًى قديمٌ محفوظٌ «من ٧٥ إلى ٧٥» يُصحَّح للعرض */
-    try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) {}
+    try { if (typeof window.tsdEndMin === "function") window.tsdEndMin(); } catch (e) { softFail("tsdFill", e); }
   };
   tsdFill();
   if ((typeof QSURAHS === "undefined" || !QSURAHS) &&
@@ -5541,7 +5541,7 @@ window.tstuMushaf = function (id) {
   MUSD.asgId = String(a.id);
   MUSD.kind  = String(a.kind || "").replace("_makeup", "");
   MUSD.name  = String(a.kindName || "");
-  try { closeModal(); } catch (e) {}
+  try { closeModal(); } catch (e) { softFail("tstuMushaf", e); }
   if (typeof window.reciteOpenMushaf === "function") {
     window.reciteOpenMushaf(a.studentId, a.fromS, a.fromA || 1);
   }
@@ -5917,7 +5917,7 @@ function recvMarks(a) {
     marksInRange(a.studentId, a.fromS, a.fromA, a.toS || a.fromS, a.toA || a.fromA,
                  attDate())
       .forEach(m => { if (out[m.kind] !== undefined) out[m.kind]++; });
-  } catch (e) {}
+  } catch (e) { softFail("recvMarks", e); }
   return out;
 }
 
@@ -6278,7 +6278,7 @@ function recvNotifyAdmin(a, score) {
   const nm = s => {
     const n = (surahName(s)) || "";
     if (n) return n;
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("nm", e); }
     return "سورة " + toArabicDigits(s);
   };
   const one = (s, y) => nm(s) + " (" + toArabicDigits(Number(y) || 1) + ")";
@@ -6586,7 +6586,7 @@ window.tstuMoveDo = function (confirmed) {
   }
   /* وسعةُ الحلقة تُحترم في النقل كذلك */
   if (circleCapBlock(c.id, st.id)) {
-    try { closeModal(); } catch (e) {}
+    try { closeModal(); } catch (e) { softFail("tstuMoveDo", e); }
     return;
   }
   /* (٤٨٠) النقلُ بعد ردّ الخادم: كان «نُقل» يظهر ويُكتب سجلُّ النقل ويُنبَّه المعلّمُ الجديد
@@ -6623,13 +6623,13 @@ window.tstuMoveDo = function (confirmed) {
     if (!Array.isArray(DB.moveLog)) DB.moveLog = [];
     DB.moveLog.push(log);
     persistSet("moveLog", log);
-  } catch (e) {}
+  } catch (e) { softFail("tstuMoveDo", e); }
 
   /* ومعلّمُ الحلقة الجديدة يُنبَّه: طالبٌ أُضيف إلى حلقته */
   try {
     if (c.teacherId) notifyUser(c.teacherId, "studentAdded",
       "نُقل الطالبُ «" + (st.name || "") + "» إلى حلقة «" + (c.name || "") + "».");
-  } catch (e) {}
+  } catch (e) { softFail("tstuMoveDo", e); }
 
   closeModal();
   showToast("نُقل «" + (st.name || "") + "» إلى " + (c.name || ""), "success");
@@ -6765,7 +6765,7 @@ window.tchPassSend = function () {
       closeModal();
       showToast("أُرسل الرابطُ إلى " + mail, "success");
       try { notifyUser(u.id || u.uid, "passChanged",
-        "طُلب رابطُ تعيين كلمة مرورٍ جديدةٍ لحسابك."); } catch (e) {}
+        "طُلب رابطُ تعيين كلمة مرورٍ جديدةٍ لحسابك."); } catch (e) { softFail("tchPassSend", e); }
     })
     .catch(function (e) {
       showToast("تعذّر الإرسال: " + ((e && e.message) || ""), "warn");
@@ -6780,7 +6780,7 @@ window.tchLogout = function () {
        بعده في الجهاز نفسِه. والتفضيلاتُ (السمةُ وحالُ القوائم) لا تُمسّ:
        ليست بياناتِ أحد. */
     ["__nav", "__facCtx", "__facView", "__mqFilter", "__moveIds"]
-      .forEach(function (k) { try { sessionStorage.removeItem(k); } catch (e) {} });
+      .forEach(function (k) { try { sessionStorage.removeItem(k); } catch (e) { softFail("go2", e); } });
     location.href = "/login.html";
   };
   if (a && typeof a.signOut === "function") a.signOut().then(go2).catch(go2);
@@ -7564,7 +7564,7 @@ function reciteLoadSurahs() {
   window.Quran.surahs()
     .then(list => {
       QSURAHS = list; QSURAHS_LOADING = false; mount();
-      QSURAHS_WAIT.splice(0).forEach(f => { try { f(); } catch (e) {} });
+      QSURAHS_WAIT.splice(0).forEach(f => { try { f(); } catch (e) { softFail("reciteLoadSurahs", e); } });
     })
     .catch(e => { QSURAHS_LOADING = false; console.warn("تعذّر تحميل فهرس السور:", e); });
 }

@@ -983,7 +983,7 @@ window.manuAssignDo = function () {
       if (window.fillAsgRanges && made) {
         window.fillAsgRanges((cur("assignments") || []).filter(a => a.manual && a.date === d));
       }
-    } catch (e) {}
+    } catch (e) { softFail("manuAssignDo", e); }
     if (res.bad) { mount(); return false; }
 
     closeModal();
@@ -2105,7 +2105,7 @@ function progPrev(s, a, dir) {
   if (ps < 1 || ps > 114) return null;
   const c = Number(ayahCountOf(ps)) || 0;
   if (!(c > 0)) {
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("progPrev", e); }
     return null;
   }
   return { s: ps, a: c };
@@ -2503,7 +2503,7 @@ function revPriorSpan(a, dir) {
       if (q < 1 || q > 114) return "none";
       const c = Number(ayahCountOf(q)) || 0;
       if (!(c > 0)) {
-        try { reciteLoadSurahs(); } catch (e) {}
+        try { reciteLoadSurahs(); } catch (e) { softFail("revPriorSpan", e); }
         return null;
       }
       prev = { s: q, a: c };
@@ -3111,7 +3111,7 @@ function asgOf(studentId) {
    ========================================================================= */
 function planPctOf(plan, st) {
   let lp = null;
-  try { lp = plan ? levelProgress(plan) : null; } catch (e) {}
+  try { lp = plan ? levelProgress(plan) : null; } catch (e) { softFail("planPctOf", e); }
   if (lp) return Number(lp.pct) || 0;
   return Number(plan && plan.progress) || Number(st && st.progress) || 0;
 }
@@ -3220,7 +3220,7 @@ function fixPrevAyah(s, a, back) {
   if (!(s > 0)) return null;
   /* فهرسُ السور لم يصل: يُطلب، ويُعاد الرسمُ حين يصل (reciteLoadSurahs) */
   if (!(Number(ayahCountOf(s)) > 0)) {
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("fixPrevAyah", e); }
   }
   /* ما قبلها في جهة السير — و«من الناس» تعود في السورة آيةً آية ثمّ إلى
      آخر السورة التي بعدها في المصحف (progPrev) */
@@ -3245,7 +3245,7 @@ function fixSurahBefore(s, back) {
   if (ps < 1 || ps > 114) return null;
   const c = Number(ayahCountOf(ps)) || 0;
   if (!(c > 0)) {
-    try { reciteLoadSurahs(); } catch (e) {}
+    try { reciteLoadSurahs(); } catch (e) { softFail("fixSurahBefore", e); }
     return null;
   }
   return { s: ps, a: c };
@@ -4061,7 +4061,7 @@ function planQtyOf(plan, hwKey) {
       const st0 = dbArr("students")
         .find(x => x && String(x.id) === String(plan.studentId));
       if (st0 && st0.program) pn = String(st0.program);
-    } catch (e) {}
+    } catch (e) { softFail("planQtyOf", e); }
     const fq = prgFixedQty(pn);
     const fn = fq && typeof PLAN_QTY_NUM !== "undefined" ? Number(PLAN_QTY_NUM[fq]) : 0;
     if (fn > 0) return fn;
@@ -4967,7 +4967,7 @@ function todayAssignments(studentId, dateISO, persist) {
       if (unmarked) {
         markSurahEnd(unmarked).then(v => { if (v) mount(); });
       }
-    } catch (e) {}
+    } catch (e) { softFail("todayAssignments", e); }
   }
   /* =======================================================================
      ويرى الثلاثةُ ما يراه الآخر: الإدارةُ والمعلّمُ والطالب
@@ -5091,19 +5091,19 @@ window.asgClose = function (asgIdStr, score, recitationId) {
 
   /* بلوغ آخر السورة يُرصد هنا: عليه يقوم عدّ التكرار */
   if (a.status === "done" && String(a.kind).indexOf("hifz") === 0) {
-    try { markSurahEnd(a); } catch (e) {}
+    try { markSurahEnd(a); } catch (e) { softFail("asgClose", e); }
   }
 
   /* بلوغ المقدار يُفحص بعد كلّ إنجاز: التلقائي يُرقّي، والمشروط يُجمّد ويُبلّغ */
   if (a.status === "done") {
-    try { autoPromoteCheck(a.studentId); } catch (e) {}
+    try { autoPromoteCheck(a.studentId); } catch (e) { softFail("asgClose", e); }
   }
 
   /* النجاح يقدّم موضع الخطة بحسب الاتجاه — الرسوب يُبقيه فلا تقدّم.
      والفارقُ (hifz_makeup) حفظٌ سُمِّع، فيقدّم الموضعَ كأصله: وإلّا سمّع
      الطالبُ فارقَ أمسِ ثمّ بدأ غداً من موضعٍ أقدمَ في سورةٍ أخرى. */
   if (a.status === "done" && String(a.kind || "").replace("_makeup", "") === "hifz") {
-    try { if (window.advancePlanAfter) window.advancePlanAfter(a); } catch (e) {}
+    try { if (window.advancePlanAfter) window.advancePlanAfter(a); } catch (e) { softFail("asgClose", e); }
   }
 
   if (below) {
@@ -5135,11 +5135,11 @@ function rollForward(studentId, fromDate, toDate) {
   try {
     const _st = (cur("students") || []).find(x => String(x.id) === String(studentId));
     if (_st && stuLvDone(_st)) return 0;
-  } catch (e) {}
+  } catch (e) { softFail("rollForward", e); }
   /* لا ترحيلَ من يومٍ في فترةٍ مؤرشفة: حسابُها أُقفل */
   try {
     if (termArchived(termOfDate(fromDate))) return 0;
-  } catch (e) {}
+  } catch (e) { softFail("rollForward", e); }
 
   /* سياسةُ التعويض من مسجد الطالب */
   const cfg = planEngineCfg(((cur("students") || []).find(x => String(x.id) === String(studentId)) || {}).mosqueId);
@@ -5193,7 +5193,7 @@ function rollForward(studentId, fromDate, toDate) {
        withExcuse     حالَ الحضور والغياب والاستئذان: الاستئذانُ لا يُعفي
        short          حالَ تسميعِ أقلَّ من المطلوب: الغيابُ والاستئذانُ معفَيان، والناقصُ يُرحَّل */
   let _cm = "presentAbsent";
-  try { if (stRec) _cm = String(stuCommitOf(stRec) || "presentAbsent"); } catch (e) {}
+  try { if (stRec) _cm = String(stuCommitOf(stRec) || "presentAbsent"); } catch (e) { softFail("rollForward", e); }
   const _cmExempt = (a, why) => { a.status = "excused"; a.settled = true; a.note = "درجة الالتزام: " + why; persistSet("assignments", a); };
 
   /* قواعد هذه الخطة: المعطَّلة منها لا تعمل — كانت تُعرض ولا تُقرأ */
@@ -5451,7 +5451,7 @@ function lastRollDate() {
   try { return localStorage.getItem("mirath_roll") || ""; } catch (e) { return ""; }
 }
 function setRollDate(d) {
-  try { localStorage.setItem("mirath_roll", d); } catch (e) {}
+  try { localStorage.setItem("mirath_roll", d); } catch (e) { softFail("setRollDate", e); }
 }
 
 /* اليوم السابق لتاريخ */
@@ -5841,7 +5841,7 @@ function autoPromoteCheck(studentId) {
   if (!plan || planIsFrozen(plan)) return false;
 
   let prog = null;
-  try { prog = levelProgress(plan); } catch (e) {}
+  try { prog = levelProgress(plan); } catch (e) { softFail("autoPromoteCheck", e); }
   if (!prog || !prog.complete) return false;
 
   const gate = promoteGate(plan);
@@ -5865,14 +5865,14 @@ function autoPromoteCheck(studentId) {
                   : "ينتظر اعتماد الترقية"),
           type: "info", label: "ترقية"
         });
-      } catch (e) {}
+      } catch (e) { softFail("autoPromoteCheck", e); }
     }
     return false;
   }
 
   /* التلقائي: يُفتح التالي فوراً */
   let next = null;
-  try { next = nextLevelOf(plan); } catch (e) {}
+  try { next = nextLevelOf(plan); } catch (e) { softFail("autoPromoteCheck", e); }
 
   /* أتمّ آخر مستوىً في برنامجه: كان يُنصرَف صامتاً فيمضي في حفظٍ بلا
      مستوىً يحويه ولا يعلم أحد. يُوقَف ويُبلَّغ كالمشروط. */
@@ -5890,7 +5890,7 @@ function autoPromoteCheck(studentId) {
                 "» ولا مستوى بعده في برنامجه — يحتاج برنامجاً جديداً أو اعتماداً.",
           type: "info", label: "ترقية"
         });
-      } catch (e) {}
+      } catch (e) { softFail("autoPromoteCheck", e); }
     }
     return false;
   }
@@ -5913,7 +5913,7 @@ function autoPromoteCheck(studentId) {
 
     try {
       if (st) msgFire("promote", { student: st, level: next.name });
-    } catch (e) {}
+    } catch (e) { softFail("autoPromoteCheck", e); }
 
     showToast((plan.student || "الطالب") + " انتقل تلقائياً إلى " + next.name, "success");
   });
@@ -6023,13 +6023,13 @@ window.planPromoteDo = function (planId, levelId) {
 
     try {
       if (st) msgFire("promote", { student: st, level: lv.name });
-    } catch (e) {}
+    } catch (e) { softFail("planPromoteDo", e); }
 
     closeModal();
     showToast("رُقّي إلى " + lv.name, "success");
     mount();
     /* (٧٣٥) بطاقةُ الطالب المفتوحة تُعاد بالمستوى الجديد — mount لا يرسمها فبقيت على القديم */
-    try { if (st && document.querySelector(".sp-page")) panelStudent(st.id, true); } catch (e) {}
+    try { if (st && document.querySelector(".sp-page")) panelStudent(st.id, true); } catch (e) { softFail("planPromoteDo", e); }
     return true;
   });
 };

@@ -416,7 +416,7 @@ function bddEnhance(root) {
     });
     const start = () => mo.observe(document.body, { childList: true, subtree: true });
     if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
-  } catch (e) {}
+  } catch (e) { softFail("bulk-operations:419", e); }
 })();
 
 window.bddFind = function (q) {
@@ -1644,7 +1644,7 @@ window.jzmApplyDo = function () {
     jobs.push(Promise.resolve(persistSet("students", st)).then(ok => {
       if (ok === false) { recRestore(st, _snap); refused++; return; }
       /* سجلُّ الخطة يتبع ملفَّ الطالب (البرنامج والمستوى) بالطريق القائم نفسِه */
-      if (moved) { try { spSyncEnginePlan(st); } catch (e) {} }
+      if (moved) { try { spSyncEnginePlan(st); } catch (e) { softFail("jzmApplyDo", e); } }
       /* والمستوى المُسنَد منهجُه: تُطبَّق إعداداتُه ويبدأ من ابتدائه */
       if (st.levelId) stuAdoptLevel(st);
       done++;
@@ -2552,7 +2552,7 @@ function urqApplyFacility(u) {
                  status: "نشط", attendance: 0, plan: 0 };
           DB.mosques.push(mq);
           persistSet("mosques", mq);
-          try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) {}
+          try { if (window.pubMosqueIndexSync) window.pubMosqueIndexSync(); } catch (e) { softFail("urqApplyFacility", e); }
         }
         u.mosqueId = String(mq.id);
         u.mosque = mq.name || "";

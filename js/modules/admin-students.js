@@ -602,7 +602,7 @@ window.bulkAssignDo = function () {
           if (q > -1) DB.planRules[q] = pr; else DB.planRules.push(pr);
           persistSet("planRules", pr);
         }
-      } catch (e) {}
+      } catch (e) { softFail("bulkAssignDo", e); }
 
       /* الخطةُ المُسنَدة منهجُه: موضعُها هو القولُ الأحدث، وبطاقتُه تتبعها —
          فلا تُرجعه سورتُه القديمةُ في البطاقة عند حفظها التالي */
@@ -1459,11 +1459,11 @@ function reviewPlans() {
   (cur("plans") || []).forEach(p => {
     if (!p || planIsFrozen(p)) return;
     let prog = null;
-    try { prog = levelProgress(p); } catch (e) {}
+    try { prog = levelProgress(p); } catch (e) { softFail("reviewPlans", e); }
     if (!prog || !prog.complete) return;
 
     let next = null;
-    try { next = nextLevelOf(p); } catch (e) {}
+    try { next = nextLevelOf(p); } catch (e) { softFail("reviewPlans", e); }
 
     out.push({
       plan: p, prog, next,

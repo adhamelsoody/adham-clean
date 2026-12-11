@@ -496,7 +496,7 @@ window.prgSave = function () {
     if (NEW_PRG) {
       const pid = NEW_PRG; NEW_PRG = "";
       setTimeout(function () {
-        try { LVB.loaded = ""; window.lvlView(pid); } catch (e) {}
+        try { LVB.loaded = ""; window.lvlView(pid); } catch (e) { softFail("prgSave", e); }
       }, 60);
     }
     return true;
@@ -1900,7 +1900,7 @@ window.spPlanSettings = function (sid) {
 window.plBackStu = function () {
   const sid = PL_RETURN;
   PL_RETURN = "";
-  try { closePanel(); } catch (e) {}
+  try { closePanel(); } catch (e) { softFail("plBackStu", e); }
   if (sid) panelStudent(sid);
 };
 
@@ -2055,7 +2055,7 @@ window.sysPrgEmpty = function (pid) {
           ${ic("check", 16)} حفظ الخيارات</button>
       </div>
     </aside>`);
-  requestAnimationFrame(() => { try { spFillSurahs($("#panelRoot")); } catch (e) {} });
+  requestAnimationFrame(() => { try { spFillSurahs($("#panelRoot")); } catch (e) { softFail("sysPrgEmpty", e); } });
 };
 
 window.sysOptColorsReset = function () {
@@ -2115,7 +2115,7 @@ function sysDefaultQtySpread(prev, out, on) {
      والتلاوة — من خطة مسجد الطالب نفسِه إن كانت له (planForStudent). وموضعُ كلّ طالبٍ لا يُمسّ. */
   const chOf = sysDefaultPlanVals;
   const effOf = st => {
-    try { return planForStudent(st.id, () => sysPrgCfg("sys_default")); } catch (e) {}
+    try { return planForStudent(st.id, () => sysPrgCfg("sys_default")); } catch (e) { softFail("effOf", e); }
     return out;
   };
   const jobs = [];
@@ -2954,7 +2954,7 @@ window.lvlViewAt = function (id, what) {
     if (!sec) return;
     const btn = sec.querySelector(".prgv-fold");
     if (sec.classList.contains("folded") && btn) btn.click();
-    try { sec.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    try { sec.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { softFail("lvlViewAt", e); }
   }, 80);
 };
 
@@ -4715,7 +4715,7 @@ window.lvbBack = function () {
   const un = LVB.rows.filter(r => !r.saved).length;
   if (un) { showToast("لديك " + toArabicDigits(un) + " غير محفوظ — احفظ أو تابع", "warn"); }
   LVB.loaded = "";
-  try { closePanel(); } catch (e) {}
+  try { closePanel(); } catch (e) { softFail("lvbBack", e); }
   mount();
 };
 

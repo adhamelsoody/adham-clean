@@ -446,7 +446,7 @@ window.ptPanelToggle = function () {
   const el = document.getElementById("ptPanel");
   if (!el) return;
   const col = el.classList.toggle("collapsed");
-  try { localStorage.setItem("ptPanelCollapsed", col ? "1" : "0"); } catch (e) {}
+  try { localStorage.setItem("ptPanelCollapsed", col ? "1" : "0"); } catch (e) { softFail("ptPanelToggle", e); }
 };
 
 function ptPanelCollapsed() {
@@ -466,7 +466,7 @@ window.ptSearch = function (q) {
    فإلى الرئيسية. */
 window.backOrHome = function () {
   let ref = "";
-  try { ref = document.referrer ? new URL(document.referrer).origin : ""; } catch (e) {}
+  try { ref = document.referrer ? new URL(document.referrer).origin : ""; } catch (e) { softFail("backOrHome", e); }
   if ((typeof NAV_PUSHED !== "undefined" && NAV_PUSHED > 0) || ref === location.origin) { history.back(); return; }
   location.href = /\/admin\//.test(location.pathname) ? "dashboard.html" : "index.html";
 };
@@ -623,7 +623,7 @@ window.ptAct = function (kind) {
   /* التعديلُ من اللوحة: صفٌّ واحدٌ لا غير — تعديلُ عشرةٍ معاً لا معنى له */
   /* النقلُ يفتح شاشةَ نقل الطلاب المبنيّة أصلاً، محمّلاً المحدَّدين */
   if (kind === "move") {
-    try { sessionStorage.setItem("__moveIds", JSON.stringify(ids)); } catch (e) {}
+    try { sessionStorage.setItem("__moveIds", JSON.stringify(ids)); } catch (e) { softFail("ptAct", e); }
     go("move-students");
     return;
   }
@@ -753,7 +753,7 @@ window.ptPwdLink = function () {
   if (btn) { btn.disabled = true; btn.textContent = "جارٍ الإرسال.."; }
   a.sendPasswordResetEmail(em)
     .then(function () {
-      try { closeModal(); } catch (e) {}
+      try { closeModal(); } catch (e) { softFail("ptPwdLink", e); }
       showToast("أُرسل رابطُ التعيين إلى " + em, "success");
     })
     .catch(function (e) {
@@ -775,7 +775,7 @@ window.ptPwdSave = function () {
   if (btn) { btn.disabled = true; btn.textContent = "جارٍ التعيين.."; }
   spCallFn("updateUserLogin", { uid: uid, password: pw })
     .then(function () {
-      try { closeModal(); } catch (e) {}
+      try { closeModal(); } catch (e) { softFail("ptPwdSave", e); }
       openModal("كلمة المرور الجديدة", esc(window.__ptPwdName || ""),
         noteCard("تُغيَّرت كلمةُ المرور وقُطعت الجلساتُ القائمة. " +
                  "سلّم هذه الكلمةَ لصاحبها — <strong>لن تظهر مرّةً أخرى</strong>.") +
@@ -913,7 +913,7 @@ window.ptDelete = async function () {
       full++;
       /* الدالّةُ حذفت users/{uid}؛ ويُحذف المستندُ بمعرّفه إن اختلف عن uid */
       if (String(id) !== uid) persistDelete("users", id);
-      else { try { auditDrop("users", id); } catch (e) {} }
+      else { try { auditDrop("users", id); } catch (e) { softFail("ptDelete", e); } }
     } else {
       docOnly++;
       persistDelete("users", id);
@@ -1040,7 +1040,7 @@ function staffTabCur() {
   try {
     var r = meUser().role || "";
     if ((r === "admin" || r === "owner") && staffMgrTabOn()) return "managers";
-  } catch (e) {}
+  } catch (e) { softFail("staffTabCur", e); }
   return "teachers";
 }
 
@@ -1611,11 +1611,11 @@ function syncAllTeachers() {
     if (!adminRole() || !window.__auth || !window.__auth.currentUser) return;
     const gone = Date.now() - last;
     if (gone >= IDLE + WARN) {
-      try { sessionStorage.setItem("zat_idle_out", "1"); } catch (e) {}
+      try { sessionStorage.setItem("zat_idle_out", "1"); } catch (e) { softFail("idleTick", e); }
       window.__auth.signOut().finally(() => { location.href = "/login.html"; });
     } else if (gone >= IDLE && !warned) {
       warned = true;
-      try { showToast("خروجٌ تلقائيٌّ بعد دقيقة لعدم النشاط — حرّك الفأرة أو اضغط أيَّ زرّ للبقاء", "warn"); } catch (e) {}
+      try { showToast("خروجٌ تلقائيٌّ بعد دقيقة لعدم النشاط — حرّك الفأرة أو اضغط أيَّ زرّ للبقاء", "warn"); } catch (e) { softFail("idleTick", e); }
     }
   }
   setInterval(idleTick, 15000);
@@ -1664,8 +1664,8 @@ async function createAuthUser(opts) {
        تُعاد الآن دائماً كخطة بديلة تُعرض للمدير مرة واحدة. */
     return { uid, loginEmail, username, resetSent, tempPassword: password };
   } finally {
-    try { await secondary.auth().signOut(); } catch (e) {}
-    try { await secondary.delete(); } catch (e) {}
+    try { await secondary.auth().signOut(); } catch (e) { softFail("createAuthUser", e); }
+    try { await secondary.delete(); } catch (e) { softFail("createAuthUser", e); }
   }
 }
 
@@ -2328,7 +2328,7 @@ window.userSave = function () {
         const meId = String(meUser().id || "");
         if (String(u.id) !== meId) notifyUser(u.id, "accountEdited",
           "عدّلت الإدارةُ بياناتِ حسابك.");
-      } catch (e) {}
+      } catch (e) { softFail("userSave", e); }
       photoReset("us_photo");
       showToast("حُفظت البيانات", "success");
       closeModal(); mount();
@@ -2697,7 +2697,7 @@ window.userApproveDo = function (id) {
       DB.auditLog.push(rec);
       const db = FDB();
       if (db) db.collection("auditLog").doc(rec.id).set(rec).catch(e => sideFail("auditLog", e));
-    } catch (e) {}
+    } catch (e) { softFail("_ownerLog", e); }
   }
   };
 
@@ -2733,8 +2733,8 @@ window.userApproveDo = function (id) {
 
     /* سجلّا المعلّم والطالب يُنشآن هنا كما في مسار الطلبات، وإلا صار
        الحساب فعّالاً بلا سجلٍّ يربطه بحلقة أو خطة. */
-    try { syncTeacherRecord(u); } catch (e) {}
-    try { syncStudentRecord(u); } catch (e) {}
+    try { syncTeacherRecord(u); } catch (e) { softFail("userApproveDo", e); }
+    try { syncStudentRecord(u); } catch (e) { softFail("userApproveDo", e); }
 
     closeModal();
     showToast("اعتُمد حساب " + (u.name || "") + " — يستطيع الدخول الآن", "success");
