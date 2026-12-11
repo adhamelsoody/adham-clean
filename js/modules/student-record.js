@@ -2159,6 +2159,121 @@ window.spFileClear = function () {
 
 
 
+/* =========================================================================
+   (٧٥٧) عناصرُ نموذج الخطة — مشتركةٌ بين بطاقة الطالب (panelStudent) وخطة الطالب
+   عند المعلّم (tstuPlanBox). كانت منسوخةً حرفياً داخل الدالّتين.
+   ========================================================================= */
+function spQtySel(id, val, opts, onch) {
+  return `<select id="${id}" class="sp-sel"${
+      onch ? ` onchange="${onch}"` : ""}>
+      ${opts.map(o => `<option${o === val ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+}
+
+/* اللفظُ على الزرّ بعُرف صاحب النظام، والقيمةُ المخزَّنةُ كما هي.
+   handler: دالّةُ النافذة التي يناديها الزرّ — spDir في البطاقة، و tstuDirSet عند المعلّم */
+function spDirBtns(name, val, opts, handler) {
+  const fn = handler || "spDir";
+  return `<div class="sp-seg">
+      ${opts.map(o => `<button type="button" class="sp-segb${o === val ? " on" : ""}"
+        onclick="window.${fn}(this,'${name}','${jsAttr(o)}')">${esc(o)}${
+          planDirHint(o) ? ` <small>(${esc(planDirHint(o))})</small>` : ""}</button>`).join("")}
+      <input type="hidden" id="${name}" value="${esc(val)}">
+    </div>`;
+}
+
+/* =======================================================================
+   موضعُ الابتداء يتبع ما بلغه الطالبُ فعلاً
+   -----------------------------------------------------------------------
+   «الطالبُ حفظ سورة الناس وسجّلها المعلّمُ تمّ التسميع، فتصير خطةُ غدٍ
+   الفلق — فليظهر ذلك في موقع الإدارة لتتابعَ الطلاب».
+
+   والمسارُ كان ذا اتجاهٍ واحد: هذه البطاقةُ تقرأ وتكتب st.plan.hifzSura
+   (اسمَ السورة في ملفّ الطالب)، و spSyncEnginePlan تترجمه إلى حقل
+   المحرّك plans.hifzFromS. وعند إغلاق واجبِ حفظٍ تُقدّم advancePlanAfter
+   حقلَ المحرّك إلى الموضع التالي — ولا يعود شيءٌ إلى st.plan. فيبقى في
+   البطاقة أوّلُ ما كُتب فيها («الفاتحة») مهما تقدّم الطالب.
+
+   فيُقرأ الموضعُ هنا من سجلّ الخطة نفسِه — وهو الذي يعمل عليه المحرّك —
+   ويُرجَع إلى ملفّ الطالب إن لم يكن في السجلّ موضع. قراءةٌ محضةٌ عند
+   الرسم: لا تكتب شيئاً، ولا تمسّ ارتباطاً، ولا تغيّر حكمَ المحرّك.
+   ======================================================================= */
+function spLivePos(st, which) {
+  try {
+    const rec = planOfStudent(st);
+    if (!rec) return null;
+    const n = Number(which === "rev" ? rec.revFromS : rec.hifzFromS) || 0;
+    if (!n) return null;
+    const nm = surahName(n);
+    /* فهرسُ السور لم يصل بعد: يُطلب، ويبقى رقمُ السورة وآيتُها من سجلّ
+       المحرّك (sidx) فتختارها spFillSurahs حين يصل الفهرس. وكان يردّ null
+       فتُعرض سورةُ ملفّ الطالب القديمة — فيرى من فُتحت له البطاقةُ قبل
+       وصول الفهرس سورةً وآيةً غيرَ التي يراها من فُتحت له بعده. */
+    if (!nm) { try { reciteLoadSurahs(); } catch (e) { softFail("spLivePos", e); } }
+    return { sura: nm, sidx: n,
+             ayah: Math.max(1, Number(which === "rev" ? rec.revFromA : rec.hifzFromA) || 1) };
+  } catch (e) { return null; }
+}
+
+/* حقلُ السورة والآية لموضعٍ في السرد («من» / «إلى») */
+function spSardRow(pfx, label, sura, ayah, sidx) {
+  return `
+    <div class="sp-start">
+      <label>${ic("target", 13)} ${esc(label)} — السورة والآية</label>
+      <div class="sp-startrow">
+        <select id="${pfx}Sura" class="sp-sel sp-sura" data-cur="${esc(sura || "الناس")}"${sidx ? ` data-sidx="${Number(sidx)}"` : ""}
+          onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
+          <option>${esc(sura || "الناس")}</option>
+        </select>
+        <div class="sp-step">
+          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
+          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
+            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
+            onchange="window.ayahCap('${pfx}Ayah')">
+          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* سورةُ الابتداء: افتراضُها أوّلُ سورةٍ في الاتجاه المختار —
+   «من الفاتحة» تبدأ بالفاتحة، و«من الناس» تبدأ بالناس. */
+function spStartRow(pfx, sura, ayah, dirId, dirVal, sidx) {
+  return `
+    <div class="sp-start">
+      <label>${ic("target", 13)} الابتداء — السورة والآية</label>
+      <div class="sp-startrow">
+        <select id="${pfx}Sura" class="sp-sel sp-sura" data-dir="${esc(dirId)}"
+          data-sidx="${Number(sidx) > 0 ? Number(sidx) : ""}"
+          data-cur="${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}"
+          onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
+          <option>${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}</option>
+        </select>
+        <div class="sp-step">
+          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
+          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
+            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
+            onchange="window.ayahCap('${pfx}Ayah')">
+          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* شارةُ معلومةٍ في رأس بطاقة الطالب — لا تُرسم إن خلت */
+function spChip(icon, text) {
+  return text ? `<span class="sp-chip">${ic(icon, 14)}${esc(String(text))}</span>` : "";
+}
+
+/* بطاقةُ إحصاءٍ في تبويب الخطة */
+function spStatCard(label, value, sub, icon, cls) {
+  return `
+    <div class="sp-stat ${cls || ""}">
+      <div class="sp-stat-top"><span>${esc(label)}</span>${ic(icon, 16)}</div>
+      <strong>${value}</strong>
+      ${sub ? `<div class="sp-stat-sub">${sub}</div>` : ""}
+    </div>`;
+}
+
 function panelStudent(id, keepDraft) {
   /* (٧١٥) فترةٌ سابقةٌ معروضة: تفاصيلُ الطالب كما كانت فيها (لقطتُها) — كانت البطاقةُ تقرأ
      سجلَّه الحيَّ فتعرض في الفصل الأوّل حلقتَه وخطتَه في الثاني */
@@ -2185,51 +2300,11 @@ function panelStudent(id, keepDraft) {
     return dbArr("circles").filter(c => ids.has(String(c.id))).length;
   })();
 
-  const chip = (icon, text) => text
-    ? `<span class="sp-chip">${ic(icon, 14)}${esc(String(text))}</span>` : "";
 
   /* مؤشّرُ الالتزام: موضعُه بطاقةُ إحصاءٍ في تبويب الخطة كما في التصميم */
   const lateN = Number(s.delays) || 0;
 
-  const head = `<div class="sp-head">
-    <div class="sp-id">
-      <div class="sp-avwrap">
-        <div class="avatar sp-avatar" id="sp_photo_av">${s.photo
-          ? `<img src="${esc(s.photo)}" alt="">` : initials(s.name)}</div>
-        <button type="button" class="sp-avcam" title="تغيير صورة الطالب"
-          onclick="window.spPhotoPick('${jsAttr(s.id)}')">${ic("eye", 13)}</button>
-        <!-- منتقي الصورة في الترويسة نفسِها: لا يعتمد على بطاقةٍ قد تُنقل أو تُحذف -->
-        <input type="file" id="sp_photo_input" accept="image/*" style="display:none"
-          onchange="window.photoPick(this, 'sp_photo')">
-      </div>
-      <div class="sp-idtext">
-        <h2>${esc(s.name || "—")}</h2>
-        <div class="sp-chips">
-          ${chip("user", s.idNo || s.id)}
-          ${chip("flag", s.nationality)}
-          ${chip("book", circlesN + " حلقات")}
-        </div>
-      </div>
-    </div>
-    <div class="sp-acts">
-      ${badgeMay()
-        ? `<button class="sp-act" title="شارات الطالب — المنح اليدويّ"
-            onclick="window.spBadges('${jsAttr(s.id)}')">${ic("trophy", 17)}</button>` : ""}
-      <button class="sp-act sp-act-del" title="حذف الطالب" aria-label="حذف الطالب"
-        data-action="delete-student" data-id="${s.id}">${ic("trash", 17)}</button>
-      <button class="sp-act" title="نقل الطالب"
-        onclick="window.spMove('${jsAttr(s.id)}')">${ic("swap", 17)}</button>
-      <button class="sp-act" title="مراسلة ولي الأمر"
-        onclick="window.spMsg('${jsAttr(s.id)}')">${ic("chat", 17)}</button>
-      <button class="sp-act" title="${s.status === "متوقف" ? "تفعيل" : "إيقاف مؤقت"}"
-        data-action="toggle-student" data-id="${s.id}">${ic(s.status === "متوقف" ? "play" : "pause", 17)}</button>
-      ${/* «سجلّ الطالب» (stuLog) كان مبنيّاً بلا زرّ يفتحه (٤٢٨) */ ""}<button class="sp-act" title="سجلّ الطالب"
-        onclick="window.stuLog('${jsAttr(s.id)}')">${ic("clock", 17)}</button>
-      ${/* «شيل علامة الإعدادات في صفحة الطالب» — رُفع زرُّها. والخطةُ تُضبط من
-           «الخيارات» في بطاقة الخطة الافتراضية، و spPlanSettings باقيةٌ بلا زرّ. */ ""}
-      <button class="modal-close" data-action="close-panel">${ic("x", 18)}</button>
-    </div>
-  </div>`;
+  const head = spHeadHtml(s, circlesN);
 
   /* رابطُ الطالب: صفحتُه العامّة يُشاركها وليُّ أمره. تُبنى من عنوان
      الموقع ومعرّفه، فلا تُخزَّن ولا تحتاج حقلاً. */
@@ -2258,7 +2333,192 @@ function panelStudent(id, keepDraft) {
       ${circlesN ? `<span class="sp-tabnum">${toArabicDigits(circlesN)}</span>` : ""}</button>
   </div>`;
 
-  const secInfo = `
+  const secInfo = spInfoSecHtml(s);
+
+  /* ---- تبويب المستوى وخطة التسميع ---- */
+  const pl = bplOf(s);
+  /* برنامجٌ مقدارُه ثابت: لا يُعرض غيرُه */
+  const _fxQ = prgFixedQty(s.program);
+  if (_fxQ) { pl.hifzType = PLAN_QTY_TYPE[0]; pl.hifzQty = _fxQ; }
+  /* المعروضُ هو المحكومُ به: stuDutyDays تُرجّح أيامَ الخطة المحفوظة ثمّ
+     أيامَه ثمّ أيامَ حلقته — فلا تُضيء البطاقةُ يوماً يقول المحرّكُ إنّه
+     ليس يومَ دوامه. */
+  const days = stuDutyDays(s);
+
+  /* حضورُ الطالب من سجلّاته لا من رقمٍ مكتوب — (٧٢٧) من الفترة المعروضة عبر cur كبطاقة
+     المعلّم وتطبيق الطالب: كانت تجمع الفترات كلَّها فتختلف نسبتُه هنا عنها هناك */
+  const recs = (cur("attendance") || [])
+    .filter(r => r && !r.staffId && String(r.studentId) === String(s.id));
+  const cnt = k => recs.filter(r => r.status === k).length;
+  const nPresent = cnt("حاضر"), nLate = cnt("متأخر"), nExc = cnt("مستأذن"), nAbs = cnt("غائب");
+  const totalRec = recs.length;
+  const attPct = attPctCounts(nPresent, nLate, nAbs);
+  const prog = stuPctOf(s);
+  /* تاريخُ بداية الخطة: من الخطة إن سُجّل، وإلا يومُ انضمام الطالب */
+  const startDate = (s.plan || {}).startDate ||
+    (s.joinedAt ? isoLocal(new Date(s.joinedAt)) : "");
+
+
+  const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const dayBtns = DAYS.map(d => `<button type="button" class="sp-day${days.indexOf(d) > -1 ? " on" : ""}"
+      onclick="window.spDay(this,'${jsAttr(d)}')">${esc(d)}</button>`).join("");
+
+
+
+  const spHifzPos = spLivePos(s, "hifz");
+  const spRevPos  = spLivePos(s, "rev");
+
+  /* =======================================================================
+     برنامجُ سرد المحفوظ: واجبُه مكانَ أقسام الخطة الافتراضية
+     -----------------------------------------------------------------------
+     «السردُ بياناتُه برّا — مكانَ الخطة الافتراضية». واجبٌ واحد: سورةٌ وآيةٌ
+     من وإلى، والاتجاه. وأقسامُ الحفظ والمراجعة تُخفى ولا تُحذف — قيمُها
+     باقيةٌ في ملفّ الطالب وتعود إن رجع إلى برنامجٍ آخر.
+     ======================================================================= */
+  const spSard = spIsSardProg(s.program);
+  /* برنامجُ المراجعة: قسمُ المراجعة وحدَه — والحفظُ يُخفى ولا يُحذف */
+  const spRevOnly = !spSard && progIsRev(s.program);
+  const sp0 = s.plan || {};
+  const secSard = spSardSecHtml(spSard, s, sp0);
+
+
+  const secPlan = `
+    ${spPlanHeadHtml(s)}
+
+    ${spCircleCardHtml(s)}
+    ${spLevelCardHtml(s)}
+
+    <div class="sp-stats sp-wide2">
+      ${spStatCard("مؤشر الالتزام", lateN ? "متأخر" : "منتظم",
+        `<span class="sp-late${lateN ? " on" : ""}">${lateN ? toArabicDigits(lateN) + " يوم" : "لا تأخير"}</span>`,
+        "clock", lateN ? "warn" : "ok")}
+      ${spStatCard("مؤشر الإنجاز", prog + "%", `<div class="progress green"><span data-pct="${prog}"></span></div>`, "graph")}
+      ${spStatCard("تقرير الحضور", attPct + "%",
+        `<span class="sp-dot g">${nPresent} حضور</span> <span class="sp-dot a">${nLate} تأخر</span>
+         <span class="sp-dot b">${nExc} استئذان</span> <span class="sp-dot r">${nAbs} غياب</span>`, "calendar")}
+      ${spStatCard("المستوى", esc(stuLevelName(s) || "—"),
+        startDate ? "تاريخ البداية: " + esc(startDate) : esc(stuProgramName(s)), "flag")}
+    </div>
+
+    ${spEvalCardHtml(s)}
+
+    <span id="spDaysHome" hidden></span>
+    <section class="sp-card sp-wide2" id="spDaysCard">
+      <div class="sp-cardhead">${ic("calendar", 17)}
+        <div><h3 id="spDaysTitle">أيام الخطة الأسبوعية</h3><p id="spDaysSub">الأيام التي يُسمّع فيها الطالب خطته</p></div>
+        <span class="sp-count" id="spDaysCount">${days.length} أيام</span></div>
+      <div class="sp-days">${dayBtns}</div>
+    </section>
+
+    ${secSard}
+    ${spSard ? `<div style="display:none">` : ""}
+    ${spRevOnly ? `<div style="display:none">` : ""}
+    ${spHifzCardHtml(pl, _fxQ, spHifzPos, s)}
+
+    ${spRevOnly ? `</div>` : ""}
+    ${spRevCardHtml(pl, spRevPos, s)}
+    ${spLevelDutiesHtml(s, true)}
+
+    ${spSard ? `</div>` : ""}
+
+    <!-- قسمُ التلاوة المستقلّ رُفع: مفتاحُها صار جنبَ التثبيت في قسم الحفظ -->
+
+`;
+
+  openPanel(`<div class="panel-back" data-action="close-panel"></div>
+    <aside class="side-panel sp-page" data-stop>
+      ${head}
+      ${linkRow}
+      ${tabs}
+      <div class="panel-body sp-body">
+        <div class="sp-sec${tab === "info" ? "" : " off"}" id="spSecInfo">${secInfo}</div>
+        <div class="sp-sec${tab === "plan" ? "" : " off"}" id="spSecPlan">${secPlan}</div>
+      </div>
+      <div class="sp-foot">
+        <button class="btn btn-primary sp-save" onclick="window.stuSave('${jsAttr(s.id)}')">
+          ${ic("check", 16)} حفظ التعديلات</button>
+      </div>
+    </aside>`);
+  requestAnimationFrame(() => {
+    runAnimations($("#panelRoot"));
+    spFillSurahs($("#panelRoot"));
+    try { window.spDaysPlace(); } catch (e) { console.warn("أيام الدوام الجزئي:", e); }
+  });
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spSardSecHtml(spSard, s, sp0) {
+  return spSard ? `
+    <div class="sp-ghead sp-wide2">${ic("book", 17)}<h3>السرد</h3></div>
+
+    <section class="sp-card sp-wide2 sp-hifz">
+      <div class="sp-plrow">
+        <span class="sp-pldot"></span><b>واجب السرد</b>
+        <span class="sp-plsum">واجبٌ واحدٌ كلَّ يوم دوام</span>
+      </div>
+      ${spSardProgress(s)}
+      ${(function () {
+        /* (٦٤٥) بعد أوّل جلسة: «من» هي البدايةُ القادمة نفسُها — من حيث وقف، أو ما أُرجع إليه.
+           فتغييرُها إرجاعٌ للطالب إلى ما تختار، وتركُها كما هي لا يغيّر شيئاً */
+        const _nx = sardLast(s.id)
+          ? sardStart(s.id, sardDirOfPlan(planOfStudent(s))) : null;
+        return _nx ? spSardRow("spSardFrom", "من", sp0.sardFromSura, _nx.a, _nx.s)
+                   : spSardRow("spSardFrom", "من", sp0.sardFromSura, sp0.sardFromAyah);
+      })()}
+      ${spSardRow("spSardTo", "إلى", sp0.sardToSura, sp0.sardToAyah)}
+      <div class="sp-grid">
+        <div class="sp-field"><label>الاتجاه</label>${spDirBtns("spSardDir",
+          sp0.sardDir === "من الفاتحة" ? "من الفاتحة" : "من الناس", ["من الناس", "من الفاتحة"])}</div>
+      </div>
+    </section>` : "";
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spHeadHtml(s, circlesN) {
+  return `<div class="sp-head">
+    <div class="sp-id">
+      <div class="sp-avwrap">
+        <div class="avatar sp-avatar" id="sp_photo_av">${s.photo
+          ? `<img src="${esc(s.photo)}" alt="">` : initials(s.name)}</div>
+        <button type="button" class="sp-avcam" title="تغيير صورة الطالب"
+          onclick="window.spPhotoPick('${jsAttr(s.id)}')">${ic("eye", 13)}</button>
+        <!-- منتقي الصورة في الترويسة نفسِها: لا يعتمد على بطاقةٍ قد تُنقل أو تُحذف -->
+        <input type="file" id="sp_photo_input" accept="image/*" style="display:none"
+          onchange="window.photoPick(this, 'sp_photo')">
+      </div>
+      <div class="sp-idtext">
+        <h2>${esc(s.name || "—")}</h2>
+        <div class="sp-chips">
+          ${spChip("user", s.idNo || s.id)}
+          ${spChip("flag", s.nationality)}
+          ${spChip("book", circlesN + " حلقات")}
+        </div>
+      </div>
+    </div>
+    <div class="sp-acts">
+      ${badgeMay()
+        ? `<button class="sp-act" title="شارات الطالب — المنح اليدويّ"
+            onclick="window.spBadges('${jsAttr(s.id)}')">${ic("trophy", 17)}</button>` : ""}
+      <button class="sp-act sp-act-del" title="حذف الطالب" aria-label="حذف الطالب"
+        data-action="delete-student" data-id="${s.id}">${ic("trash", 17)}</button>
+      <button class="sp-act" title="نقل الطالب"
+        onclick="window.spMove('${jsAttr(s.id)}')">${ic("swap", 17)}</button>
+      <button class="sp-act" title="مراسلة ولي الأمر"
+        onclick="window.spMsg('${jsAttr(s.id)}')">${ic("chat", 17)}</button>
+      <button class="sp-act" title="${s.status === "متوقف" ? "تفعيل" : "إيقاف مؤقت"}"
+        data-action="toggle-student" data-id="${s.id}">${ic(s.status === "متوقف" ? "play" : "pause", 17)}</button>
+      ${/* «سجلّ الطالب» (stuLog) كان مبنيّاً بلا زرّ يفتحه (٤٢٨) */ ""}<button class="sp-act" title="سجلّ الطالب"
+        onclick="window.stuLog('${jsAttr(s.id)}')">${ic("clock", 17)}</button>
+      ${/* «شيل علامة الإعدادات في صفحة الطالب» — رُفع زرُّها. والخطةُ تُضبط من
+           «الخيارات» في بطاقة الخطة الافتراضية، و spPlanSettings باقيةٌ بلا زرّ. */ ""}
+      <button class="modal-close" data-action="close-panel">${ic("x", 18)}</button>
+    </div>
+  </div>`;
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spInfoSecHtml(s) {
+  return `
     <section class="sp-card sp-soft sp-idcard">
       <div class="sp-cardhead">${ic("user", 17)}
         <div><h3>الهوية الأساسية</h3><p>بيانات الطالب الشخصية — مشتركة بين كل الحلقات</p></div></div>
@@ -2366,163 +2626,11 @@ function panelStudent(id, keepDraft) {
     </section>
 
     ${spSafe(() => spProcCard(s), "الإجراءات المسجَّلة على الطالب")}`;
+}
 
-  /* ---- تبويب المستوى وخطة التسميع ---- */
-  const pl = bplOf(s);
-  /* برنامجٌ مقدارُه ثابت: لا يُعرض غيرُه */
-  const _fxQ = prgFixedQty(s.program);
-  if (_fxQ) { pl.hifzType = PLAN_QTY_TYPE[0]; pl.hifzQty = _fxQ; }
-  /* المعروضُ هو المحكومُ به: stuDutyDays تُرجّح أيامَ الخطة المحفوظة ثمّ
-     أيامَه ثمّ أيامَ حلقته — فلا تُضيء البطاقةُ يوماً يقول المحرّكُ إنّه
-     ليس يومَ دوامه. */
-  const days = stuDutyDays(s);
-
-  /* حضورُ الطالب من سجلّاته لا من رقمٍ مكتوب — (٧٢٧) من الفترة المعروضة عبر cur كبطاقة
-     المعلّم وتطبيق الطالب: كانت تجمع الفترات كلَّها فتختلف نسبتُه هنا عنها هناك */
-  const recs = (cur("attendance") || [])
-    .filter(r => r && !r.staffId && String(r.studentId) === String(s.id));
-  const cnt = k => recs.filter(r => r.status === k).length;
-  const nPresent = cnt("حاضر"), nLate = cnt("متأخر"), nExc = cnt("مستأذن"), nAbs = cnt("غائب");
-  const totalRec = recs.length;
-  const attPct = attPctCounts(nPresent, nLate, nAbs);
-  const prog = stuPctOf(s);
-  /* تاريخُ بداية الخطة: من الخطة إن سُجّل، وإلا يومُ انضمام الطالب */
-  const startDate = (s.plan || {}).startDate ||
-    (s.joinedAt ? isoLocal(new Date(s.joinedAt)) : "");
-
-  const statCard = (label, value, sub, icon, cls) => `
-    <div class="sp-stat ${cls || ""}">
-      <div class="sp-stat-top"><span>${esc(label)}</span>${ic(icon, 16)}</div>
-      <strong>${value}</strong>
-      ${sub ? `<div class="sp-stat-sub">${sub}</div>` : ""}
-    </div>`;
-
-  const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-  const dayBtns = DAYS.map(d => `<button type="button" class="sp-day${days.indexOf(d) > -1 ? " on" : ""}"
-      onclick="window.spDay(this,'${jsAttr(d)}')">${esc(d)}</button>`).join("");
-
-  const qtySel = (id, val, opts, onch) => `<select id="${id}" class="sp-sel"${
-      onch ? ` onchange="${onch}"` : ""}>
-      ${opts.map(o => `<option${o === val ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-
-  /* اللفظُ على الزرّ بعُرف صاحب النظام، والقيمةُ المخزَّنةُ كما هي */
-  const dirBtns = (name, val, opts) => `<div class="sp-seg">
-      ${opts.map(o => `<button type="button" class="sp-segb${o === val ? " on" : ""}"
-        onclick="window.spDir(this,'${name}','${jsAttr(o)}')">${esc(o)}${
-          planDirHint(o) ? ` <small>(${esc(planDirHint(o))})</small>` : ""}</button>`).join("")}
-      <input type="hidden" id="${name}" value="${esc(val)}">
-    </div>`;
-
-  /* =======================================================================
-     موضعُ الابتداء يتبع ما بلغه الطالبُ فعلاً
-     -----------------------------------------------------------------------
-     «الطالبُ حفظ سورة الناس وسجّلها المعلّمُ تمّ التسميع، فتصير خطةُ غدٍ
-     الفلق — فليظهر ذلك في موقع الإدارة لتتابعَ الطلاب».
-
-     والمسارُ كان ذا اتجاهٍ واحد: هذه البطاقةُ تقرأ وتكتب st.plan.hifzSura
-     (اسمَ السورة في ملفّ الطالب)، و spSyncEnginePlan تترجمه إلى حقل
-     المحرّك plans.hifzFromS. وعند إغلاق واجبِ حفظٍ تُقدّم advancePlanAfter
-     حقلَ المحرّك إلى الموضع التالي — ولا يعود شيءٌ إلى st.plan. فيبقى في
-     البطاقة أوّلُ ما كُتب فيها («الفاتحة») مهما تقدّم الطالب.
-
-     فيُقرأ الموضعُ هنا من سجلّ الخطة نفسِه — وهو الذي يعمل عليه المحرّك —
-     ويُرجَع إلى ملفّ الطالب إن لم يكن في السجلّ موضع. قراءةٌ محضةٌ عند
-     الرسم: لا تكتب شيئاً، ولا تمسّ ارتباطاً، ولا تغيّر حكمَ المحرّك.
-     ======================================================================= */
-  const spLivePos = (which) => {
-    try {
-      const rec = planOfStudent(s);
-      if (!rec) return null;
-      const n = Number(which === "rev" ? rec.revFromS : rec.hifzFromS) || 0;
-      if (!n) return null;
-      const nm = surahName(n);
-      /* فهرسُ السور لم يصل بعد: يُطلب، ويبقى رقمُ السورة وآيتُها من سجلّ
-         المحرّك (sidx) فتختارها spFillSurahs حين يصل الفهرس. وكان يردّ null
-         فتُعرض سورةُ ملفّ الطالب القديمة — فيرى من فُتحت له البطاقةُ قبل
-         وصول الفهرس سورةً وآيةً غيرَ التي يراها من فُتحت له بعده. */
-      if (!nm) { try { reciteLoadSurahs(); } catch (e) { softFail("spLivePos", e); } }
-      return { sura: nm, sidx: n,
-               ayah: Math.max(1, Number(which === "rev" ? rec.revFromA : rec.hifzFromA) || 1) };
-    } catch (e) { return null; }
-  };
-  const spHifzPos = spLivePos("hifz");
-  const spRevPos  = spLivePos("rev");
-
-  /* =======================================================================
-     برنامجُ سرد المحفوظ: واجبُه مكانَ أقسام الخطة الافتراضية
-     -----------------------------------------------------------------------
-     «السردُ بياناتُه برّا — مكانَ الخطة الافتراضية». واجبٌ واحد: سورةٌ وآيةٌ
-     من وإلى، والاتجاه. وأقسامُ الحفظ والمراجعة تُخفى ولا تُحذف — قيمُها
-     باقيةٌ في ملفّ الطالب وتعود إن رجع إلى برنامجٍ آخر.
-     ======================================================================= */
-  const spSard = spIsSardProg(s.program);
-  /* برنامجُ المراجعة: قسمُ المراجعة وحدَه — والحفظُ يُخفى ولا يُحذف */
-  const spRevOnly = !spSard && progIsRev(s.program);
-  const sardRow = (pfx, label, sura, ayah, sidx) => `
-    <div class="sp-start">
-      <label>${ic("target", 13)} ${esc(label)} — السورة والآية</label>
-      <div class="sp-startrow">
-        <select id="${pfx}Sura" class="sp-sel sp-sura" data-cur="${esc(sura || "الناس")}"${sidx ? ` data-sidx="${Number(sidx)}"` : ""}
-          onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
-          <option>${esc(sura || "الناس")}</option>
-        </select>
-        <div class="sp-step">
-          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
-          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
-            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
-            onchange="window.ayahCap('${pfx}Ayah')">
-          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
-        </div>
-      </div>
-    </div>`;
-  const sp0 = s.plan || {};
-  const secSard = spSard ? `
-    <div class="sp-ghead sp-wide2">${ic("book", 17)}<h3>السرد</h3></div>
-
-    <section class="sp-card sp-wide2 sp-hifz">
-      <div class="sp-plrow">
-        <span class="sp-pldot"></span><b>واجب السرد</b>
-        <span class="sp-plsum">واجبٌ واحدٌ كلَّ يوم دوام</span>
-      </div>
-      ${spSardProgress(s)}
-      ${(function () {
-        /* (٦٤٥) بعد أوّل جلسة: «من» هي البدايةُ القادمة نفسُها — من حيث وقف، أو ما أُرجع إليه.
-           فتغييرُها إرجاعٌ للطالب إلى ما تختار، وتركُها كما هي لا يغيّر شيئاً */
-        const _nx = sardLast(s.id)
-          ? sardStart(s.id, sardDirOfPlan(planOfStudent(s))) : null;
-        return _nx ? sardRow("spSardFrom", "من", sp0.sardFromSura, _nx.a, _nx.s)
-                   : sardRow("spSardFrom", "من", sp0.sardFromSura, sp0.sardFromAyah);
-      })()}
-      ${sardRow("spSardTo", "إلى", sp0.sardToSura, sp0.sardToAyah)}
-      <div class="sp-grid">
-        <div class="sp-field"><label>الاتجاه</label>${dirBtns("spSardDir",
-          sp0.sardDir === "من الفاتحة" ? "من الفاتحة" : "من الناس", ["من الناس", "من الفاتحة"])}</div>
-      </div>
-    </section>` : "";
-
-  /* سورةُ الابتداء: افتراضُها أوّلُ سورةٍ في الاتجاه المختار —
-     «من الفاتحة» تبدأ بالفاتحة، و«من الناس» تبدأ بالناس. */
-  const startRow = (pfx, sura, ayah, dirId, dirVal, sidx) => `
-    <div class="sp-start">
-      <label>${ic("target", 13)} الابتداء — السورة والآية</label>
-      <div class="sp-startrow">
-        <select id="${pfx}Sura" class="sp-sel sp-sura" data-dir="${esc(dirId)}"
-          data-sidx="${Number(sidx) > 0 ? Number(sidx) : ""}"
-          data-cur="${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}"
-          onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
-          <option>${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}</option>
-        </select>
-        <div class="sp-step">
-          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
-          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
-            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
-            onchange="window.ayahCap('${pfx}Ayah')">
-          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
-        </div>
-      </div>
-    </div>`;
-
-  const secPlan = `
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spPlanHeadHtml(s) {
+  return `
     <section class="sp-card sp-wide2">
       <div class="sp-cardhead" style="border-bottom:0;padding-bottom:0;margin-bottom:0">
         ${ic("grid", 17)}
@@ -2537,8 +2645,12 @@ function panelStudent(id, keepDraft) {
             ? `<span class="sp-pill sp-pill-soft">${esc(s.teacher)}</span>` : ""}
         </div>
       </div>
-    </section>
+    </section>`;
+}
 
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spCircleCardHtml(s) {
+  return `
     <section class="sp-card sp-soft sp-wide2">
       <div class="sp-cardhead">${ic("grid", 17)}
         <div><h3>الحلقة</h3><p>حلقةُ الطالب وحلقاتُه الإضافية ووضعُ تسجيله</p></div></div>
@@ -2579,7 +2691,12 @@ function panelStudent(id, keepDraft) {
         </select>
         <small class="muted" style="font-size:11px">تحضيرُه مستقلٌّ في كلّ حلقة، وخطتُه ومصحفُه واحد</small>
       </div>
-    </section>
+    </section>`;
+}
+
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spLevelCardHtml(s) {
+  return `
     <section class="sp-card sp-wide2">
       <div class="sp-cardhead" style="border-bottom:0;padding-bottom:0;margin-bottom:0">
         ${ic("book", 17)}
@@ -2609,20 +2726,12 @@ function panelStudent(id, keepDraft) {
           })()}
         </div>
       </div>
-    </section>
+    </section>`;
+}
 
-    <div class="sp-stats sp-wide2">
-      ${statCard("مؤشر الالتزام", lateN ? "متأخر" : "منتظم",
-        `<span class="sp-late${lateN ? " on" : ""}">${lateN ? toArabicDigits(lateN) + " يوم" : "لا تأخير"}</span>`,
-        "clock", lateN ? "warn" : "ok")}
-      ${statCard("مؤشر الإنجاز", prog + "%", `<div class="progress green"><span data-pct="${prog}"></span></div>`, "graph")}
-      ${statCard("تقرير الحضور", attPct + "%",
-        `<span class="sp-dot g">${nPresent} حضور</span> <span class="sp-dot a">${nLate} تأخر</span>
-         <span class="sp-dot b">${nExc} استئذان</span> <span class="sp-dot r">${nAbs} غياب</span>`, "calendar")}
-      ${statCard("المستوى", esc(stuLevelName(s) || "—"),
-        startDate ? "تاريخ البداية: " + esc(startDate) : esc(stuProgramName(s)), "flag")}
-    </div>
-
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spEvalCardHtml(s) {
+  return `
     <!-- تقييمُ الأداء: درجةٌ من عشرة لكلّ ركن، تُسجَّل هنا وتُحفظ مع الخطة -->
     <section class="sp-card sp-wide2 sp-evalcard">
       <div class="sp-cardhead">${ic("star", 17)}
@@ -2645,19 +2754,12 @@ function panelStudent(id, keepDraft) {
           </div>
         </div>
       </div>
-    </section>
+    </section>`;
+}
 
-    <span id="spDaysHome" hidden></span>
-    <section class="sp-card sp-wide2" id="spDaysCard">
-      <div class="sp-cardhead">${ic("calendar", 17)}
-        <div><h3 id="spDaysTitle">أيام الخطة الأسبوعية</h3><p id="spDaysSub">الأيام التي يُسمّع فيها الطالب خطته</p></div>
-        <span class="sp-count" id="spDaysCount">${days.length} أيام</span></div>
-      <div class="sp-days">${dayBtns}</div>
-    </section>
-
-    ${secSard}
-    ${spSard ? `<div style="display:none">` : ""}
-    ${spRevOnly ? `<div style="display:none">` : ""}
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spHifzCardHtml(pl, _fxQ, spHifzPos, s) {
+  return `
     <div class="sp-ghead sp-wide2">${ic("doc", 17)}<h3>الحفظ</h3></div>
 
     <section class="sp-card sp-wide2 sp-hifz${pl.hifzOn ? "" : " sp-off"}">
@@ -2669,12 +2771,12 @@ function panelStudent(id, keepDraft) {
         <input type="hidden" id="spHifzOn" value="${pl.hifzOn ? 1 : 0}">
       </div>
       <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${qtySel("spHifzType", pl.hifzType,
+        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spHifzType", pl.hifzType,
           _fxQ ? [PLAN_QTY_TYPE[0]] : PLAN_QTY_TYPE, _fxQ ? "" : "window.spQtyType(this,'spHifzQty')")}</div>
         <div class="sp-field" id="spHifzQtyBox">${_fxQ ? spQtyFixed("spHifzQty", _fxQ) : spQtyCtl("spHifzQty", pl.hifzQty, pl.hifzType)}</div>
-        <div class="sp-field"><label>الاتجاه</label>${dirBtns("spHifzDir", pl.hifzDir, PLAN_DIR)}</div>
+        <div class="sp-field"><label>الاتجاه</label>${spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR)}</div>
       </div>
-      ${startRow("spHifz", (spHifzPos && spHifzPos.sura) || (s.plan || {}).hifzSura, (spHifzPos && spHifzPos.ayah) || (s.plan || {}).hifzAyah, "spHifzDir", pl.hifzDir, spHifzPos && spHifzPos.sidx)}
+      ${spStartRow("spHifz", (spHifzPos && spHifzPos.sura) || (s.plan || {}).hifzSura, (spHifzPos && spHifzPos.ayah) || (s.plan || {}).hifzAyah, "spHifzDir", pl.hifzDir, spHifzPos && spHifzPos.sidx)}
       ${/* (٦٦٨) */ s && s.id && !String(s.id).startsWith("new") ? planBackBtn(s.id) : ""}
       <div class="sp-klabel">${ic("layers", 14)} أركان متفرّعة من الحفظ</div>
       <div class="sp-kidrow">
@@ -2695,9 +2797,12 @@ function panelStudent(id, keepDraft) {
           ><span class="bpl-knob"></span><b>تلاوة</b></button>
         <input type="hidden" id="spTilOn" value="${pl.tilOn ? 1 : 0}">
       </div>
-    </section>
+    </section>`;
+}
 
-    ${spRevOnly ? `</div>` : ""}
+/* جزءٌ من panelStudent — مستخرَجٌ بلا تغيير (٧٥٧) */
+function spRevCardHtml(pl, spRevPos, s) {
+  return `
     <div class="sp-ghead sp-wide2 g-rev">${ic("refresh", 17)}<h3>المراجعة</h3></div>
 
     <section class="sp-card sp-wide2 sp-rev${pl.revOn ? "" : " sp-off"}">
@@ -2709,40 +2814,13 @@ function panelStudent(id, keepDraft) {
         <input type="hidden" id="spRevOn" value="${pl.revOn ? 1 : 0}">
       </div>
       <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${qtySel("spRevType", pl.revType, PLAN_QTY_TYPE,
+        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spRevType", pl.revType, PLAN_QTY_TYPE,
           "window.spQtyType(this,'spRevQty')")}</div>
         <div class="sp-field" id="spRevQtyBox">${spQtyCtl("spRevQty", pl.revQty, pl.revType)}</div>
-        <div class="sp-field"><label>اتجاه المراجعة</label>${dirBtns("spRevDir", pl.revDir, PLAN_DIR_REV)}</div>
+        <div class="sp-field"><label>اتجاه المراجعة</label>${spDirBtns("spRevDir", pl.revDir, PLAN_DIR_REV)}</div>
       </div>
-      ${startRow("spRev", (spRevPos && spRevPos.sura) || (s.plan || {}).revSura, (spRevPos && spRevPos.ayah) || (s.plan || {}).revAyah, "spRevDir", pl.revDir, spRevPos && spRevPos.sidx)}
-    </section>
-    ${spLevelDutiesHtml(s, true)}
-
-    ${spSard ? `</div>` : ""}
-
-    <!-- قسمُ التلاوة المستقلّ رُفع: مفتاحُها صار جنبَ التثبيت في قسم الحفظ -->
-
-`;
-
-  openPanel(`<div class="panel-back" data-action="close-panel"></div>
-    <aside class="side-panel sp-page" data-stop>
-      ${head}
-      ${linkRow}
-      ${tabs}
-      <div class="panel-body sp-body">
-        <div class="sp-sec${tab === "info" ? "" : " off"}" id="spSecInfo">${secInfo}</div>
-        <div class="sp-sec${tab === "plan" ? "" : " off"}" id="spSecPlan">${secPlan}</div>
-      </div>
-      <div class="sp-foot">
-        <button class="btn btn-primary sp-save" onclick="window.stuSave('${jsAttr(s.id)}')">
-          ${ic("check", 16)} حفظ التعديلات</button>
-      </div>
-    </aside>`);
-  requestAnimationFrame(() => {
-    runAnimations($("#panelRoot"));
-    spFillSurahs($("#panelRoot"));
-    try { window.spDaysPlace(); } catch (e) { console.warn("أيام الدوام الجزئي:", e); }
-  });
+      ${spStartRow("spRev", (spRevPos && spRevPos.sura) || (s.plan || {}).revSura, (spRevPos && spRevPos.ayah) || (s.plan || {}).revAyah, "spRevDir", pl.revDir, spRevPos && spRevPos.sidx)}
+    </section>`;
 }
 
 /* (٦٤٧) «دوام جزئي»: اختيارُ الأيام تحت نوع الدوام مباشرةً، لا في آخر تبويب الخطة. البطاقةُ

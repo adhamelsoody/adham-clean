@@ -665,20 +665,7 @@ function facilityDetail(coll, id) {
      عن المسجد لأن مكانَها أُعطي للمجمّع التابع له. وهي الآن شبكةٌ تعرض
      كلَّ حقلٍ موجودٍ في المستند، ويُحذف الحقلُ الفارغ فلا يمتلئ الجدولُ
      بشُرَطٍ لا تفيد. */
-  const infoPairs = [
-    ["النوع", kind],
-    coll === "mosques" ? ["المجمع التابع له", item.complexId ? complexName(item.complexId) : "مستقل"] : null,
-    coll === "complexes" ? ["تصنيف المنشأة", item.facClass] : null,
-    coll === "complexes" ? ["نوع الحلقات", item.facType] : null,
-    ["المنطقة", item.region],
-    /* المديرُ من حسابه لا من حقلٍ نصّيّ: حقلُ manager يُكتب باليد عند
-       إنشاء المسجد ولا يتغيّر بعده، فيبقى اسمُ من كُتب أوّلاً حتى بعد
-       تعيين مديرٍ حقيقيّ. mosqueSupervisor تقرأ الحسابَ المرتبطَ فعلاً
-       بالمسجد — وهي المصدرُ نفسُه الذي تعرضه البطاقة، فلا يختلفان. */
-    ["المدير", coll === "mosques" ? mosqueSupervisor(item).name : item.manager],
-    ["رقم التواصل", item.phone],
-    ["الحالة", item.status || "نشط"]
-  ].filter(r => r && r[1] !== undefined && r[1] !== null && String(r[1]).trim() !== "");
+  const infoPairs = facInfoPairs(kind, coll, item);
 
   const info = `<div class="fac-info-grid">${infoPairs.map(r =>
     `<div class="kv"><span>${esc(r[0])}</span><strong${r[0] === "رقم التواصل" ? ' dir="ltr"' : ""}>${esc(String(r[1]))}</strong></div>`
@@ -688,16 +675,7 @@ function facilityDetail(coll, id) {
      فتُعرض ببطاقة facCard نفسِها المستعملة في صفحة المساجد — بأرقامها
      وزرَّي التعديل والدخول. أما حلقاتُ المسجد فتبقى سطوراً: ليست منشأةً
      تُدخَل ولا بطاقةَ لها في النظام. */
-  const childRows = !children.length
-    ? `<div class="muted" style="padding:14px;text-align:center">${coll === "mosques" ? "لا توجد حلقات في هذا المسجد بعد." : "لا توجد مساجد في هذا المجمع بعد."}</div>`
-    : coll === "complexes"
-      ? `<div class="fac-grid">${children.map(m => facCard(m, "mosques")).join("")}</div>`
-      : children.map(c => `<div class="list-row">
-        <div class="mini-avatar">${ic("grid", 15)}</div>
-        <div style="flex:1"><strong style="font-size:13.5px">${esc(c.name || "—")}</strong>
-          <div class="muted" style="font-size:12px">${esc(c.region || c.mosque || c.teacher || "—")}</div></div>
-        ${statusBadge(c.status || "نشط")}
-      </div>`).join("");
+  const childRows = facChildRowsHtml(children, coll);
 
   /* =======================================================================
      طلاب المنشأة — جدولٌ ببياناتهم
@@ -710,40 +688,7 @@ function facilityDetail(coll, id) {
     ? students.filter(x => String(x.name || "").indexOf(stuQ) > -1)
     : students;
 
-  const studentRows = students.length
-    ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
-        <thead><tr>
-          <th>الطالب</th><th>الحلقة</th><th>المعلّم</th>
-          <th>المستوى</th><th>وليّ الأمر</th><th>اليوم</th><th></th>
-        </tr></thead>
-        <tbody>${shown.map(x => {
-          const r  = recs.find(v => String(v.studentId) === String(x.id));
-          const pl = (cur("plans") || []).find(v => String(v.studentId) === String(x.id));
-          const c  = (cur("circles") || []).find(v => String(v.id) === String(x.circleId));
-
-          return `<tr>
-            <td><div style="display:flex;align-items:center;gap:9px">
-              <div class="mini-avatar">${initials(x.name)}</div>
-              <div><strong style="font-size:13px">${esc(x.name || "—")}</strong>
-                ${x.idNo ? `<div class="muted" style="font-size:11px" dir="ltr">${esc(x.idNo)}</div>` : ""}
-              </div></div></td>
-            <td class="muted">${esc(x.circle || (c && c.name) || "—")}</td>
-            <td class="muted">${esc((c && c.teacher) || x.teacher || "—")}</td>
-            <td>${pl ? esc(pl.level || "—")
-              : x.attOnly ? `<span class="chip t-blue">تحضير فقط</span>`
-              : `<span class="chip t-amber">بلا خطة</span>`}</td>
-            <td class="muted" dir="ltr" style="font-size:12px">${esc(x.parentPhone || x.phone || "—")}</td>
-            <td>${r ? `<span class="chip ${ATT_TINT[r.status] || ""}">${esc(r.status)}</span>`
-                    : `<span class="muted" style="font-size:12px">لم يُسجَّل</span>`}</td>
-            <td class="pt-actions">
-              <button class="row-btn" data-action="edit-student" data-id="${esc(x.id)}"
-                title="تعديل">${ic("edit", 14)}</button>
-            </td>
-          </tr>`;
-        }).join("") || `<tr><td colspan="7" class="muted"
-          style="text-align:center;padding:22px">لا نتائج للبحث</td></tr>`}</tbody>
-      </table></div></div>`
-    : `<div class="muted" style="padding:14px;text-align:center">لا يوجد طلاب مسجّلون.</div>`;
+  const studentRows = facStudentRowsHtml(students, shown, recs);
 
   /* =======================================================================
      صفوفُ الكادر — المعلّمون والمشرفون في جدولٍ واحدٍ يفرّق بينهم عمودُ الدور
@@ -933,19 +878,7 @@ function facilityDetail(coll, id) {
   /* مؤشرُ إنجاز الحلقة: نسبةُ من سُجِّل له تحضيرٌ اليوم في كلّ حلقة —
      من سجلّات الحضور نفسِها التي تغذّي البطاقات أعلاه. */
   const circleList = coll === "mosques" ? children : (cur("circles") || []);
-  const progRows = circleList.length
-    ? circleList.map(c => {
-        const inC = students.filter(x => String(x.circleId) === String(c.id));
-        const done = inC.filter(x => recs.find(r => String(r.studentId) === String(x.id))).length;
-        const p = inC.length ? Math.round(done / inC.length * 100) : 0;
-        return `<div class="list-row">
-          <div style="flex:1"><strong style="font-size:13.5px">${esc(c.name || "—")}</strong>
-            <div class="muted" style="font-size:12px">${toArabicDigits(done)} من ${toArabicDigits(inC.length)} طالباً</div></div>
-          <div style="flex:1;max-width:220px"><div class="progress green"><span style="width:${p}%"></span></div></div>
-          <strong style="font-size:13px;min-width:44px;text-align:left">${p}%</strong>
-        </div>`;
-      }).join("")
-    : `<div class="muted" style="padding:14px;text-align:center">لا توجد حلقات بعد.</div>`;
+  const progRows = facProgRowsHtml(circleList, students, recs);
 
   const secProgress = `
     <div class="section-head"><h3>مؤشر إنجاز الحلقة</h3>
@@ -972,6 +905,93 @@ function facilityDetail(coll, id) {
       kind + (item.status === "نشط" ? " · فعال" : " · متوقف") + " · " + secLabel, actions)}
     ${SECTION[tab] || secDashboard}
   </div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٥٧) */
+function facChildRowsHtml(children, coll) {
+  return !children.length
+    ? `<div class="muted" style="padding:14px;text-align:center">${coll === "mosques" ? "لا توجد حلقات في هذا المسجد بعد." : "لا توجد مساجد في هذا المجمع بعد."}</div>`
+    : coll === "complexes"
+      ? `<div class="fac-grid">${children.map(m => facCard(m, "mosques")).join("")}</div>`
+      : children.map(c => `<div class="list-row">
+        <div class="mini-avatar">${ic("grid", 15)}</div>
+        <div style="flex:1"><strong style="font-size:13.5px">${esc(c.name || "—")}</strong>
+          <div class="muted" style="font-size:12px">${esc(c.region || c.mosque || c.teacher || "—")}</div></div>
+        ${statusBadge(c.status || "نشط")}
+      </div>`).join("");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٥٧) */
+function facProgRowsHtml(circleList, students, recs) {
+  return circleList.length
+    ? circleList.map(c => {
+        const inC = students.filter(x => String(x.circleId) === String(c.id));
+        const done = inC.filter(x => recs.find(r => String(r.studentId) === String(x.id))).length;
+        const p = inC.length ? Math.round(done / inC.length * 100) : 0;
+        return `<div class="list-row">
+          <div style="flex:1"><strong style="font-size:13.5px">${esc(c.name || "—")}</strong>
+            <div class="muted" style="font-size:12px">${toArabicDigits(done)} من ${toArabicDigits(inC.length)} طالباً</div></div>
+          <div style="flex:1;max-width:220px"><div class="progress green"><span style="width:${p}%"></span></div></div>
+          <strong style="font-size:13px;min-width:44px;text-align:left">${p}%</strong>
+        </div>`;
+      }).join("")
+    : `<div class="muted" style="padding:14px;text-align:center">لا توجد حلقات بعد.</div>`;
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٥٧) */
+function facInfoPairs(kind, coll, item) {
+  return [
+    ["النوع", kind],
+    coll === "mosques" ? ["المجمع التابع له", item.complexId ? complexName(item.complexId) : "مستقل"] : null,
+    coll === "complexes" ? ["تصنيف المنشأة", item.facClass] : null,
+    coll === "complexes" ? ["نوع الحلقات", item.facType] : null,
+    ["المنطقة", item.region],
+    /* المديرُ من حسابه لا من حقلٍ نصّيّ: حقلُ manager يُكتب باليد عند
+       إنشاء المسجد ولا يتغيّر بعده، فيبقى اسمُ من كُتب أوّلاً حتى بعد
+       تعيين مديرٍ حقيقيّ. mosqueSupervisor تقرأ الحسابَ المرتبطَ فعلاً
+       بالمسجد — وهي المصدرُ نفسُه الذي تعرضه البطاقة، فلا يختلفان. */
+    ["المدير", coll === "mosques" ? mosqueSupervisor(item).name : item.manager],
+    ["رقم التواصل", item.phone],
+    ["الحالة", item.status || "نشط"]
+  ].filter(r => r && r[1] !== undefined && r[1] !== null && String(r[1]).trim() !== "");
+}
+
+/* جزءٌ من facilityDetail — مستخرَجٌ بلا تغيير (٧٥٧) */
+function facStudentRowsHtml(students, shown, recs) {
+  return students.length
+    ? `<div class="pt-wrap"><div class="pt-scroll"><table class="ptable">
+        <thead><tr>
+          <th>الطالب</th><th>الحلقة</th><th>المعلّم</th>
+          <th>المستوى</th><th>وليّ الأمر</th><th>اليوم</th><th></th>
+        </tr></thead>
+        <tbody>${shown.map(x => {
+          const r  = recs.find(v => String(v.studentId) === String(x.id));
+          const pl = (cur("plans") || []).find(v => String(v.studentId) === String(x.id));
+          const c  = (cur("circles") || []).find(v => String(v.id) === String(x.circleId));
+
+          return `<tr>
+            <td><div style="display:flex;align-items:center;gap:9px">
+              <div class="mini-avatar">${initials(x.name)}</div>
+              <div><strong style="font-size:13px">${esc(x.name || "—")}</strong>
+                ${x.idNo ? `<div class="muted" style="font-size:11px" dir="ltr">${esc(x.idNo)}</div>` : ""}
+              </div></div></td>
+            <td class="muted">${esc(x.circle || (c && c.name) || "—")}</td>
+            <td class="muted">${esc((c && c.teacher) || x.teacher || "—")}</td>
+            <td>${pl ? esc(pl.level || "—")
+              : x.attOnly ? `<span class="chip t-blue">تحضير فقط</span>`
+              : `<span class="chip t-amber">بلا خطة</span>`}</td>
+            <td class="muted" dir="ltr" style="font-size:12px">${esc(x.parentPhone || x.phone || "—")}</td>
+            <td>${r ? `<span class="chip ${ATT_TINT[r.status] || ""}">${esc(r.status)}</span>`
+                    : `<span class="muted" style="font-size:12px">لم يُسجَّل</span>`}</td>
+            <td class="pt-actions">
+              <button class="row-btn" data-action="edit-student" data-id="${esc(x.id)}"
+                title="تعديل">${ic("edit", 14)}</button>
+            </td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="7" class="muted"
+          style="text-align:center;padding:22px">لا نتائج للبحث</td></tr>`}</tbody>
+      </table></div></div>`
+    : `<div class="muted" style="padding:14px;text-align:center">لا يوجد طلاب مسجّلون.</div>`;
 }
 
 

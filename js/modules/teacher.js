@@ -3126,57 +3126,11 @@ function tstuPlanBox(st) {
   const _fxQ = prgFixedQty(st.program);
   if (_fxQ) { pl.hifzType = PLAN_QTY_TYPE[0]; pl.hifzQty = _fxQ; }
 
-  /* الموضعُ الحيُّ من سجلّ المحرّك — كما تقرؤه بطاقةُ الإدارة */
-  const livePos = (which) => {
-    try {
-      const rec = planOfStudent(st);
-      if (!rec) return null;
-      const n = Number(which === "rev" ? rec.revFromS : rec.hifzFromS) || 0;
-      if (!n) return null;
-      const nm = surahName(n);
-      /* فهرسُ السور لم يصل بعد: يُطلب، ويبقى رقمُ السورة وآيتُها من سجلّ
-         المحرّك (sidx) فتختارها spFillSurahs حين يصل الفهرس. وكان يردّ null
-         فتُعرض سورةُ ملفّ الطالب القديمة — فيرى من فُتحت له البطاقةُ قبل
-         وصول الفهرس سورةً وآيةً غيرَ التي يراها من فُتحت له بعده. */
-      if (!nm) { try { reciteLoadSurahs(); } catch (e) { softFail("livePos", e); } }
-      return { sura: nm, sidx: n,
-               ayah: Math.max(1, Number(which === "rev" ? rec.revFromA : rec.hifzFromA) || 1) };
-    } catch (e) { return null; }
-  };
-  const posH = livePos("hifz");
-  const posR = livePos("rev");
+  const posH = spLivePos(st, "hifz");
+  const posR = spLivePos(st, "rev");
 
-  const qtySel = (id, v, opts, onch) => `<select id="${id}" class="sp-sel"${
-      onch ? ` onchange="${onch}"` : ""}>
-      ${opts.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
 
-  /* اللفظُ على الزرّ بعُرف صاحب النظام، والقيمةُ المخزَّنةُ كما هي */
-  const dirBtns = (name, v, opts) => `<div class="sp-seg">
-      ${opts.map(o => `<button type="button" class="sp-segb${o === v ? " on" : ""}"
-        onclick="window.tstuDirSet(this,'${name}','${jsAttr(o)}')">${esc(o)}${
-          planDirHint(o) ? ` <small>(${esc(planDirHint(o))})</small>` : ""}</button>`).join("")}
-      <input type="hidden" id="${name}" value="${esc(v)}">
-    </div>`;
 
-  const startRow = (pfx, sura, ayah, dirId, dirVal, sidx) => `
-    <div class="sp-start">
-      <label>${ic("target", 13)} الابتداء — السورة والآية</label>
-      <div class="sp-startrow">
-        <select id="${pfx}Sura" class="sp-sel sp-sura" data-dir="${esc(dirId)}"
-          data-sidx="${Number(sidx) > 0 ? Number(sidx) : ""}"
-          data-cur="${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}"
-          onchange="window.ayahCap('${pfx}Ayah','${pfx}Sura')">
-          <option>${esc(sura || (spDirKey(dirVal) === "backward" ? "الناس" : "الفاتحة"))}</option>
-        </select>
-        <div class="sp-step">
-          <button type="button" onclick="window.spAyah('${pfx}', 1)">+</button>
-          <input id="${pfx}Ayah" type="number" min="1" value="${Number(ayah) || 1}"
-            data-sura="${pfx}Sura" oninput="window.ayahCap('${pfx}Ayah')"
-            onchange="window.ayahCap('${pfx}Ayah')">
-          <button type="button" onclick="window.spAyah('${pfx}', -1)">−</button>
-        </div>
-      </div>
-    </div>`;
 
   return `<div class="sp-page tstu-plan">
     <section class="sp-card sp-hifz${pl.hifzOn ? "" : " sp-off"}">
@@ -3189,12 +3143,12 @@ function tstuPlanBox(st) {
         <input type="hidden" id="spHifzOn" value="${pl.hifzOn ? 1 : 0}">
       </div>
       <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${qtySel("spHifzType", pl.hifzType,
+        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spHifzType", pl.hifzType,
           _fxQ ? [PLAN_QTY_TYPE[0]] : PLAN_QTY_TYPE, _fxQ ? "" : "window.tstuQtyType(this,'spHifzQty')")}</div>
         <div class="sp-field" id="spHifzQtyBox">${_fxQ ? spQtyFixed("spHifzQty", _fxQ) : spQtyCtl("spHifzQty", pl.hifzQty, pl.hifzType)}</div>
-        <div class="sp-field"><label>الاتجاه</label>${dirBtns("spHifzDir", pl.hifzDir, PLAN_DIR)}</div>
+        <div class="sp-field"><label>الاتجاه</label>${spDirBtns("spHifzDir", pl.hifzDir, PLAN_DIR, "tstuDirSet")}</div>
       </div>
-      ${startRow("spHifz", (posH && posH.sura) || sp.hifzSura,
+      ${spStartRow("spHifz", (posH && posH.sura) || sp.hifzSura,
                  (posH && posH.ayah) || sp.hifzAyah, "spHifzDir", pl.hifzDir, posH && posH.sidx)}
       ${/* (٦٦٨) */ st && st.id ? planBackBtn(st.id) : ""}
     </section>
@@ -3228,12 +3182,12 @@ function tstuPlanBox(st) {
         <input type="hidden" id="spRevOn" value="${pl.revOn ? 1 : 0}">
       </div>
       <div class="sp-grid">
-        <div class="sp-field"><label>نوع الكمية</label>${qtySel("spRevType", pl.revType,
+        <div class="sp-field"><label>نوع الكمية</label>${spQtySel("spRevType", pl.revType,
           PLAN_QTY_TYPE, "window.tstuQtyType(this,'spRevQty')")}</div>
         <div class="sp-field" id="spRevQtyBox">${spQtyCtl("spRevQty", pl.revQty, pl.revType)}</div>
-        <div class="sp-field"><label>اتجاه المراجعة</label>${dirBtns("spRevDir", pl.revDir, PLAN_DIR_REV)}</div>
+        <div class="sp-field"><label>اتجاه المراجعة</label>${spDirBtns("spRevDir", pl.revDir, PLAN_DIR_REV, "tstuDirSet")}</div>
       </div>
-      ${startRow("spRev", (posR && posR.sura) || sp.revSura,
+      ${spStartRow("spRev", (posR && posR.sura) || sp.revSura,
                  (posR && posR.ayah) || sp.revAyah, "spRevDir", pl.revDir, posR && posR.sidx)}
     </section>
     ${spLevelDutiesHtml(st, false)}
@@ -5273,50 +5227,11 @@ window.tstuDuty = function (id) {
         <span class="tsd-v"><b>${esc(a.kindName || t.h || "—")}</b></span>
       </div>
 
-      <div class="tsd-row${canFrom && !locked ? " tsd-res-row" : ""}">
-        <span class="tsd-k">من</span>
-        <span class="tsd-v">${canFrom && !locked
-          ? `<span class="tsd-pair tsd-pair-w">
-               <select id="tsd_fS" class="tsd-in tsd-sura"
-                 onchange="window.ayahCap('tsd_fA','tsd_fS');window.ayahCap('tsd_tA');window.tsdQtyRange(1);window.tsdEndMin()"
-                 >${sOpts(a.fromS || 1)}</select>
-               ${numStepBox("tsd_fA", "tsd-ayah-n", ayahShow(a.fromS, fA0), "من آية", 1,
-                   "tsd_fS", true, "tsd_tA", "", "", true)}
-             </span>`
-          : `${a.fromS ? esc(surahName(a.fromS)) : "—"}${
-              a.fromA ? " · الآية " + toArabicDigits(ayahShow(a.fromS, fA0)) : ""}`}</span>
-      </div>
+      ${tsdFromRowHtml(canFrom, locked, sOpts, a, fA0)}
 
-      <div class="tsd-row${canEnd && !locked ? " tsd-res-row" : ""}">
-        <span class="tsd-k">إلى</span>
-        <span class="tsd-v">${canEnd && !locked
-          ? `<span class="tsd-pair tsd-pair-w">
-               <select id="tsd_tS" class="tsd-in tsd-sura"
-                 onchange="window.ayahCap('tsd_tA','tsd_tS');window.tsdToManual()"
-                 >${sOpts(a.toS || a.fromS || 1)}</select>
-               ${numStepBox("tsd_tA", "tsd-ayah-n",
-                   ayahShow(a.toS || a.fromS, a.toA || 1), "إلى آية", 1, "tsd_tS", true,
-                   "", "tsd_fA", "tsd_fS", false, true)}
-             </span>`
-          : `${a.toS ? esc(surahName(a.toS)) : (a.fromS ? esc(surahName(a.fromS)) : "—")}${
-              a.toA ? " · الآية " + toArabicDigits(ayahShow(a.toS || a.fromS, a.toA)) : ""}`}</span>
-      </div>
+      ${tsdToRowHtml(canEnd, locked, sOpts, a)}
 
-      ${revDirRow ? `<div class="tsd-row">
-        <span class="tsd-k">اتجاه المراجعة</span>
-        <span class="tsd-v"><span class="tsd-dirseg" id="tsd_dirseg">
-          <button type="button" class="tsd-dirb${aDir !== "backward" ? " on" : ""}"
-            onclick="window.tsdDirSet(this,'من الفاتحة')">من الفاتحة
-            <small>إلى الناس</small></button>
-          <button type="button" class="tsd-dirb${aDir === "backward" ? " on" : ""}"
-            onclick="window.tsdDirSet(this,'من الناس')">من الناس
-            <small>إلى الفاتحة</small></button>
-        </span></span>
-      </div>` : isRev ? `<div class="tsd-row">
-        <span class="tsd-k">اتجاه المراجعة</span>
-        <span class="tsd-v">${aDir === "backward"
-          ? "من الناس إلى الفاتحة" : "من الفاتحة إلى الناس"}</span>
-      </div>` : ""}
+      ${tsdDirRowHtml(revDirRow, aDir, isRev)}
 
       <!-- ===================================================================
            «شيل المقدار من عند المعلّم» ثمّ «شيل الاتجاه الي في تفاصيل الواجب»
@@ -5489,6 +5404,63 @@ window.tstuDuty = function (id) {
       }).catch(() => {});
   }
 };
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٥٧) */
+function tsdFromRowHtml(canFrom, locked, sOpts, a, fA0) {
+  return `
+    <div class="tsd-row${canFrom && !locked ? " tsd-res-row" : ""}">
+        <span class="tsd-k">من</span>
+        <span class="tsd-v">${canFrom && !locked
+          ? `<span class="tsd-pair tsd-pair-w">
+               <select id="tsd_fS" class="tsd-in tsd-sura"
+                 onchange="window.ayahCap('tsd_fA','tsd_fS');window.ayahCap('tsd_tA');window.tsdQtyRange(1);window.tsdEndMin()"
+                 >${sOpts(a.fromS || 1)}</select>
+               ${numStepBox("tsd_fA", "tsd-ayah-n", ayahShow(a.fromS, fA0), "من آية", 1,
+                   "tsd_fS", true, "tsd_tA", "", "", true)}
+             </span>`
+          : `${a.fromS ? esc(surahName(a.fromS)) : "—"}${
+              a.fromA ? " · الآية " + toArabicDigits(ayahShow(a.fromS, fA0)) : ""}`}</span>
+      </div>`;
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٥٧) */
+function tsdToRowHtml(canEnd, locked, sOpts, a) {
+  return `
+    <div class="tsd-row${canEnd && !locked ? " tsd-res-row" : ""}">
+        <span class="tsd-k">إلى</span>
+        <span class="tsd-v">${canEnd && !locked
+          ? `<span class="tsd-pair tsd-pair-w">
+               <select id="tsd_tS" class="tsd-in tsd-sura"
+                 onchange="window.ayahCap('tsd_tA','tsd_tS');window.tsdToManual()"
+                 >${sOpts(a.toS || a.fromS || 1)}</select>
+               ${numStepBox("tsd_tA", "tsd-ayah-n",
+                   ayahShow(a.toS || a.fromS, a.toA || 1), "إلى آية", 1, "tsd_tS", true,
+                   "", "tsd_fA", "tsd_fS", false, true)}
+             </span>`
+          : `${a.toS ? esc(surahName(a.toS)) : (a.fromS ? esc(surahName(a.fromS)) : "—")}${
+              a.toA ? " · الآية " + toArabicDigits(ayahShow(a.toS || a.fromS, a.toA)) : ""}`}</span>
+      </div>`;
+}
+
+/* جزءٌ من tstuDuty — مستخرَجٌ بلا تغيير (٧٥٧) */
+function tsdDirRowHtml(revDirRow, aDir, isRev) {
+  return `
+    ${revDirRow ? `<div class="tsd-row">
+        <span class="tsd-k">اتجاه المراجعة</span>
+        <span class="tsd-v"><span class="tsd-dirseg" id="tsd_dirseg">
+          <button type="button" class="tsd-dirb${aDir !== "backward" ? " on" : ""}"
+            onclick="window.tsdDirSet(this,'من الفاتحة')">من الفاتحة
+            <small>إلى الناس</small></button>
+          <button type="button" class="tsd-dirb${aDir === "backward" ? " on" : ""}"
+            onclick="window.tsdDirSet(this,'من الناس')">من الناس
+            <small>إلى الفاتحة</small></button>
+        </span></span>
+      </div>` : isRev ? `<div class="tsd-row">
+        <span class="tsd-k">اتجاه المراجعة</span>
+        <span class="tsd-v">${aDir === "backward"
+          ? "من الناس إلى الفاتحة" : "من الفاتحة إلى الناس"}</span>
+      </div>` : ""}`;
+}
 
 /* =========================================================================
    المصحفُ من الواجب — وألوانُ الأخطاء بحسب نوع الواجب
